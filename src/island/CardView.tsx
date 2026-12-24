@@ -61,14 +61,15 @@ export function CardHeader({
     <button
       type="button"
       aria-expanded={expanded}
-      className={cn(
-        "relative flex h-8 w-full items-center justify-center gap-2 outline-none",
-        expanded ? "px-16" : "px-3", // aberta, sobra espaço para os pontinhos
-      )}
+      className="relative flex h-8 w-full items-center justify-center gap-2 px-3 outline-none"
       onClick={onClick}
     >
       <CardIcon card={card} />
-      <span className="truncate tabular-nums">
+      {/*
+        O limite deixa espaço para os pontinhos. Uma margem no botão também
+        valeria no início da animação, cortando e empurrando o título.
+      */}
+      <span className="max-w-58 truncate tabular-nums">
         {(!expanded && card.summary) || card.title}
       </span>
       {card.progress !== undefined && <CardProgress value={card.progress} />}
