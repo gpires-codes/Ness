@@ -18,6 +18,14 @@ export default defineConfig(async () => ({
     tailwindcss(),
   ],
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+  build: {
+    rolldownOptions: {
+      input: {
+        main: path.resolve(__dirname, "index.html"),
+        island: path.resolve(__dirname, "island.html"),
+      },
+    },
+  },
   clearScreen: false,
   server: {
     port: 1420,
