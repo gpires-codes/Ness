@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
+    "installer": "uv run --directory ness-api --group build python build_exe.py && tauri build --config src-tauri/tauri.installer.conf.json",
     "test": "vitest run"
   },
   "dependencies": {

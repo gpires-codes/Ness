@@ -2,19 +2,34 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { isTauri } from "./platform";
 
-export const API_BASE_URL = "http://127.0.0.1:8000/";
+/**
+ * Endereço de mentira: a porta da API muda a cada vez que o app abre, e
+ * `apiFetchUrl` troca este endereço pelo verdadeiro.
+ */
+export const API_BASE_URL = "http://ness.invalid/";
 const API_ORIGIN = new URL(API_BASE_URL).origin;
 
-let apiToken: Promise<string> | undefined;
+interface ApiConnection {
+  url: string;
+  token: string;
+}
 
-async function getApiToken(): Promise<string> {
-  if (!apiToken) {
-    apiToken = invoke<string>("get_api_token").catch((error: unknown) => {
-      apiToken = undefined;
-      throw error;
-    });
-  }
-  return apiToken;
+let connection: Promise<ApiConnection> | undefined;
+
+/** Espera a API abrir; se ela falhar, a próxima chamada pergunta de novo. */
+function getConnection(): Promise<ApiConnection> {
+  connection ??= Promise.all([
+    invoke<string>("get_api_url"),
+    invoke<string>("get_api_token"),
+  ]).then(
+    ([url, token]) => ({ url, token }),
+    (error: unknown) => {
+      connection = undefined;
+      // O Rust devolve o erro como texto.
+      throw error instanceof Error ? error : new Error(String(error));
+    },
+  );
+  return connection;
 }
 
 export async function apiFetchUrl(
@@ -31,11 +46,14 @@ export async function apiFetchUrl(
     throw new Error("Ness API requests must target the local API");
   }
 
-  const token = await getApiToken();
+  const { url: apiUrl, token } = await getConnection();
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
 
-  return fetch(url, { ...init, headers });
+  return fetch(new URL(url.pathname + url.search, apiUrl), {
+    ...init,
+    headers,
+  });
 }
 
 export function apiFetch(

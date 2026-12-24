@@ -1,5 +1,6 @@
 import os
 import secrets
+import socket
 import sys
 import threading
 
@@ -87,15 +88,21 @@ def _exit_when_stdin_closes() -> None:
 
 
 def start():
-    """Entrada do script `ness-api` do pyproject."""
+    """Entrada do script `ness-api` do pyproject e do executável empacotado."""
     if os.environ.get("NESS_EXIT_WITH_PARENT") == "1":
         threading.Thread(target=_exit_when_stdin_closes, daemon=True).start()
-    uvicorn.run(
-        "ness_api.main:app",
-        host="127.0.0.1",  # nunca 0.0.0.0: só este PC fala com o assistente
-        port=int(os.environ.get("NESS_PORT", "8000")),
-        reload=os.environ.get("NESS_DEV") == "1",
-    )
+
+    host = "127.0.0.1"  # nunca 0.0.0.0: só este PC fala com o assistente
+    port = int(os.environ.get("NESS_PORT", "8000"))
+    if os.environ.get("NESS_DEV") == "1":
+        uvicorn.run("ness_api.main:app", host=host, port=port, reload=True)
+        return
+
+    # Com a porta 0, o sistema escolhe uma livre, e o app a lê desta linha. A
+    # porta já é nossa ao ser anunciada: nenhum programa pode ocupá-la antes.
+    listener = socket.create_server((host, port))
+    print(f"NESS_PORT={listener.getsockname()[1]}", flush=True)
+    uvicorn.Server(uvicorn.Config(app)).run(sockets=[listener])
 
 
 if __name__ == "__main__":

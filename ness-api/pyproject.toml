@@ -19,6 +19,9 @@ dependencies = [
 ness-api = "ness_api.main:start"
 
 [dependency-groups]
+build = [
+    "pyinstaller>=6.22.3",
+]
 dev = ["pytest>=9.2.0"]
 
 [build-system]
