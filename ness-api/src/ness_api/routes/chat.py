@@ -25,12 +25,14 @@ from ness_api.core.exceptions import (
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
+MAX_HISTORY_MESSAGES = 50
+
 
 class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     role: Literal["user", "assistant"]
-    content: str = Field(default="", max_length=8000)
+    content: str | None = ""
 
 
 class ChatRequest(BaseModel):
@@ -38,7 +40,7 @@ class ChatRequest(BaseModel):
 
     thread_id: str = Field(alias="threadId", min_length=1, max_length=128)
     run_id: str = Field(alias="runId", min_length=1, max_length=128)
-    messages: list[ChatMessage] = Field(min_length=1, max_length=100)
+    messages: list[ChatMessage] = Field(min_length=1)
     forwarded_props: dict[str, Any] = Field(
         default_factory=dict, alias="forwardedProps"
     )
@@ -47,9 +49,21 @@ class ChatRequest(BaseModel):
     def last_message_must_be_from_user(self) -> Self:
         if self.messages[-1].role != "user":
             raise ValueError("The last chat message must be from the user")
-        if not self.messages[-1].content.strip():
+        if not (self.messages[-1].content or "").strip():
             raise ValueError("The last chat message cannot be blank")
         return self
+
+
+def _recent_history(messages: list[ChatMessage]) -> list[dict[str, Any]]:
+    """Últimas mensagens com texto, sempre começando por uma do usuário."""
+    history = [
+        message.model_dump()
+        for message in messages
+        if message.content and message.content.strip()
+    ][-MAX_HISTORY_MESSAGES:]
+    while history[0]["role"] != "user":
+        history.pop(0)
+    return history
 
 
 def _sse(event: dict[str, Any]) -> str:
@@ -107,7 +121,7 @@ async def stream_chat(request: ChatRequest):
             detail=f"Configure a chave de API da {provider} em Configurações.",
         ) from error
 
-    messages = [message.model_dump() for message in request.messages[-50:]]
+    messages = _recent_history(request.messages)
 
     async def events() -> AsyncIterator[str]:
         yield _sse(

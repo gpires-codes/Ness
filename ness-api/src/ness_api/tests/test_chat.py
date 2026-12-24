@@ -124,6 +124,35 @@ def test_chat_rejects_non_user_final_message():
         make_request(messages=[{"role": "assistant", "content": "Resposta"}])
 
 
+def test_long_conversation_is_trimmed_to_start_with_a_user_message():
+    messages = [
+        {"role": "user" if index % 2 == 0 else "assistant", "content": "x" * 9000}
+        for index in range(151)
+    ]
+
+    history = chat._recent_history(make_request(messages=messages).messages)
+
+    assert len(history) == 49
+    assert history[0]["role"] == "user"
+    assert history[-1]["role"] == "user"
+
+
+def test_history_skips_messages_without_text():
+    request = make_request(
+        messages=[
+            {"role": "user", "content": "Oi"},
+            {"role": "assistant", "content": None},
+            {"role": "assistant", "content": ""},
+            {"role": "user", "content": "Ainda aí?"},
+        ]
+    )
+
+    assert [m["content"] for m in chat._recent_history(request.messages)] == [
+        "Oi",
+        "Ainda aí?",
+    ]
+
+
 def test_chat_rejects_unregistered_model(monkeypatch):
     monkeypatch.setattr(chat, "list_brains", lambda: ["openai:gpt-4o-mini"])
 
