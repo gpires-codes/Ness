@@ -1,7 +1,9 @@
+import { ChatClient } from "@tanstack/ai-client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiFetch } from "./api";
+import { apiFetch, apiFetchUrl } from "./api";
 import {
+  createChatConnection,
   getModels,
   resolveSelectedModel,
   shouldShowThinkingLoader,
@@ -10,6 +12,7 @@ import {
 
 vi.mock("./api", () => ({
   apiFetch: vi.fn(),
+  apiFetchUrl: vi.fn(),
 }));
 
 const mockedApiFetch = vi.mocked(apiFetch);
@@ -69,6 +72,34 @@ describe("shouldShowThinkingLoader", () => {
         false,
       ),
     ).toBe(false);
+  });
+});
+
+describe("chat request errors", () => {
+  async function sendAndGetError(): Promise<string | undefined> {
+    const client = new ChatClient({
+      threadId: "thread-1",
+      connection: createChatConnection(
+        "http://127.0.0.1:8000/chat",
+        () => "fallback",
+      ),
+    });
+    await client.sendMessage("Oi");
+    return client.getError()?.message;
+  }
+
+  it("shows the detail sent by the API", async () => {
+    vi.mocked(apiFetchUrl).mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Configure a chave" }), {
+        status: 409,
+      }),
+    );
+    expect(await sendAndGetError()).toBe("Configure a chave");
+  });
+
+  it("uses the fallback when the API is unreachable", async () => {
+    vi.mocked(apiFetchUrl).mockRejectedValue(new TypeError("Failed to fetch"));
+    expect(await sendAndGetError()).toBe("fallback");
   });
 });
 

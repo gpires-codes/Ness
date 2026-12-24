@@ -1,6 +1,7 @@
+import { fetchServerSentEvents } from "@tanstack/ai-client";
 import { z } from "zod";
 
-import { apiFetch } from "./api";
+import { apiFetch, apiFetchUrl } from "./api";
 
 export const modelCapabilities = ["chat", "stt", "tts"] as const;
 export type ModelCapability = (typeof modelCapabilities)[number];
@@ -52,6 +53,62 @@ export function resolveSelectedModel(
   return models[0]?.id ?? "";
 }
 
+/** Erro HTTP cuja mensagem veio da API e pode ser mostrada ao usuário. */
+class ChatApiError extends Error {}
+
+async function readErrorDetail(response: Response): Promise<string | null> {
+  try {
+    const error = errorSchema.safeParse(await response.json());
+    return error.success ? error.data.detail : null;
+  } catch {
+    return null; // resposta sem JSON
+  }
+}
+
+/** O adapter do TanStack descarta o corpo dos erros; aqui o `detail` é lido antes. */
+async function chatFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  const response = await apiFetchUrl(input, init);
+  if (!response.ok) {
+    const detail = await readErrorDetail(response.clone());
+    if (detail) throw new ChatApiError(detail);
+  }
+  return response;
+}
+
+function chatErrorMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof Error)) return fallback;
+  // O adapter embrulha as falhas do fetch; a original fica em `cause`.
+  if (error.cause instanceof ChatApiError) return error.cause.message;
+  return error.cause === undefined ? error.message : fallback;
+}
+
+/**
+ * Conexão SSE cujos erros já saem legíveis. A tradução precisa ser feita aqui:
+ * o ChatClient repassa só o texto do erro, sem o `cause`.
+ */
+export function createChatConnection(
+  url: string,
+  fallbackMessage: () => string,
+): ReturnType<typeof fetchServerSentEvents> {
+  const connection = fetchServerSentEvents(url, { fetchClient: chatFetch });
+  return {
+    ...connection,
+    async *connect(messages, data, abortSignal, runContext) {
+      try {
+        yield* connection.connect(messages, data, abortSignal, runContext);
+      } catch (error) {
+        if (abortSignal?.aborted) throw error;
+        throw new Error(chatErrorMessage(error, fallbackMessage()), {
+          cause: error,
+        });
+      }
+    },
+  };
+}
+
 export async function getModels(
   capability: ModelCapability,
 ): Promise<ChatModel[]> {
@@ -59,14 +116,10 @@ export async function getModels(
     `chat/models?capability=${encodeURIComponent(capability)}`,
   );
   if (!response.ok) {
-    let message = `Could not load ${capability} models (${response.status})`;
-    try {
-      const error = errorSchema.safeParse(await response.json());
-      if (error.success) message = error.data.detail;
-    } catch {
-      // Keep the HTTP status message when the response is not JSON.
-    }
-    throw new Error(message);
+    throw new Error(
+      (await readErrorDetail(response)) ??
+        `Could not load ${capability} models (${response.status})`,
+    );
   }
 
   const result = chatModelsSchema.safeParse(await response.json());

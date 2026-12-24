@@ -1,6 +1,7 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
+import { ChatSessionProvider } from "@/components/chat/ChatSession";
 import { TitleBar } from "@/core/shell/TitleBar";
 import { useSetting } from "@/core/settings/SettingsProvider";
 import { useSystemIntegration } from "@/core/shell/useSystemIntegration";
@@ -17,7 +18,9 @@ function RootLayout() {
       <TitleBar title="Ness" />
 
       <div className="flex-1 app-scrollbar">
-        <Outlet />
+        <ChatSessionProvider>
+          <Outlet />
+        </ChatSessionProvider>
         <TanStackRouterDevtools />
       </div>
     </div>
