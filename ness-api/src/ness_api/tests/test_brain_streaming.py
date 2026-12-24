@@ -28,6 +28,8 @@ def test_openai_stream_emits_text_deltas_and_complete_tool_calls(monkeypatch):
     class FakeCompletions:
         async def create(self, **kwargs):
             assert kwargs["stream"] is True
+            assert "tools" not in kwargs
+            assert "tool_choice" not in kwargs
             return FakeAsyncStream(
                 [
                     SimpleNamespace(

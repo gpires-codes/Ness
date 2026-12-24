@@ -34,9 +34,11 @@ class OpenAIBrain(Brain):
                 },
                 *messages,
             ],
-            "tools": list_for_openai(),
-            "tool_choice": "auto",
         }
+        # A OpenAI rejeita `tools` vazio e `tool_choice` sem `tools`.
+        if tools := list_for_openai():
+            kwargs["tools"] = tools
+            kwargs["tool_choice"] = "auto"
 
         try:
             resp = await self.client.chat.completions.create(**kwargs)
@@ -75,10 +77,11 @@ class OpenAIBrain(Brain):
                 },
                 *messages,
             ],
-            "tools": list_for_openai(),
-            "tool_choice": "auto",
             "stream": True,
         }
+        if tools := list_for_openai():
+            kwargs["tools"] = tools
+            kwargs["tool_choice"] = "auto"
         tool_calls: dict[int, dict[str, str]] = {}
 
         try:
