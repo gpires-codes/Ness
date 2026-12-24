@@ -34,21 +34,26 @@ export function Control({ field, id, value, onChange }: CtlProps<Field>) {
       return (
         <Switch id={id} checked={value === true} onCheckedChange={onChange} />
       );
-    case "select":
+    case "select": {
+      const items = optionsOf(field).map((o) => ({
+        value: o.value,
+        label: tr(o.label),
+      }));
       return (
-        <Select value={String(value)} onValueChange={onChange}>
+        <Select items={items} value={String(value)} onValueChange={onChange}>
           <SelectTrigger id={id} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {optionsOf(field).map((o) => (
+            {items.map((o) => (
               <SelectItem key={o.value} value={o.value}>
-                {tr(o.label)}
+                {o.label}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       );
+    }
     case "text":
       return (
         <Input
