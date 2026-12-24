@@ -153,6 +153,7 @@ function MessageField({
         <InputGroupInput
           ref={inputRef}
           value={draft}
+          autoComplete="off"
           placeholder={t("chat.placeholder")}
           aria-label={t("chat.placeholder")}
           className="h-full text-xs md:text-xs"
