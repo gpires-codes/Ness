@@ -12,12 +12,14 @@ dependencies = [
     "fastapi>=0.162.4",
     "keyring>=25.7.0",
     "openai>=3.49.0",
-    "pytest>=9.2.0",
     "uvicorn>=0.54.0",
 ]
 
 [project.scripts]
 ness-api = "ness_api.main:start"
+
+[dependency-groups]
+dev = ["pytest>=9.2.0"]
 
 [build-system]
 requires = ["uv_build>=0.12.3,<0.13.0"]
