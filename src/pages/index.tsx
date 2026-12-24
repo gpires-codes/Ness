@@ -3,7 +3,11 @@ import { useTranslation } from "react-i18next";
 
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ChatInput, SelectModelButton } from "@/components/chat";
+import {
+  ChatInput,
+  ConfirmationPrompt,
+  SelectModelButton,
+} from "@/components/chat";
 import { ChatMessageScroller } from "@/components/chat/ChatMessageScroller";
 import { useChatSession } from "@/components/chat/ChatSession";
 
@@ -14,7 +18,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   const { t } = useTranslation();
   const chat = useChatSession();
-  const { loadModels } = chat;
+  const { confirmation, loadModels } = chat;
   const disabled = chat.isLoading || chat.models.length === 0;
 
   useEffect(() => {
@@ -28,6 +32,13 @@ function Index() {
         emptyMessage={t("chat.empty")}
         isLoading={chat.isLoading}
       />
+
+      {confirmation && (
+        <ConfirmationPrompt
+          confirmation={confirmation}
+          onAnswer={(approved) => void chat.confirm(confirmation.id, approved)}
+        />
+      )}
 
       {chat.error && (
         <p className="mb-3 text-sm text-destructive" role="alert">

@@ -1,6 +1,8 @@
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { z } from "zod";
 
+import { confirmationSchema } from "./confirmation";
+
 /**
  * Troca de mensagens entre a janela principal, dona do chat, e a ilha.
  * Este arquivo entra nas duas páginas: não importar o chat aqui.
@@ -17,6 +19,10 @@ const islandStateSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("thinking") }),
   z.object({ status: z.literal("responding"), reply: z.string() }),
   z.object({ status: z.literal("error"), message: z.string() }),
+  z.object({
+    status: z.literal("confirming"),
+    confirmation: confirmationSchema,
+  }),
 ]);
 export type IslandState = z.infer<typeof islandStateSchema>;
 
@@ -34,6 +40,11 @@ const islandRequestSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("settings") }),
   z.object({ type: z.literal("send"), text: z.string().trim().min(1) }),
   z.object({ type: z.literal("open") }),
+  z.object({
+    type: z.literal("confirm"),
+    id: z.string().min(1),
+    approved: z.boolean(),
+  }),
 ]);
 export type IslandRequest = z.infer<typeof islandRequestSchema>;
 

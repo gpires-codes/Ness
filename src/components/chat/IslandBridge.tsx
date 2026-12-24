@@ -33,18 +33,19 @@ function useIslandSettings(): IslandSettings {
  * pede. Não desenha nada.
  */
 export function IslandBridge() {
-  const { messages, isLoading, error, sendMessage } = useChatSession();
+  const { messages, isLoading, error, confirmation, confirm, sendMessage } =
+    useChatSession();
   const [publishState] = useState(createStatePublisher);
   const [publishSettings] = useState(createSettingsPublisher);
   const settings = useIslandSettings();
   const state = useMemo(
-    () => toIslandState(messages, isLoading, error),
-    [messages, isLoading, error],
+    () => toIslandState(messages, isLoading, error, confirmation),
+    [messages, isLoading, error, confirmation],
   );
 
-  const latest = useRef({ state, settings, sendMessage });
+  const latest = useRef({ state, settings, sendMessage, confirm });
   useEffect(() => {
-    latest.current = { state, settings, sendMessage };
+    latest.current = { state, settings, sendMessage, confirm };
   });
 
   useEffect(() => {
@@ -67,6 +68,9 @@ export function IslandBridge() {
             break;
           case "send":
             latest.current.sendMessage(request.text).catch(console.error);
+            break;
+          case "confirm":
+            void latest.current.confirm(request.id, request.approved);
             break;
           case "open":
             showCurrentWindow().catch(console.error);

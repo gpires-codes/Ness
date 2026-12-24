@@ -4,9 +4,20 @@
     "empty": "Envie uma mensagem para começar.",
     "model": "Modelo",
     "placeholder": "Digite sua mensagem…",
-    "toolNotAvailable": "A ferramenta “{{name}}” ainda não está disponível; nenhuma ação foi executada.",
+    "action": {
+      "done": "{{action}}: feito.",
+      "denied": "{{action}}: não autorizado.",
+      "failed": "{{action}}: falhou.",
+      "unavailable": "{{action}}: ainda não disponível."
+    },
     "unknownError": "Não foi possível enviar a mensagem."
   },
+  "confirmation": {
+    "title": "{{action}}?",
+    "allow": "Permitir",
+    "deny": "Negar"
+  },
+  "actions": { "open_website": "Abrir site" },
   "island": {
     "thinking": "Pensando…",
     "error": "Algo deu errado",

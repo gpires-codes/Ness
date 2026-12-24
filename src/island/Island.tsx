@@ -25,7 +25,7 @@ import {
 } from "@/core/island";
 import { useTheme } from "@/core/theme";
 
-import { chatCard, OPEN_APP_ACTION } from "./card";
+import { ALLOW_ACTION, chatCard, OPEN_APP_ACTION } from "./card";
 import { CardBody, CardHeader } from "./CardView";
 
 /** Espera as configurações, para não piscar com o tema errado ao iniciar. */
@@ -42,6 +42,7 @@ function IslandPanel({ settings }: { settings: IslandSettings }) {
   const [expanded, setExpanded] = useState(false);
   const [chat, setChat] = useState<IslandState>({ status: "idle", reply: "" });
   const card = chatCard(chat, t);
+  const confirming = chat.status === "confirming";
 
   useTheme(glass ? "dark" : theme);
   useLanguage(language);
@@ -84,6 +85,18 @@ function IslandPanel({ settings }: { settings: IslandSettings }) {
     else changeExpanded(!expanded);
   }
 
+  function handleAction(id: string) {
+    if (id === OPEN_APP_ACTION) {
+      openApp();
+    } else if (chat.status === "confirming") {
+      requestFromIsland({
+        type: "confirm",
+        id: chat.confirmation.id,
+        approved: id === ALLOW_ACTION,
+      });
+    }
+  }
+
   return (
     <div className="flex justify-center">
       <div
@@ -96,15 +109,10 @@ function IslandPanel({ settings }: { settings: IslandSettings }) {
           expanded={expanded}
           onClick={handleHeaderClick}
         />
-        <CardBody
-          card={card}
-          expanded={expanded}
-          onAction={(id) => {
-            if (id === OPEN_APP_ACTION) openApp();
-          }}
-        >
+        <CardBody card={card} expanded={expanded} onAction={handleAction}>
           <MessageField
-            focused={expanded}
+            hidden={confirming}
+            focused={expanded && !confirming}
             busy={chat.status === "thinking" || chat.status === "responding"}
           />
         </CardBody>
@@ -113,8 +121,19 @@ function IslandPanel({ settings }: { settings: IslandSettings }) {
   );
 }
 
-/** Durante uma resposta dá para escrever a próxima mensagem, mas não enviar. */
-function MessageField({ focused, busy }: { focused: boolean; busy: boolean }) {
+/**
+ * Durante uma resposta dá para escrever a próxima mensagem, mas não enviar.
+ * Escondido em vez de removido, para não perder o que já foi escrito.
+ */
+function MessageField({
+  hidden,
+  focused,
+  busy,
+}: {
+  hidden: boolean;
+  focused: boolean;
+  busy: boolean;
+}) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -133,7 +152,7 @@ function MessageField({ focused, busy }: { focused: boolean; busy: boolean }) {
   }
 
   return (
-    <form className="min-w-0 flex-1" onSubmit={send}>
+    <form hidden={hidden} className="min-w-0 flex-1" onSubmit={send}>
       <InputGroup className="h-7 has-[[data-slot=input-group-control]:focus-visible]:ring-0">
         <InputGroupInput
           ref={inputRef}

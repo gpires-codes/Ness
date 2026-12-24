@@ -132,11 +132,13 @@ describe("requests from the island", () => {
     onIslandRequest(onRequest);
     requestFromIsland({ type: "send", text: "  Olá  " });
     requestFromIsland({ type: "open" });
+    requestFromIsland({ type: "confirm", id: "c1", approved: false });
     await settle();
 
     expect(onRequest.mock.calls).toEqual([
       [{ type: "send", text: "Olá" }],
       [{ type: "open" }],
+      [{ type: "confirm", id: "c1", approved: false }],
     ]);
   });
 
@@ -144,7 +146,12 @@ describe("requests from the island", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const onRequest = vi.fn();
     onIslandRequest(onRequest);
-    const invalid = [null, { type: "quit" }, { type: "send", text: "  " }];
+    const invalid = [
+      null,
+      { type: "quit" },
+      { type: "send", text: "  " },
+      { type: "confirm", id: "c1" },
+    ];
     for (const payload of invalid) {
       deliver("main", "island:request", payload);
     }

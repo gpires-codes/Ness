@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { TriangleAlert } from "lucide-react";
+import { ShieldQuestionMark, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,11 @@ import type { Card } from "./card";
 function CardIcon({ card }: { card: Card }) {
   if (card.icon === "error") {
     return <TriangleAlert className="size-4 shrink-0 text-destructive" />;
+  }
+  if (card.icon === "question") {
+    return (
+      <ShieldQuestionMark className="size-4 shrink-0 text-amber-500 motion-safe:animate-pulse" />
+    );
   }
   return (
     <span
@@ -81,11 +86,11 @@ export function CardBody({
 }) {
   const textRef = useRef<HTMLDivElement>(null);
 
-  // Ao abrir, a leitura começa do início; em `col-reverse`, o topo é negativo.
+  // Ao abrir ou mudar de assunto, a leitura começa do início; em `col-reverse`, o topo é negativo.
   useEffect(() => {
     const element = textRef.current;
     if (expanded && element) element.scrollTop = -element.scrollHeight;
-  }, [expanded]);
+  }, [expanded, card.id]);
 
   return (
     <div
@@ -102,13 +107,13 @@ export function CardBody({
         </p>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center justify-end gap-2">
         {children}
         {card.actions.map((action) => (
           <Button
             key={action.id}
             size="sm"
-            variant="outline"
+            variant={action.primary ? "default" : "outline"}
             onClick={() => onAction(action.id)}
           >
             {action.label}

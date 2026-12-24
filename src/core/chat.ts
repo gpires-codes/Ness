@@ -2,6 +2,7 @@ import { fetchServerSentEvents } from "@tanstack/ai-client";
 import { z } from "zod";
 
 import { apiFetch, apiFetchUrl } from "./api";
+import type { Confirmation } from "./confirmation";
 import type { IslandState } from "./island";
 
 export const modelCapabilities = ["chat", "stt", "tts"] as const;
@@ -43,7 +44,9 @@ export function toIslandState(
   messages: ChatTurn[],
   isLoading: boolean,
   error: string | undefined,
+  confirmation: Confirmation | null,
 ): IslandState {
+  if (confirmation) return { status: "confirming", confirmation };
   if (shouldShowThinkingLoader(messages, isLoading)) {
     return { status: "thinking" };
   }
@@ -56,6 +59,20 @@ export function toIslandState(
     status: isLoading ? "responding" : "idle",
     reply: lastReply?.content ?? "",
   };
+}
+
+/** Nome do evento com que a API pede uma confirmação durante a resposta. */
+export const CONFIRMATION_EVENT = "ness.confirmation";
+
+const actionResultSchema = z.object({
+  outcome: z.enum(["done", "denied", "failed", "unavailable"]),
+});
+export type ActionOutcome = z.infer<typeof actionResultSchema>["outcome"];
+
+/** O que aconteceu com uma ação, ou null se ela ainda não terminou. */
+export function actionOutcome(output: unknown): ActionOutcome | null {
+  const result = actionResultSchema.safeParse(output);
+  return result.success ? result.data.outcome : null;
 }
 
 const chatModelsSchema = z.array(chatModelSchema);
@@ -128,6 +145,28 @@ export function createChatConnection(
       }
     },
   };
+}
+
+/** Responde a um pedido de confirmação. */
+export async function answerConfirmation(
+  id: string,
+  approved: boolean,
+): Promise<void> {
+  const response = await apiFetch(
+    `chat/confirmations/${encodeURIComponent(id)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ approved }),
+    },
+  );
+  // 404: já foi respondido ou a conversa acabou; não há mais o que fazer.
+  if (!response.ok && response.status !== 404) {
+    throw new Error(
+      (await readErrorDetail(response)) ??
+        `Could not answer the confirmation (${response.status})`,
+    );
+  }
 }
 
 export async function getModels(

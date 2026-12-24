@@ -1,10 +1,13 @@
 import type { TFunction } from "i18next";
 
+import { describeConfirmation } from "@/core/confirmation";
 import type { IslandState } from "@/core/island";
 
 export interface CardAction {
   id: string;
   label: string;
+  /** Destaca o botão. */
+  primary?: boolean;
 }
 
 /**
@@ -12,7 +15,9 @@ export interface CardAction {
  * extensões possam enviar os seus cartões por eventos.
  */
 export interface Card {
-  icon: "ness" | "error";
+  /** Muda quando o assunto muda, e a leitura volta para o início. */
+  id: string;
+  icon: "ness" | "error" | "question";
   title: string;
   /** Texto curto para a ilha recolhida; sem ele, aparece o título. */
   summary?: string;
@@ -23,6 +28,8 @@ export interface Card {
 }
 
 export const OPEN_APP_ACTION = "open-app";
+export const ALLOW_ACTION = "allow";
+export const DENY_ACTION = "deny";
 
 /** A ilha recolhida corta o resto; assim ela não mede o texto inteiro. */
 const SUMMARY_LENGTH = 60;
@@ -30,6 +37,7 @@ const SUMMARY_LENGTH = 60;
 /** Cartão da conversa com a Ness. */
 export function chatCard(state: IslandState, t: TFunction): Card {
   const card: Card = {
+    id: "chat",
     icon: "ness",
     title: "Ness",
     text: "",
@@ -57,6 +65,17 @@ export function chatCard(state: IslandState, t: TFunction): Card {
         icon: "error",
         title: t("island.error"),
         text: state.message,
+      };
+    case "confirming":
+      return {
+        id: `confirmation:${state.confirmation.id}`,
+        icon: "question",
+        ...describeConfirmation(state.confirmation, t),
+        // "Negar" fica onde estava "Abrir app": um clique atrasado não permite.
+        actions: [
+          { id: ALLOW_ACTION, label: t("confirmation.allow"), primary: true },
+          { id: DENY_ACTION, label: t("confirmation.deny") },
+        ],
       };
   }
 }

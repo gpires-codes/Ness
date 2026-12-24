@@ -44,12 +44,36 @@ describe("chatCard", () => {
     });
   });
 
+  it("asks for permission with the real data and the two answers", () => {
+    const url = "https://ness.app";
+    const confirmation = { id: "c1", name: "open_website", parameters: { url } };
+    const card = chatCard({ status: "confirming", confirmation }, i18n.t);
+
+    expect(card).toMatchObject({
+      id: "confirmation:c1",
+      icon: "question",
+      title: "Abrir site?",
+      text: url,
+    });
+    expect(card.actions.map((action) => action.label)).toEqual([
+      "Permitir",
+      "Negar",
+    ]);
+  });
+
   it("has its texts in every language", async () => {
     for (const language of ["pt-BR", "en"]) {
-      for (const key of ["error", "openApp", "send", "thinking"]) {
-        expect(
-          i18n.exists(`island.${key}`, { lng: language, fallbackLng: [] }),
-        ).toBe(true);
+      for (const key of [
+        "island.error",
+        "island.openApp",
+        "island.send",
+        "island.thinking",
+        "confirmation.title",
+        "confirmation.allow",
+        "confirmation.deny",
+        "actions.open_website",
+      ]) {
+        expect(i18n.exists(key, { lng: language, fallbackLng: [] })).toBe(true);
       }
     }
   });
