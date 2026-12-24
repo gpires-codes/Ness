@@ -96,7 +96,9 @@ pub fn start(token: &str) -> Result<ApiProcess, Box<dyn Error>> {
         .env("NESS_TOKEN", token)
         .env("NESS_PORT", API_PORT.to_string())
         .env("NESS_DEV", "0")
-        .stdin(Stdio::null())
+        // The child exits when this pipe closes, even if the app is killed.
+        .env("NESS_EXIT_WITH_PARENT", "1")
+        .stdin(Stdio::piped())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .spawn()

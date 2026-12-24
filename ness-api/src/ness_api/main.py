@@ -1,5 +1,7 @@
 import os
 import secrets
+import sys
+import threading
 
 import uvicorn
 from fastapi import FastAPI, Request
@@ -75,8 +77,16 @@ async def health():
     }
 
 
+def _exit_when_stdin_closes() -> None:
+    """O Tauri segura o outro lado do pipe: se ele morrer, a API sai junto."""
+    sys.stdin.buffer.read()
+    os._exit(0)
+
+
 def start():
     """Entrada do script `ness-api` do pyproject."""
+    if os.environ.get("NESS_EXIT_WITH_PARENT") == "1":
+        threading.Thread(target=_exit_when_stdin_closes, daemon=True).start()
     uvicorn.run(
         "ness_api.main:app",
         host="127.0.0.1",  # nunca 0.0.0.0: só este PC fala com o assistente
