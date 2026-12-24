@@ -4,11 +4,25 @@
     "empty": "Envie uma mensagem para começar.",
     "model": "Modelo",
     "placeholder": "Digite sua mensagem…",
-    "toolNotAvailable": "A ferramenta “{{name}}” ainda não está disponível; nenhuma ação foi executada.",
+    "stop": "Parar",
+    "action": {
+      "done": "{{action}}: feito.",
+      "denied": "{{action}}: não autorizado.",
+      "failed": "{{action}}: falhou.",
+      "unavailable": "{{action}}: ainda não disponível."
+    },
     "unknownError": "Não foi possível enviar a mensagem."
   },
+  "confirmation": {
+    "title": "{{action}}?",
+    "allow": "Permitir",
+    "deny": "Negar"
+  },
+  "actions": { "open_website": "Abrir site", "download_file": "Baixar arquivo" },
   "island": {
     "thinking": "Pensando…",
+    "acting": "Executando uma ação",
+    "waiting": "Esperando sua permissão",
     "error": "Algo deu errado",
     "openApp": "Abrir app",
     "send": "Enviar"

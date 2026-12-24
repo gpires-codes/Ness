@@ -20,8 +20,35 @@ from .base import (
     BrainStreamEvent,
     BrainResponse,
     TextDelta,
-    ToolCallEvent,
+    ToolCalls,
 )
+
+
+def _to_anthropic(messages: list[dict]) -> list[dict]:
+    converted: list[dict] = []
+    results: list[dict] | None = None
+    for message in messages:
+        role, content = message.get("role"), message.get("content", "")
+        if role == "action":
+            # Os resultados de uma mesma resposta vão juntos em uma só mensagem.
+            if results is None:
+                results = []
+                converted.append({"role": "user", "content": results})
+            results.append(
+                {
+                    "type": "tool_result",
+                    "tool_use_id": message["id"],
+                    "content": content,
+                    "is_error": not message["ok"],
+                }
+            )
+            continue
+        results = None
+        if role in ["system", "computer"]:
+            converted.append({"role": "user", "content": f"[SYSTEM]: {content}"})
+        else:
+            converted.append({"role": role, "content": content})
+    return converted
 
 
 class AnthropicBrain(Brain):
@@ -32,22 +59,11 @@ class AnthropicBrain(Brain):
     async def get_response(self, messages: list[dict]) -> BrainResponse:
         tools = list_for_anthropic()
 
-        cleaned_messages = []
-        for m in messages:
-            role = m.get("role")
-            content = m.get("content", "")
-            if role in ["system", "computer"]:
-                cleaned_messages.append(
-                    {"role": "user", "content": f"[SYSTEM]: {content}"}
-                )
-            else:
-                cleaned_messages.append({"role": role, "content": content})
-
         kwargs = {
             "model": self.model,
             "max_tokens": 1024,
             "system": "Você é a Ness, uma assistente de voz. Seja breve nas respostas.",
-            "messages": cleaned_messages,
+            "messages": _to_anthropic(messages),
         }
 
         if tools:
@@ -79,7 +95,9 @@ class AnthropicBrain(Brain):
             if bloco.type == "text":
                 texto += bloco.text
             elif bloco.type == "tool_use":
-                actions.append(ActionCall(name=bloco.name, parameters=bloco.input))
+                actions.append(
+                    ActionCall(name=bloco.name, parameters=bloco.input, id=bloco.id)
+                )
 
         return BrainResponse(text=texto, actions=actions)
 
@@ -87,22 +105,12 @@ class AnthropicBrain(Brain):
         self, messages: list[dict]
     ) -> AsyncIterator[BrainStreamEvent]:
         tools = list_for_anthropic()
-        cleaned_messages = []
-        for message in messages:
-            role = message.get("role")
-            content = message.get("content", "")
-            if role in ["system", "computer"]:
-                cleaned_messages.append(
-                    {"role": "user", "content": f"[SYSTEM]: {content}"}
-                )
-            else:
-                cleaned_messages.append({"role": role, "content": content})
 
         kwargs = {
             "model": self.model,
             "max_tokens": 1024,
             "system": "Você é a Ness, uma assistente de voz. Seja breve nas respostas.",
-            "messages": cleaned_messages,
+            "messages": _to_anthropic(messages),
         }
         if tools:
             kwargs["tools"] = tools
@@ -117,11 +125,18 @@ class AnthropicBrain(Brain):
                         yield TextDelta(event.delta.text)
 
                 response = await stream.get_final_message()
-                for block in response.content:
-                    if block.type == "tool_use":
-                        yield ToolCallEvent(
-                            ActionCall(name=block.name, parameters=block.input)
-                        )
+                # Em qualquer outra parada, a chamada pode ter vindo pela metade.
+                if response.stop_reason == "tool_use":
+                    yield ToolCalls(
+                        actions=[
+                            ActionCall(
+                                name=block.name, parameters=block.input, id=block.id
+                            )
+                            for block in response.content
+                            if block.type == "tool_use"
+                        ],
+                        message={"role": "assistant", "content": response.content},
+                    )
         except AuthenticationError:
             raise InvalidApiKeyError(
                 "A chave de API da Anthropic é inválida ou expirou."

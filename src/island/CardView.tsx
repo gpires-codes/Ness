@@ -1,15 +1,21 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { TriangleAlert } from "lucide-react";
+import { ShieldQuestionMark, TriangleAlert } from "lucide-react";
 
+import { ActionIcon } from "@/components/ActionIcon";
 import { Button } from "@/components/ui/button";
+import type { Card } from "@/core/island";
 import { cn } from "@/lib/utils";
-
-import type { Card } from "./card";
 
 function CardIcon({ card }: { card: Card }) {
   if (card.icon === "error") {
     return <TriangleAlert className="size-4 shrink-0 text-destructive" />;
   }
+  if (card.icon === "question") {
+    return (
+      <ShieldQuestionMark className="size-4 shrink-0 text-amber-500 motion-safe:animate-pulse" />
+    );
+  }
+  if (card.icon !== "ness") return <ActionIcon name={card.icon} />;
   return (
     <span
       className={cn(
@@ -55,17 +61,70 @@ export function CardHeader({
     <button
       type="button"
       aria-expanded={expanded}
-      className="relative flex h-8 w-full items-center justify-center gap-2 px-3 outline-none"
+      className={cn(
+        "relative flex h-8 w-full items-center justify-center gap-2 outline-none",
+        expanded ? "px-16" : "px-3", // aberta, sobra espaço para os pontinhos
+      )}
       onClick={onClick}
     >
       <CardIcon card={card} />
-      <span className="truncate">
+      <span className="truncate tabular-nums">
         {(!expanded && card.summary) || card.title}
       </span>
       {card.progress !== undefined && <CardProgress value={card.progress} />}
     </button>
   );
 }
+
+const DOT_COLORS: Record<Card["icon"], string> = {
+  ness: "bg-foreground",
+  error: "bg-destructive",
+  question: "bg-amber-500",
+  download: "bg-emerald-500",
+  website: "bg-emerald-500",
+};
+
+/** Troca de cartão. O que chegou durante a leitura pulsa até ser visto. */
+export function CardDots({
+  cards,
+  shown,
+  isNew,
+  onShow,
+}: {
+  cards: Card[];
+  shown: Card;
+  isNew: (card: Card) => boolean;
+  onShow: (id: string) => void;
+}) {
+  return (
+    <div className="absolute top-0 right-2 flex h-8">
+      {cards.map((card) => (
+        <button
+          key={card.id}
+          type="button"
+          title={card.title}
+          aria-label={card.title}
+          aria-current={card === shown}
+          className="group/dot flex w-4 items-center justify-center outline-none"
+          onClick={() => onShow(card.id)}
+        >
+          <span
+            className={cn(
+              "size-1.5 rounded-full transition-[opacity,scale] group-hover/dot:opacity-100 group-focus-visible/dot:ring-2 group-focus-visible/dot:ring-ring",
+              DOT_COLORS[card.icon],
+              card !== shown && "opacity-40",
+              isNew(card) &&
+                "scale-150 opacity-100 motion-safe:animate-pulse",
+            )}
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Tempo em que um clique ainda era para o cartão anterior. */
+const CLICK_DELAY = 500;
 
 /** Texto e botões do cartão. `children` fica na linha dos botões. */
 export function CardBody({
@@ -80,12 +139,17 @@ export function CardBody({
   children?: ReactNode;
 }) {
   const textRef = useRef<HTMLDivElement>(null);
+  const changedAt = useRef(0);
 
-  // Ao abrir, a leitura começa do início; em `col-reverse`, o topo é negativo.
+  useEffect(() => {
+    changedAt.current = performance.now();
+  }, [card.id]);
+
+  // Ao abrir ou mudar de assunto, a leitura começa do início; em `col-reverse`, o topo é negativo.
   useEffect(() => {
     const element = textRef.current;
     if (expanded && element) element.scrollTop = -element.scrollHeight;
-  }, [expanded]);
+  }, [expanded, card.id]);
 
   return (
     <div
@@ -102,14 +166,17 @@ export function CardBody({
         </p>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center justify-end gap-2">
         {children}
         {card.actions.map((action) => (
           <Button
             key={action.id}
             size="sm"
-            variant="outline"
-            onClick={() => onAction(action.id)}
+            variant={action.primary ? "default" : "outline"}
+            onClick={() => {
+              if (performance.now() - changedAt.current < CLICK_DELAY) return;
+              onAction(action.id);
+            }}
           >
             {action.label}
           </Button>

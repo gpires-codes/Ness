@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch, apiFetchUrl } from "./api";
 import {
+  actionOutcome,
+  answerConfirmation,
+  CONFIRMATION_EVENT,
   createChatConnection,
   getModels,
   resolveSelectedModel,
   shouldShowThinkingLoader,
-  toIslandState,
   type ChatModel,
-  type ChatTurn,
 } from "./chat";
 
 vi.mock("./api", () => ({
@@ -77,56 +78,102 @@ describe("shouldShowThinkingLoader", () => {
   });
 });
 
-describe("toIslandState", () => {
-  const conversation: ChatTurn[] = [
-    { id: "user-1", role: "user", content: "Olá" },
-    { id: "assistant-1", role: "assistant", content: "Oi" },
+describe("actions in a reply", () => {
+  /** Mesma sequência que a API envia; ver routes/chat.py. */
+  const events = [
+    { type: "RUN_STARTED", threadId: "thread-1", runId: "run-1" },
+    { type: "TEXT_MESSAGE_START", messageId: "m1", role: "assistant" },
+    { type: "TEXT_MESSAGE_CONTENT", messageId: "m1", delta: "Vou abrir" },
+    { type: "TEXT_MESSAGE_END", messageId: "m1" },
+    {
+      type: "CUSTOM",
+      name: CONFIRMATION_EVENT,
+      value: { id: "c1", name: "open_website", parameters: { url: "x" } },
+    },
+    { type: "TOOL_CALL_START", toolCallId: "t1", toolCallName: "open_website" },
+    { type: "TOOL_CALL_ARGS", toolCallId: "t1", delta: '{"url":"x"}' },
+    { type: "TOOL_CALL_END", toolCallId: "t1" },
+    {
+      type: "TOOL_CALL_RESULT",
+      toolCallId: "t1",
+      messageId: "r1",
+      content: '{"outcome":"done"}',
+    },
+    { type: "TEXT_MESSAGE_START", messageId: "m2", role: "assistant" },
+    { type: "TEXT_MESSAGE_CONTENT", messageId: "m2", delta: "Pronto" },
+    { type: "TEXT_MESSAGE_END", messageId: "m2" },
+    { type: "RUN_FINISHED", threadId: "thread-1", runId: "run-1" },
   ];
-  const nextQuestion: ChatTurn = {
-    id: "user-2",
-    role: "user",
-    content: "Tudo bem?",
-  };
+  const reply = (list: object[]) =>
+    new Response(
+      list.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
+      { headers: { "Content-Type": "text/event-stream" } },
+    );
 
-  it("is idle with the last reply, if there is one", () => {
-    expect(toIslandState([], false, undefined)).toEqual({
-      status: "idle",
-      reply: "",
+  /** `list` é a resposta da API; devolve o estado da conversa no fim. */
+  async function send(list: object[]) {
+    vi.mocked(apiFetchUrl).mockReset();
+    vi.mocked(apiFetchUrl).mockImplementation(async () => reply(list));
+    const onCustomEvent = vi.fn();
+    const client = new ChatClient({
+      threadId: "thread-1",
+      connection: createChatConnection("http://127.0.0.1:8000/chat", () => ""),
+      onCustomEvent,
     });
-    expect(toIslandState(conversation, false, undefined)).toEqual({
-      status: "idle",
-      reply: "Oi",
-    });
+    await client.sendMessage("Abre o site");
+    const parts = client.getMessages().flatMap((message) => message.parts);
+    return { client, onCustomEvent, parts };
+  }
+
+  it("asks for confirmation, then shows what happened", async () => {
+    const { onCustomEvent, parts } = await send(events);
+
+    expect(onCustomEvent.mock.calls[0].slice(0, 2)).toEqual([
+      CONFIRMATION_EVENT,
+      { id: "c1", name: "open_website", parameters: { url: "x" } },
+    ]);
+    const action = parts.find((part) => part.type === "tool-call");
+    expect(actionOutcome(action?.output)).toBe("done");
+    expect(
+      parts.flatMap((part) => (part.type === "text" ? [part.content] : [])),
+    ).toEqual(["Abre o site", "Vou abrir", "Pronto"]);
   });
 
-  it("does not show the previous reply while waiting for the next one", () => {
-    expect(
-      toIslandState([...conversation, nextQuestion], true, undefined),
-    ).toEqual({ status: "thinking" });
+  it("does not send the conversation again by itself", async () => {
+    // Uma ação sem texto depois é o caso em que o TanStack continuaria sozinho.
+    const withoutReply = events.filter(
+      (event) => !("messageId" in event && event.messageId === "m2"),
+    );
+    const { client } = await send(withoutReply);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(apiFetchUrl).toHaveBeenCalledTimes(1);
+
+    await client.sendMessage("Obrigado");
+    expect(apiFetchUrl).toHaveBeenCalledTimes(2);
+    expect(client.getError()).toBeUndefined();
   });
 
-  it("shows the reply as it arrives", () => {
-    expect(
-      toIslandState(
-        [
-          ...conversation,
-          nextQuestion,
-          { id: "assistant-2", role: "assistant", content: "Tudo" },
-        ],
-        true,
-        undefined,
-      ),
-    ).toEqual({ status: "responding", reply: "Tudo" });
+  it("does not know the outcome of an unfinished action", () => {
+    expect(actionOutcome(undefined)).toBeNull();
+    expect(actionOutcome({ outcome: "outro" })).toBeNull();
   });
+});
 
-  it("shows errors only after the request ends", () => {
-    expect(toIslandState(conversation, false, "Sem chave")).toEqual({
-      status: "error",
-      message: "Sem chave",
-    });
-    expect(
-      toIslandState([...conversation, nextQuestion], true, "Sem chave"),
-    ).toEqual({ status: "thinking" });
+describe("answerConfirmation", () => {
+  it("sends the answer and ignores a request that is already over", async () => {
+    mockedApiFetch.mockReset();
+    mockedApiFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await answerConfirmation("c1", false);
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      "chat/confirmations/c1",
+      expect.objectContaining({ method: "POST", body: '{"approved":false}' }),
+    );
+
+    mockedApiFetch.mockResolvedValueOnce(new Response("{}", { status: 404 }));
+    await expect(answerConfirmation("c1", true)).resolves.toBeUndefined();
+
+    mockedApiFetch.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    await expect(answerConfirmation("c1", true)).rejects.toThrow("500");
   });
 });
 

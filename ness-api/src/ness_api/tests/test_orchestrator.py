@@ -2,31 +2,38 @@
 
 import asyncio
 
+import pytest
+
+from ness_api.actions.progress import report_progress
 from ness_api.actions.registry import Action, ActionResult
-from ness_api.brain.base import ActionCall, BrainResponse
+from ness_api.brain.base import ActionCall, TextDelta, ToolCalls
 from ness_api.core import (
     ActionFinished,
+    ActionProgress,
     ActionStarted,
+    Confirmations,
     Failed,
     FrontendAction,
     NeedsConfirmation,
     Orchestrator,
     Say,
 )
+from ness_api.core.exceptions import InvalidApiKeyError
 
 SCHEMA = {"type": "object", "properties": {}}
+USER = {"role": "user", "content": "oi"}
 
 
 class FakeBrain:
-    """Devolve respostas roteirizadas e registra (text, role) de cada chamada."""
+    """Devolve respostas roteirizadas e registra o histórico de cada chamada."""
 
     def __init__(self, *responses, loop_last: bool = False):
         self._responses = list(responses)
         self._loop_last = loop_last
-        self.calls: list[tuple[str, str]] = []
+        self.calls: list[list[dict]] = []
 
-    async def get_response(self, text: str, role: str = "user") -> BrainResponse:
-        self.calls.append((text, role))
+    async def stream_response(self, messages: list[dict]):
+        self.calls.append(list(messages))
         if self._loop_last:
             item = self._responses[0]
         elif self._responses:
@@ -35,20 +42,29 @@ class FakeBrain:
             raise AssertionError("brain chamado mais vezes que o esperado")
         if isinstance(item, Exception):
             raise item
-        return item
+        for event in item:
+            yield event
 
 
-def call(name: str = "act", **params) -> ActionCall:
-    return ActionCall(name=name, parameters=params)
+def call(name: str = "act", id: str = "call-1", **params) -> ActionCall:
+    return ActionCall(name=name, parameters=params, id=id)
 
 
-def reply(text: str = "", *calls: ActionCall) -> BrainResponse:
-    return BrainResponse(text=text, actions=list(calls))
+def reply(text: str = "", *calls: ActionCall) -> list:
+    events: list = [TextDelta(text)] if text else []
+    if calls:
+        message = {"role": "assistant", "content": "original"}
+        events.append(ToolCalls(actions=list(calls), message=message))
+    return events
 
 
-def make_action(executor, name: str = "act") -> Action:
+def make_action(executor, confirm="auto") -> Action:
     return Action(
-        name=name, description="x", parameters_schema=SCHEMA, executor=executor
+        name="act",
+        description="x",
+        parameters_schema=SCHEMA,
+        executor=executor,
+        confirm=confirm,
     )
 
 
@@ -68,9 +84,27 @@ async def exec_none(**_):
     return None
 
 
-def run(orch: Orchestrator, text: str = "oi") -> list:
+async def exec_must_not_run(**_):
+    raise AssertionError("a ação não podia ter sido executada")
+
+
+def run(orch: Orchestrator) -> list:
     async def collect():
-        return [event async for event in orch.handle(text)]
+        return [event async for event in orch.handle([USER])]
+
+    return asyncio.run(collect())
+
+
+def run_answering(orch: Orchestrator, approved: bool) -> list:
+    """Responde a cada pedido de confirmação assim que ele aparece."""
+
+    async def collect():
+        events = []
+        async for event in orch.handle([USER]):
+            events.append(event)
+            if isinstance(event, NeedsConfirmation):
+                assert orch.confirmations.answer(event.confirmation_id, approved)
+        return events
 
     return asyncio.run(collect())
 
@@ -80,10 +114,10 @@ def kinds(events) -> list[str]:
 
 
 def test_only_text():
-    brain = FakeBrain(reply("olá"))
+    brain = FakeBrain([TextDelta("o"), TextDelta("lá")])
     events = run(Orchestrator(brain, actions={}))
-    assert events == [Say("olá")]
-    assert brain.calls == [("oi", "user")]
+    assert events == [Say("o"), Say("lá")]
+    assert brain.calls == [[USER]]
 
 
 def test_final_action_does_not_call_brain_again():
@@ -94,24 +128,38 @@ def test_final_action_does_not_call_brain_again():
     assert len(brain.calls) == 1
 
 
-def test_requires_response_goes_back_to_brain_as_system():
+def test_result_goes_back_to_brain_after_its_original_message():
     brain = FakeBrain(reply("vou ver", call()), reply("achei: x=1"))
     orch = Orchestrator(brain, actions={"act": make_action(exec_followup)})
     events = run(orch)
     assert kinds(events) == ["Say", "ActionStarted", "ActionFinished", "Say"]
     assert events[-1] == Say("achei: x=1")
-    assert len(brain.calls) == 2
-    assert brain.calls[1][1] == "system"
+    assert brain.calls[1] == [
+        USER,
+        {"role": "assistant", "content": "original"},
+        {"role": "action", "id": "call-1", "content": '{"x": 1}', "ok": True},
+    ]
 
 
-def test_executor_error_goes_back_to_brain_as_system():
+def test_every_call_has_a_result_even_if_only_one_needs_a_reply():
+    """Os provedores recusam o histórico se faltar o resultado de uma chamada."""
+    brain = FakeBrain(
+        reply("", call(id="call-1"), call("other", id="call-2")), reply("pronto")
+    )
+    actions = {"act": make_action(exec_final), "other": make_action(exec_followup)}
+    run(Orchestrator(brain, actions=actions))
+    results = [m["id"] for m in brain.calls[1] if m["role"] == "action"]
+    assert results == ["call-1", "call-2"]
+
+
+def test_executor_error_goes_back_to_brain():
     brain = FakeBrain(reply("", call()), reply("deu ruim"))
     orch = Orchestrator(brain, actions={"act": make_action(exec_boom)})
     events = run(orch)
     finished = next(e for e in events if isinstance(e, ActionFinished))
     assert finished.ok is False and finished.error == "boom"
-    assert brain.calls[1][1] == "system"
-    assert "boom" in brain.calls[1][0]
+    result = brain.calls[1][-1]
+    assert result["ok"] is False and "boom" in result["content"]
 
 
 def test_none_result_counts_as_success():
@@ -124,37 +172,74 @@ def test_none_result_counts_as_success():
     assert len(brain.calls) == 1
 
 
-def test_ask_without_confirmer_is_denied():
-    ran = []
-
-    async def executor(**_):
-        ran.append(True)
-        return ActionResult(type="final", status=True, content="ok")
-
-    action = make_action(executor)
-    action.confirm = "ask"
+def test_ask_without_anyone_to_answer_is_denied():
+    action = make_action(exec_must_not_run, confirm="ask")
     brain = FakeBrain(reply("", call()), reply("ok, não faço"))
     events = run(Orchestrator(brain, actions={"act": action}))
-    assert any(isinstance(e, NeedsConfirmation) for e in events)
-    assert not any(isinstance(e, ActionStarted) for e in events)
-    assert ran == []
-    assert brain.calls[1][1] == "system"
+    assert kinds(events) == ["ActionFinished", "Say"]
+    assert events[0].denied is True
 
 
-def test_ask_with_confirmer_runs():
-    async def yes(action, params):
-        return True
-
-    action = make_action(exec_final)
-    action.confirm = "ask"
-    brain = FakeBrain(reply("", call()))
-    events = run(Orchestrator(brain, actions={"act": action}, confirmer=yes))
+def test_ask_runs_only_after_the_approval():
+    action = make_action(exec_final, confirm="ask")
+    brain = FakeBrain(reply("", call(app="x")))
+    orch = Orchestrator(brain, {"act": action}, Confirmations())
+    events = run_answering(orch, approved=True)
     assert kinds(events) == ["NeedsConfirmation", "ActionStarted", "ActionFinished"]
+    assert (events[0].name, events[0].parameters) == ("act", {"app": "x"})
+    assert events[-1].ok is True
+
+
+def test_ask_denied_does_not_run_and_tells_the_brain():
+    action = make_action(exec_must_not_run, confirm="ask")
+    brain = FakeBrain(reply("", call()), reply("ok, não faço"))
+    orch = Orchestrator(brain, {"act": action}, Confirmations())
+    events = run_answering(orch, approved=False)
+    assert kinds(events) == ["NeedsConfirmation", "ActionFinished", "Say"]
+    assert events[1].denied is True
+    assert "denied" in brain.calls[1][-1]["content"]
+
+
+def test_a_cancelled_conversation_drops_its_confirmation():
+    async def scenario():
+        confirmations = Confirmations()
+        action = make_action(exec_must_not_run, confirm="ask")
+        orch = Orchestrator(FakeBrain(reply("", call())), {"act": action}, confirmations)
+        asked = asyncio.Event()
+        ids = []
+
+        async def consume():
+            async for event in orch.handle([USER]):
+                ids.append(event.confirmation_id)
+                asked.set()
+
+        task = asyncio.create_task(consume())
+        await asked.wait()
+        await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        return confirmations.answer(ids[0], True)
+
+    assert asyncio.run(scenario()) is False
+
+
+def test_a_confirmation_accepts_only_the_first_answer():
+    async def scenario():
+        confirmations = Confirmations()
+        with confirmations.request() as (confirmation_id, answer):
+            results = [
+                confirmations.answer(confirmation_id, False),
+                confirmations.answer(confirmation_id, True),
+                confirmations.answer("outro", True),
+            ]
+            return results, await answer
+
+    assert asyncio.run(scenario()) == ([True, False, False], False)
 
 
 def test_never_is_blocked():
-    action = make_action(exec_final)
-    action.confirm = "never"
+    action = make_action(exec_must_not_run, confirm="never")
     brain = FakeBrain(reply("", call()), reply("não posso"))
     events = run(Orchestrator(brain, actions={"act": action}))
     finished = next(e for e in events if isinstance(e, ActionFinished))
@@ -162,11 +247,11 @@ def test_never_is_blocked():
     assert not any(isinstance(e, ActionStarted) for e in events)
 
 
-def test_unknown_action_is_ignored():
-    brain = FakeBrain(reply("", call("nao_existe")))
+def test_unknown_action_is_reported_to_the_brain():
+    brain = FakeBrain(reply("", call("nao_existe")), reply("não sei fazer isso"))
     events = run(Orchestrator(brain, actions={}))
-    assert kinds(events) == ["ActionFinished"]
-    assert len(brain.calls) == 1
+    assert kinds(events) == ["ActionFinished", "Say"]
+    assert events[0].ok is False
 
 
 def test_frontend_action_is_emitted_not_executed():
@@ -175,7 +260,7 @@ def test_frontend_action_is_emitted_not_executed():
     )
     brain = FakeBrain(reply("", call(app="spotify")))
     events = run(Orchestrator(brain, actions={"act": action}))
-    assert events == [FrontendAction("act", {"app": "spotify"})]
+    assert events == [FrontendAction("call-1", "act", {"app": "spotify"})]
 
 
 def test_max_steps_stops_infinite_loop():
@@ -186,7 +271,61 @@ def test_max_steps_stops_infinite_loop():
     assert len(brain.calls) == 3
 
 
-def test_brain_exception_becomes_failed():
-    brain = FakeBrain(RuntimeError("api caiu"))
-    events = run(Orchestrator(brain, actions={}))
-    assert events == [Failed("RuntimeError: api caiu")]
+def test_brain_errors_become_failed():
+    known = FakeBrain(InvalidApiKeyError("A chave é inválida."))
+    assert run(Orchestrator(known, actions={})) == [
+        Failed("A chave é inválida.", "invalid_api_key")
+    ]
+    # Detalhes de um erro inesperado vão para o log, não para o usuário.
+    unknown = run(Orchestrator(FakeBrain(RuntimeError("segredo")), actions={}))
+    assert unknown[0].code == "internal_error"
+    assert "segredo" not in unknown[0].message
+
+
+def test_progress_of_an_action_reaches_the_events_once_per_percent():
+    def work():
+        for step in range(1001):
+            report_progress(step / 1000)
+
+    async def executor():
+        await asyncio.to_thread(work)
+
+    orch = Orchestrator(FakeBrain(reply("", call())), {"act": make_action(executor)})
+    events = run(orch)
+    progress = [e.progress for e in events if isinstance(e, ActionProgress)]
+    assert [int(value * 100) for value in progress] == list(range(101))
+    assert kinds(events)[0] == "ActionStarted"
+    assert kinds(events)[-1] == "ActionFinished"
+
+
+def test_progress_outside_an_action_is_ignored():
+    report_progress(0.5)
+
+
+def test_a_cancelled_conversation_stops_its_action():
+    async def scenario():
+        state = []
+        started = asyncio.Event()
+
+        async def executor():
+            started.set()
+            try:
+                await asyncio.sleep(60)
+            finally:
+                state.append("stopped")
+
+        orch = Orchestrator(FakeBrain(reply("", call())), {"act": make_action(executor)})
+
+        async def consume():
+            async for _ in orch.handle([USER]):
+                pass
+
+        task = asyncio.create_task(consume())
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        await asyncio.sleep(0)
+        return state
+
+    assert asyncio.run(scenario()) == ["stopped"]

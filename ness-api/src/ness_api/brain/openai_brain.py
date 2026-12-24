@@ -15,8 +15,21 @@ from .base import (
     BrainResponse,
     BrainStreamEvent,
     TextDelta,
-    ToolCallEvent,
+    ToolCalls,
 )
+
+
+def _to_openai(messages: list[dict]) -> list[dict]:
+    return [
+        {
+            "role": "tool",
+            "tool_call_id": message["id"],
+            "content": message["content"],
+        }
+        if message.get("role") == "action"
+        else message
+        for message in messages
+    ]
 
 
 class OpenAIBrain(Brain):
@@ -32,7 +45,7 @@ class OpenAIBrain(Brain):
                     "role": "system",
                     "content": "Você é a Ness, uma assistente de voz. Seja breve nas respostas.",
                 },
-                *messages,
+                *_to_openai(messages),
             ],
         }
         # A OpenAI rejeita `tools` vazio e `tool_choice` sem `tools`.
@@ -58,7 +71,9 @@ class OpenAIBrain(Brain):
 
         actions = [
             ActionCall(
-                name=call.function.name, parameters=json.loads(call.function.arguments)
+                name=call.function.name,
+                parameters=json.loads(call.function.arguments),
+                id=call.id,
             )
             for call in (msg.tool_calls or [])
         ]
@@ -75,13 +90,14 @@ class OpenAIBrain(Brain):
                     "role": "system",
                     "content": "Você é a Ness, uma assistente de voz. Seja breve nas respostas.",
                 },
-                *messages,
+                *_to_openai(messages),
             ],
             "stream": True,
         }
         if tools := list_for_openai():
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
+        text = ""
         tool_calls: dict[int, dict[str, str]] = {}
 
         try:
@@ -91,16 +107,21 @@ class OpenAIBrain(Brain):
                     for choice in chunk.choices:
                         delta = choice.delta
                         if delta.content:
+                            text += delta.content
                             yield TextDelta(delta.content)
                         for tool_call in delta.tool_calls or []:
                             item = tool_calls.setdefault(
-                                tool_call.index, {"name": "", "arguments": ""}
+                                tool_call.index,
+                                {"id": "", "name": "", "arguments": ""},
                             )
+                            if tool_call.id:
+                                item["id"] = tool_call.id
                             if tool_call.function.name:
                                 item["name"] += tool_call.function.name
                             if tool_call.function.arguments:
                                 item["arguments"] += tool_call.function.arguments
 
+            actions = []
             for item in tool_calls.values():
                 try:
                     parameters = json.loads(item["arguments"] or "{}")
@@ -112,8 +133,27 @@ class OpenAIBrain(Brain):
                     raise BrainProviderError(
                         "A OpenAI retornou uma chamada de ferramenta inválida."
                     )
-                yield ToolCallEvent(
-                    ActionCall(name=item["name"], parameters=parameters)
+                actions.append(
+                    ActionCall(name=item["name"], parameters=parameters, id=item["id"])
+                )
+            if actions:
+                yield ToolCalls(
+                    actions=actions,
+                    message={
+                        "role": "assistant",
+                        "content": text or None,
+                        "tool_calls": [
+                            {
+                                "id": item["id"],
+                                "type": "function",
+                                "function": {
+                                    "name": item["name"],
+                                    "arguments": item["arguments"] or "{}",
+                                },
+                            }
+                            for item in tool_calls.values()
+                        ],
+                    },
                 )
         except AuthenticationError:
             raise InvalidApiKeyError("A chave de API da OpenAI é inválida.")

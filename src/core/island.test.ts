@@ -2,14 +2,14 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  createCardsPublisher,
   createSettingsPublisher,
-  createStatePublisher,
+  onIslandCards,
   onIslandRequest,
   onIslandSettings,
-  onIslandState,
   requestFromIsland,
+  type Card,
   type IslandSettings,
-  type IslandState,
 } from "./island";
 
 vi.mock("@tauri-apps/api/event", () => ({ emitTo: vi.fn(), listen: vi.fn() }));
@@ -43,55 +43,76 @@ beforeEach(() => {
   });
 });
 
-describe("state sent to the island", () => {
-  it("answers with the current state when the island loads later", async () => {
-    const publish = createStatePublisher();
-    const current: IslandState = { status: "responding", reply: "Oi" };
+const card = (text: string, id = "chat"): Card => ({
+  id,
+  icon: "ness",
+  title: "Ness",
+  text,
+  actions: [],
+});
+
+describe("cards sent to the island", () => {
+  it("answers with the current cards when the island loads later", async () => {
+    const publish = createCardsPublisher();
+    const current = [card("Oi"), card("", "outro")];
     onIslandRequest((request) => {
-      if (request.type === "state") void publish(current);
+      if (request.type === "cards") void publish(current);
     });
     await publish(current);
 
-    const onState = vi.fn();
-    onIslandState(onState);
+    const onCards = vi.fn();
+    onIslandCards(onCards);
     await settle();
 
-    expect(onState).toHaveBeenCalledExactlyOnceWith(current);
+    expect(onCards).toHaveBeenCalledExactlyOnceWith(current);
   });
 
-  it("sends one state at a time and skips the outdated ones", async () => {
+  it("sends one list at a time and skips the outdated ones", async () => {
     const finish: Array<() => void> = [];
     vi.mocked(emitTo).mockImplementation(
       () => new Promise<void>((resolve) => finish.push(resolve)),
     );
     const sent = () => vi.mocked(emitTo).mock.calls.map((call) => call[2]);
-    const publish = createStatePublisher();
+    const publish = createCardsPublisher();
 
-    void publish({ status: "thinking" });
-    void publish({ status: "responding", reply: "O" });
-    void publish({ status: "idle", reply: "Oi" });
-    expect(sent()).toEqual([{ status: "thinking" }]);
+    void publish([card("")]);
+    void publish([card("O")]);
+    void publish([card("Oi")]);
+    expect(sent()).toEqual([[card("")]]);
 
     finish[0]();
     await settle();
-    expect(sent()).toEqual([
-      { status: "thinking" },
-      { status: "idle", reply: "Oi" },
-    ]);
+    expect(sent()).toEqual([[card("")], [card("Oi")]]);
   });
 
   it("keeps sending after a failure", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(emitTo).mockRejectedValueOnce(new Error("closed"));
-    const onState = vi.fn();
-    onIslandState(onState);
+    const onCards = vi.fn();
+    onIslandCards(onCards);
     await settle();
 
-    const publish = createStatePublisher();
-    await publish({ status: "thinking" });
-    await publish({ status: "idle", reply: "" });
+    const publish = createCardsPublisher();
+    await publish([card("O")]);
+    await publish([card("Oi")]);
 
-    expect(onState).toHaveBeenLastCalledWith({ status: "idle", reply: "" });
+    expect(onCards).toHaveBeenLastCalledWith([card("Oi")]);
+  });
+
+  it("ignores lists it could not show", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onCards = vi.fn();
+    onIslandCards(onCards);
+    await settle();
+    const invalid = [
+      [],
+      [card("a"), card("b")],
+      [{ ...card(""), icon: "outro" }],
+      [{ ...card(""), progress: 2 }],
+    ];
+    for (const cards of invalid) deliver("island", "island:cards", cards);
+
+    expect(onCards).not.toHaveBeenCalled();
   });
 });
 
@@ -131,12 +152,12 @@ describe("requests from the island", () => {
     const onRequest = vi.fn();
     onIslandRequest(onRequest);
     requestFromIsland({ type: "send", text: "  Olá  " });
-    requestFromIsland({ type: "open" });
+    requestFromIsland({ type: "action", card: "chat", action: "open-app" });
     await settle();
 
     expect(onRequest.mock.calls).toEqual([
       [{ type: "send", text: "Olá" }],
-      [{ type: "open" }],
+      [{ type: "action", card: "chat", action: "open-app" }],
     ]);
   });
 
@@ -144,7 +165,12 @@ describe("requests from the island", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const onRequest = vi.fn();
     onIslandRequest(onRequest);
-    const invalid = [null, { type: "quit" }, { type: "send", text: "  " }];
+    const invalid = [
+      null,
+      { type: "quit" },
+      { type: "send", text: "  " },
+      { type: "action", card: "chat" },
+    ];
     for (const payload of invalid) {
       deliver("main", "island:request", payload);
     }
@@ -157,7 +183,7 @@ describe("requests from the island", () => {
     const onRequest = vi.fn();
     onIslandRequest(onRequest)();
     await settle();
-    requestFromIsland({ type: "open" });
+    requestFromIsland({ type: "settings" });
     await settle();
 
     expect(onRequest).not.toHaveBeenCalled();
