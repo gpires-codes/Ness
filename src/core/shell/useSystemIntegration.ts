@@ -6,6 +6,7 @@ import { TrayIcon } from "@tauri-apps/api/tray";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isTauri, platformKind } from "../platform";
 import { useSetting } from "../settings/SettingsProvider";
+import { showCurrentWindow } from "./showCurrentWindow";
 
 const desktop = isTauri && platformKind === "desktop";
 
@@ -34,16 +35,15 @@ export function useSystemIntegration() {
     let tray: TrayIcon | undefined;
     let off: (() => void) | undefined;
     let stop = false;
-    const show = async () => {
-      await win.show();
-      await win.unminimize();
-      await win.setFocus();
-    };
 
     (async () => {
       const menu = await Menu.new({
         items: [
-          { id: "show", text: t("tray.show"), action: () => void show() },
+          {
+            id: "show",
+            text: t("tray.show"),
+            action: () => void showCurrentWindow(),
+          },
           {
             id: "quit",
             text: t("tray.quit"),
@@ -61,7 +61,7 @@ export function useSystemIntegration() {
             ev.button === "Left" &&
             ev.buttonState === "Up"
           )
-            void show();
+            void showCurrentWindow();
         },
       });
       // só intercepta o fechar DEPOIS que o tray existe (senão a janela some sem volta)
