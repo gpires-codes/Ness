@@ -105,14 +105,16 @@ pub fn create(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Shows or hides the blur behind the island.
+/// Shows or hides the island, and the blur behind it.
 #[tauri::command]
-pub fn set_island_glass(
+pub fn set_island_appearance(
     window: WebviewWindow,
     island: State<'_, Island>,
+    visible: bool,
     glass: bool,
 ) -> tauri::Result<()> {
     let pane = HWND(island.pane as _);
+    let page = window.hwnd()?;
     let size = *island
         .size
         .lock()
@@ -120,9 +122,12 @@ pub fn set_island_glass(
     if let Some(rect) = screen_rect(&window, size)? {
         move_pane(pane, rect);
     }
-    // SAFETY: the pane lives as long as the app, and the message has no pointers.
+    // SAFETY: both windows live as long as the app, and the message has no
+    // pointers.
     unsafe {
-        if !glass {
+        // Not `window.show()`, which would take the focus.
+        let _ = ShowWindow(page, if visible { SW_SHOWNOACTIVATE } else { SW_HIDE });
+        if !visible || !glass {
             let _ = ShowWindow(pane, SW_HIDE);
             return Ok(());
         }

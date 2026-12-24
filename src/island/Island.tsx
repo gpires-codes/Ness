@@ -15,26 +15,36 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { useLanguage } from "@/core/i18n";
 import {
+  onIslandSettings,
   onIslandState,
   requestFromIsland,
+  type IslandSettings,
   type IslandState,
 } from "@/core/island";
-import { cn } from "@/lib/utils";
+import { useTheme } from "@/core/theme";
 
 import { chatCard, OPEN_APP_ACTION } from "./card";
 import { CardBody, CardHeader } from "./CardView";
 
-const THEMES = ["light", "dark", "glass"] as const;
-type IslandTheme = (typeof THEMES)[number];
-
+/** Espera as configurações, para não piscar com o tema errado ao iniciar. */
 export function Island() {
+  const [settings, setSettings] = useState<IslandSettings | null>(null);
+  useEffect(() => onIslandSettings(setSettings), []);
+  return settings && <IslandPanel settings={settings} />;
+}
+
+function IslandPanel({ settings }: { settings: IslandSettings }) {
+  const { enabled, theme, language } = settings;
+  const glass = theme === "glass";
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const [theme, setTheme] = useState<IslandTheme>("dark");
   const [chat, setChat] = useState<IslandState>({ status: "idle", reply: "" });
   const card = chatCard(chat, t);
 
+  useTheme(glass ? "dark" : theme);
+  useLanguage(language);
   useEffect(() => onIslandState(setChat), []);
 
   const changeExpanded = useCallback((next: boolean) => {
@@ -43,10 +53,10 @@ export function Island() {
   }, []);
 
   useEffect(() => {
-    invoke("set_island_glass", { glass: theme === "glass" }).catch(
+    invoke("set_island_appearance", { visible: enabled, glass }).catch(
       console.error,
     );
-  }, [theme]);
+  }, [enabled, glass]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -77,12 +87,9 @@ export function Island() {
   return (
     <div className="flex justify-center">
       <div
-        data-theme={theme}
+        data-glass={glass}
         data-expanded={expanded}
-        className={cn(
-          "island relative overflow-clip text-sm select-none",
-          theme !== "light" && "dark",
-        )}
+        className="island relative overflow-clip text-sm select-none"
       >
         <CardHeader
           card={card}
@@ -100,25 +107,6 @@ export function Island() {
             focused={expanded}
             busy={chat.status === "thinking" || chat.status === "responding"}
           />
-
-          {/* Provisório: o tema vai para as configurações. */}
-          <div className="absolute -top-5.5 left-3 flex gap-1.5">
-            {THEMES.map((option) => (
-              <button
-                key={option}
-                type="button"
-                title={option}
-                aria-label={option}
-                aria-pressed={option === theme}
-                className={cn(
-                  "size-3 rounded-full border border-foreground/40 aria-pressed:ring-2 aria-pressed:ring-ring",
-                  option === "light" && "bg-white",
-                  option === "dark" && "bg-black",
-                )}
-                onClick={() => setTheme(option)}
-              />
-            ))}
-          </div>
         </CardBody>
       </div>
     </div>

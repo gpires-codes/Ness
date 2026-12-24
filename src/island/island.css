@@ -28,7 +28,7 @@ body {
 }
 
 /* Fundo e borda vêm do sistema, em uma janela atrás desta. */
-.island[data-theme="glass"] {
+.island[data-glass="true"] {
   isolation: isolate;
   background: transparent;
 }
@@ -37,7 +37,7 @@ body {
  * Escurece o centro para o texto ficar legível sobre fundos claros. A borda é
  * esfumada porque, na animação, as duas janelas diferem por alguns pixels.
  */
-.island[data-theme="glass"]::before {
+.island[data-glass="true"]::before {
   position: absolute;
   inset: 4px;
   z-index: -1;

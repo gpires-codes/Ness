@@ -1,6 +1,7 @@
 import {
   BrainCircuit,
   Monitor,
+  RectangleEllipsis,
   SlidersHorizontal,
 } from "lucide-react";
 
@@ -40,6 +41,35 @@ export const settingsSchema: SettingsSchema = defineSettings({
             { value: "pt-BR", label: "Português (Brasil)" },
             { value: "en", label: "English" },
           ],
+        },
+      ],
+    },
+    {
+      id: "island",
+      title: "settings.sections.island",
+      description: "settings.islandDescription",
+      icon: RectangleEllipsis,
+      fields: [
+        {
+          key: "islandEnabled",
+          type: "toggle",
+          label: "settings.islandEnabled.label",
+          default: true,
+          platforms: ["desktop"],
+        },
+        {
+          key: "islandTheme",
+          type: "select",
+          label: "settings.theme.label",
+          default: "app",
+          options: [
+            { value: "app", label: "settings.islandTheme.app" },
+            { value: "light", label: "settings.theme.light" },
+            { value: "dark", label: "settings.theme.dark" },
+            { value: "glass", label: "settings.islandTheme.glass" },
+          ],
+          platforms: ["desktop"],
+          visibleIf: (values) => values.islandEnabled === true,
         },
       ],
     },

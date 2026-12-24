@@ -2,10 +2,13 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  createSettingsPublisher,
   createStatePublisher,
   onIslandRequest,
+  onIslandSettings,
   onIslandState,
   requestFromIsland,
+  type IslandSettings,
   type IslandState,
 } from "./island";
 
@@ -89,6 +92,37 @@ describe("state sent to the island", () => {
     await publish({ status: "idle", reply: "" });
 
     expect(onState).toHaveBeenLastCalledWith({ status: "idle", reply: "" });
+  });
+});
+
+describe("settings sent to the island", () => {
+  const current: IslandSettings = {
+    enabled: true,
+    theme: "glass",
+    language: "system",
+  };
+
+  it("answers with the current settings when the island loads later", async () => {
+    const publish = createSettingsPublisher();
+    onIslandRequest((request) => {
+      if (request.type === "settings") void publish(current);
+    });
+
+    const onSettings = vi.fn();
+    onIslandSettings(onSettings);
+    await settle();
+
+    expect(onSettings).toHaveBeenCalledExactlyOnceWith(current);
+  });
+
+  it("ignores an unknown theme", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onSettings = vi.fn();
+    onIslandSettings(onSettings);
+    await settle();
+    deliver("island", "island:settings", { ...current, theme: "app" });
+
+    expect(onSettings).not.toHaveBeenCalled();
   });
 });
 

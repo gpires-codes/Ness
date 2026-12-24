@@ -25,7 +25,7 @@ pub fn run() {
             #[cfg(windows)]
             island::set_island_expanded,
             #[cfg(windows)]
-            island::set_island_glass
+            island::set_island_appearance
         ])
         // The island must not keep the app alive after the main window is gone.
         .on_window_event(|window, event| {
