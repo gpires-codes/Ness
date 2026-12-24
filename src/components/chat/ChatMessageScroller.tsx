@@ -70,33 +70,8 @@ export function ChatMessageScroller({
                           className={cn(
                             "glass p-2 rounded-lg max-w-[80%] w-fit",
                             message.role === "user" && "bg-background",
-                            // message.attachments?.length ? "space-y-2" : null, // attachments
                           )}
                         >
-                          {/* attachments */}
-                          {/* <div
-                          className={cn(
-                            "app-scrollbar overflow-x-auto max-w-full flex flex-row gap-1",
-                          )}
-                        >
-                          {message.attachments?.map((att) =>
-                            att.type.startsWith("image/") ? (
-                              <img
-                                key={att.id}
-                                src={att.url}
-                                className="rounded-md max-h-32 shrink-0"
-                              />
-                            ) : (
-                              <div
-                                key={att.id}
-                                className="text-xs bg-muted rounded px-2 py-1 shrink-0 whitespace-nowrap"
-                              >
-                                {att.name}
-                              </div>
-                            ),
-                          )}
-                        </div> */}
-
                           <div className="whitespace-pre-wrap break-words text-[14px]">
                             {message.content}
                           </div>

@@ -1,15 +1,9 @@
 {
-  "nav": { "home": "Home", "settings": "Settings" },
-  "home": { "title": "Chat with Ness" },
+  "nav": { "settings": "Settings" },
   "chat": {
-    "conversation": "Conversation",
     "empty": "Send a message to get started.",
-    "emptyResponse": "I did not receive a text response.",
     "model": "Model",
     "placeholder": "Type your message…",
-    "send": "Send",
-    "sending": "Sending…",
-    "thinking": "Thinking…",
     "toolNotAvailable": "The “{{name}}” tool is not available yet; no action was executed.",
     "unknownError": "Could not send the message."
   },
@@ -26,7 +20,6 @@
     "sections": {
       "general": "General",
       "system": "System",
-      "data": "Data",
       "brain": "AI Providers"
     },
     "openaikey": { "label": "OpenAI API key" },
@@ -55,10 +48,7 @@
     "minimizeToTray": {
       "label": "Minimize to tray",
       "description": "Closing the window keeps the app running."
-    },
-    "dataDir": { "label": "Data folder" },
-    "maxItems": { "label": "Item limit" },
-    "logLevel": { "label": "Log level" }
+    }
   },
   "tray": { "show": "Open", "quit": "Quit" }
 }

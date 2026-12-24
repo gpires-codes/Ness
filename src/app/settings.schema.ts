@@ -1,6 +1,5 @@
 import {
   BrainCircuit,
-  Database,
   Monitor,
   SlidersHorizontal,
 } from "lucide-react";
@@ -87,39 +86,5 @@ export const settingsSchema: SettingsSchema = defineSettings({
         },
       ],
     },
-    {
-      id: "data",
-      title: "settings.sections.data",
-      icon: Database,
-      fields: [
-        {
-          key: "dataDir",
-          type: "path",
-          label: "settings.dataDir.label",
-          default: "",
-          directory: true,
-          platforms: ["desktop"],
-        },
-        {
-          key: "maxItems",
-          type: "number",
-          label: "settings.maxItems.label",
-          default: 100,
-          min: 1,
-          max: 10000,
-        },
-        {
-          key: "logLevel",
-          type: "select",
-          label: "settings.logLevel.label",
-          default: "info",
-          options: ["error", "warn", "info", "debug"],
-        },
-      ],
-    },
   ],
 });
-
-export type SectionId = (typeof settingsSchema.sections)[number]["id"];
-export type SettingKey =
-  (typeof settingsSchema.sections)[number]["fields"][number]["key"];

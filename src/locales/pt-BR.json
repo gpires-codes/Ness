@@ -1,15 +1,9 @@
 {
-  "nav": { "home": "Início", "settings": "Configurações" },
-  "home": { "title": "Converse com a Ness" },
+  "nav": { "settings": "Configurações" },
   "chat": {
-    "conversation": "Conversa",
     "empty": "Envie uma mensagem para começar.",
-    "emptyResponse": "Não recebi uma resposta em texto.",
     "model": "Modelo",
     "placeholder": "Digite sua mensagem…",
-    "send": "Enviar",
-    "sending": "Enviando…",
-    "thinking": "Pensando…",
     "toolNotAvailable": "A ferramenta “{{name}}” ainda não está disponível; nenhuma ação foi executada.",
     "unknownError": "Não foi possível enviar a mensagem."
   },
@@ -26,7 +20,6 @@
     "sections": {
       "general": "Geral",
       "system": "Sistema",
-      "data": "Dados",
       "brain": "Provedores de IA"
     },
     "openaikey": { "label": "Chave da API da OpenAI" },
@@ -55,10 +48,7 @@
     "minimizeToTray": {
       "label": "Minimizar para a bandeja",
       "description": "Fechar a janela mantém o app rodando."
-    },
-    "dataDir": { "label": "Pasta de dados" },
-    "maxItems": { "label": "Limite de itens" },
-    "logLevel": { "label": "Nível de log" }
+    }
   },
   "tray": { "show": "Abrir", "quit": "Sair" }
 }
