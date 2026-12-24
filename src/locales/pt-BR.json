@@ -29,6 +29,7 @@
       "placeholder": "Cole a chave da API",
       "save": "Salvar chave",
       "remove": "Remover",
+      "confirmRemove": "Remover?",
       "loading": "Verificando credencial…",
       "notConfigured": "Nenhuma chave configurada",
       "statusError": "Não foi possível verificar o cofre de credenciais.",

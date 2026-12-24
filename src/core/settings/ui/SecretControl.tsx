@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,8 @@ import type { SecretField } from "@/core/settings/types";
 import { Trash } from "lucide-react";
 
 type Status = "loading" | "configured" | "missing" | "error";
+const CONFIRM_TIMEOUT_MS = 4000;
+
 type Feedback = { key: string; error: boolean } | null;
 
 export function SecretControl({
@@ -23,6 +25,14 @@ export function SecretControl({
   const [lastFour, setLastFour] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  // A confirmação expira sozinha para não ficar armada à espera de um clique.
+  useEffect(() => {
+    if (!confirming) return;
+    const timeout = setTimeout(() => setConfirming(false), CONFIRM_TIMEOUT_MS);
+    return () => clearTimeout(timeout);
+  }, [confirming]);
 
   useEffect(() => {
     let active = true;
@@ -59,6 +69,17 @@ export function SecretControl({
     }
   }
 
+  function handleRemoveClick(event: MouseEvent) {
+    if (event.detail > 1) return; // clique duplo não vale como confirmação
+    if (!confirming) {
+      setFeedback(null);
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
+    void remove();
+  }
+
   async function remove() {
     setBusy(true);
     setFeedback(null);
@@ -84,6 +105,10 @@ export function SecretControl({
       ? `••••••••${lastFour ?? ""}`
       : tr("settings.secret.placeholder");
 
+  const removeLabel = tr(
+    confirming ? "settings.secret.confirmRemove" : "settings.secret.remove",
+  );
+
   return (
     <div className="flex w-full max-w-xs flex-col gap-1">
       <div className="flex gap-1 items-center">
@@ -107,12 +132,13 @@ export function SecretControl({
         <Button
           type="button"
           variant="destructive"
-          aria-label={tr("settings.secret.remove")}
-          title={tr("settings.secret.remove")}
+          aria-label={removeLabel}
+          title={removeLabel}
           disabled={busy || status !== "configured"}
-          onClick={remove}
+          onClick={handleRemoveClick}
+          onBlur={() => setConfirming(false)}
         >
-          <Trash />
+          {confirming ? removeLabel : <Trash />}
         </Button>
       </div>
 
