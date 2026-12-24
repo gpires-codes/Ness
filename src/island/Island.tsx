@@ -80,7 +80,7 @@ export function Island() {
         data-theme={theme}
         data-expanded={expanded}
         className={cn(
-          "island relative overflow-hidden text-sm select-none",
+          "island relative overflow-clip text-sm select-none",
           theme !== "light" && "dark",
         )}
       >
@@ -100,11 +100,9 @@ export function Island() {
             focused={expanded}
             busy={chat.status === "thinking" || chat.status === "responding"}
           />
-        </CardBody>
 
-        {/* Provisório: o tema vai para as configurações. */}
-        {expanded && (
-          <div className="absolute top-2.5 left-3 flex gap-1.5">
+          {/* Provisório: o tema vai para as configurações. */}
+          <div className="absolute -top-5.5 left-3 flex gap-1.5">
             {THEMES.map((option) => (
               <button
                 key={option}
@@ -121,7 +119,7 @@ export function Island() {
               />
             ))}
           </div>
-        )}
+        </CardBody>
       </div>
     </div>
   );
@@ -135,7 +133,8 @@ function MessageField({ focused, busy }: { focused: boolean; busy: boolean }) {
   const blocked = busy || !draft.trim();
 
   useEffect(() => {
-    if (focused) inputRef.current?.focus();
+    // Sem `preventScroll`, a página rolaria até o campo no meio da animação.
+    if (focused) inputRef.current?.focus({ preventScroll: true });
   }, [focused]);
 
   function send(event: FormEvent) {
