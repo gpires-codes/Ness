@@ -108,14 +108,14 @@ Regras decididas:
 
 "Me lembra de tirar o bolo em 20 minutos" ou "me avisa amanhã às 9h da reunião". Nada disto foi escrito ainda.
 
-**Decidido pelo usuário:** criar um lembrete **não pede permissão** (`confirm="auto"`).
-
-**Comportamento proposto** (o usuário aprova testando cada parte)
+**Comportamento aprovado pelo usuário**
+- Criar um lembrete **não pede permissão** (`confirm="auto"`).
 - Um timer é só um lembrete com prazo curto: a mesma ação e o mesmo cartão.
 - A conversa continua livre enquanto o tempo corre, diferente do download.
 - Na hora, a ilha mostra o lembrete com **Ok** e **Adiar 5 min**, e o Windows mostra uma notificação. A ilha não se expande sozinha.
 - A ilha mostra a contagem só do que vence em até 1 hora, no máximo 3. Um lembrete para daqui a dias não pode ocupar a ilha o tempo todo; ele aparece ao perguntar "quais são meus lembretes?".
 - Os lembretes ficam salvos. Os que venceram com a Ness fechada aparecem quando ela abrir, com a hora em que venceram.
+- O `tauri dev` guarda os lembretes separados do app instalado, para os dois não avisarem a mesma coisa.
 - Com a Ness fechada nada toca. Quem depende disso precisa ligar "Abrir ao iniciar o sistema" e "Minimizar para a bandeja".
 
 **Como fazer**
@@ -150,7 +150,7 @@ Atenção: `_recent_history` em `routes/chat.py` não devolve os resultados das 
 - [ ] Notificar uma vez quando um lembrete vence, e ao abrir para os que venceram antes
 - [ ] Usar também para pedidos de permissão quando a janela principal está escondida e a ilha desligada; resolve uma das pendências abaixo
 - [ ] Testar **no app instalado**: no `tauri dev`, o Windows pode mostrar a notificação com o nome e o ícone de outro programa
-- [ ] Conferir com um jogo ou vídeo em tela cheia. O "Não incomodar" do Windows pode segurar a notificação; se segurar, decidir com o usuário se ela também deve tocar um som
+- [ ] Conferir com um jogo ou vídeo em tela cheia. O "Não incomodar" do Windows pode segurar a notificação; se segurar, propor ao usuário tocar um som
 
 #### Conferência final
 - [ ] Timer de 1 minuto pela ilha e pelo chat, conversando enquanto ele corre
