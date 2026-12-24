@@ -31,11 +31,13 @@ use windows::{
             },
             Gdi::{CreateRectRgn, SetWindowRgn},
         },
+        UI::Shell::{DefSubclassProc, SetWindowSubclass},
         UI::WindowsAndMessaging::{
             CreateWindowExW, DefWindowProcW, MINMAXINFO, PostMessageW, RegisterClassW, SW_HIDE,
             SW_SHOWNOACTIVATE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
-            ShowWindow, WM_GETMINMAXINFO, WM_NCACTIVATE, WM_NCCALCSIZE, WNDCLASSW, WS_CAPTION,
-            WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+            ShowWindow, WM_GETMINMAXINFO, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCPAINT, WNDCLASSW,
+            WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
+            WS_EX_TOPMOST, WS_POPUP,
         },
     },
     core::{BOOL, w},
@@ -88,6 +90,10 @@ pub fn create(app: &tauri::App) -> tauri::Result<()> {
     if let Some(rect) = screen_rect(&window, EXPANDED)? {
         window.set_size(PhysicalSize::new(rect.width, rect.height))?;
         window.set_position(PhysicalPosition::new(rect.x, rect.y))?;
+    }
+    // SAFETY: the window belongs to this thread, and the procedure is static.
+    unsafe {
+        report(SetWindowSubclass(window.hwnd()?, Some(hide_title_bar), 0, 0).ok());
     }
     clip(&window, COLLAPSED)?;
     app.manage(Island {
@@ -226,6 +232,26 @@ fn clip(window: &WebviewWindow, size: (f64, f64)) -> tauri::Result<()> {
         SetWindowRgn(window.hwnd()?, Some(region), true);
     }
     Ok(())
+}
+
+/// Once a window has a region, Windows paints an old-style title bar over it on
+/// every focus change, even on undecorated windows. This skips that painting.
+unsafe extern "system" fn hide_title_bar(
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    _data: usize,
+) -> LRESULT {
+    match message {
+        WM_NCPAINT => LRESULT(0),
+        // An `lparam` of -1 tells the system not to repaint the title bar.
+        // SAFETY: forwards the arguments received from the system.
+        WM_NCACTIVATE => unsafe { DefSubclassProc(window, message, wparam, LPARAM(-1)) },
+        // SAFETY: same as above.
+        _ => unsafe { DefSubclassProc(window, message, wparam, lparam) },
+    }
 }
 
 fn create_pane() -> tauri::Result<HWND> {
