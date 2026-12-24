@@ -45,7 +45,10 @@ function Index() {
       <ChatInput
         draft={chat.draft}
         setDraft={chat.setDraft}
-        onSend={chat.sendMessage}
+        onSend={(text) => {
+          chat.setDraft("");
+          void chat.sendMessage(text);
+        }}
         disabled={disabled}
       />
     </main>

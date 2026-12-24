@@ -36,9 +36,9 @@ interface ChatSession {
   model: string;
   draft: string;
   setDraft: (draft: string) => void;
-  loadModels: () => Promise<void>;
+  loadModels: () => Promise<string>;
   selectModel: (model: string) => void;
-  sendMessage: (text: string) => void;
+  sendMessage: (text: string) => Promise<void>;
 }
 
 const ChatSessionCtx = createContext<ChatSession | null>(null);
@@ -57,7 +57,7 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const preferencesRef = useRef<KV | null>(null);
-  const modelsRequestRef = useRef<Promise<void> | null>(null);
+  const modelsRequestRef = useRef<Promise<string> | null>(null);
 
   const chat = useChat({
     connection: chatConnection,
@@ -65,7 +65,10 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     forwardedProps: { model },
   });
 
-  /** Carrega uma vez só; se falhar, a próxima chamada tenta de novo. */
+  /**
+   * Carrega uma vez só e devolve o modelo escolhido, ou "" se falhar; nesse
+   * caso, a próxima chamada tenta de novo.
+   */
   const loadModels = useCallback(() => {
     async function load() {
       try {
@@ -81,11 +84,17 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
         }
 
         setModels(availableModels);
-        setModel(resolveSelectedModel(availableModels, preferredModel));
+        const selectedModel = resolveSelectedModel(
+          availableModels,
+          preferredModel,
+        );
+        setModel(selectedModel);
         setModelError(null);
+        return selectedModel;
       } catch (error: unknown) {
         modelsRequestRef.current = null;
         setModelError(messageOf(error));
+        return "";
       }
     }
 
@@ -117,11 +126,17 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     [chat.messages, t],
   );
 
-  function sendMessage(text: string) {
+  async function sendMessage(text: string) {
     const content = text.trim();
-    if (!content || chat.isLoading || !model) return;
-    setDraft("");
-    void chat.sendMessage(content);
+    if (!content || chat.isLoading) return;
+    // A ilha pode enviar antes de a página do chat carregar os modelos.
+    const selectedModel = model || (await loadModels());
+    if (!selectedModel) {
+      // Sem modelo não há envio; o texto fica no app, junto do erro.
+      setDraft((current) => current || content);
+      return;
+    }
+    await chat.sendMessage(content, { body: { model: selectedModel } });
   }
 
   function selectModel(selectedModel: string) {
