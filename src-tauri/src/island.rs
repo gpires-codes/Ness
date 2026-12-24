@@ -26,7 +26,7 @@ use windows::{
         Graphics::{
             Dwm::{
                 DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
-                DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DWMWINDOWATTRIBUTE, DwmFlush,
+                DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUNDSMALL, DWMWINDOWATTRIBUTE, DwmFlush,
                 DwmSetWindowAttribute,
             },
             Gdi::{CreateRectRgn, SetWindowRgn},
@@ -285,7 +285,8 @@ fn create_pane() -> tauri::Result<HWND> {
 
     set_attribute(pane, DWMWA_USE_IMMERSIVE_DARK_MODE, BOOL::from(true));
     set_attribute(pane, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW);
-    set_attribute(pane, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+    // The larger corners (8px) come with a much heavier shadow.
+    set_attribute(pane, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUNDSMALL);
     Ok(pane)
 }
 
