@@ -35,7 +35,7 @@ export function SettingsProvider({
 
   useEffect(() => {
     let alive = true;
-    (async () => {
+    async function load() {
       const kv = await openKV(file);
       kvRef.current = kv;
       const stored = (await kv.get("settings")) as Values | undefined;
@@ -45,7 +45,18 @@ export function SettingsProvider({
       valuesRef.current = clean;
       if (alive) setValues(clean);
       await kv.set("settings", { ...clean, __v: schema.version });
-    })();
+    }
+
+    load().catch((error: unknown) => {
+      console.error("Could not load or save the settings", error);
+      // Sem isto a tela ficaria em branco: segue com o que carregou ou os padrões.
+      if (!alive) return;
+      setValues((current) => {
+        if (current) return current;
+        valuesRef.current = defaultsOf(schema);
+        return valuesRef.current;
+      });
+    });
     return () => {
       alive = false;
     };
@@ -55,7 +66,11 @@ export function SettingsProvider({
     (next: Values) => {
       valuesRef.current = next;
       setValues(next);
-      void kvRef.current?.set("settings", { ...next, __v: schema.version });
+      kvRef.current
+        ?.set("settings", { ...next, __v: schema.version })
+        .catch((error: unknown) => {
+          console.error("Could not save the settings", error);
+        });
     },
     [schema.version],
   );
