@@ -3,7 +3,7 @@ import { ShieldQuestionMark } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { describeConfirmation, type Confirmation } from "@/core/confirmation";
+import { describeConfirmation, type Confirmation } from "@/core/actions";
 
 /** Pedido de permissão na janela do app; a ilha pode estar desligada. */
 export function ConfirmationPrompt({

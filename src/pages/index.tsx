@@ -6,6 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   ChatInput,
   ConfirmationPrompt,
+  RunningActionPanel,
   SelectModelButton,
 } from "@/components/chat";
 import { ChatMessageScroller } from "@/components/chat/ChatMessageScroller";
@@ -38,6 +39,10 @@ function Index() {
           confirmation={confirmation}
           onAnswer={(approved) => void chat.confirm(confirmation.id, approved)}
         />
+      )}
+
+      {chat.runningAction && (
+        <RunningActionPanel action={chat.runningAction} onStop={chat.stop} />
       )}
 
       {chat.error && (

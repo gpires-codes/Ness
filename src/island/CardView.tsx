@@ -66,7 +66,7 @@ export function CardHeader({
       onClick={onClick}
     >
       <CardIcon card={card} />
-      <span className="truncate">
+      <span className="truncate tabular-nums">
         {(!expanded && card.summary) || card.title}
       </span>
       {card.progress !== undefined && <CardProgress value={card.progress} />}

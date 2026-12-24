@@ -1,11 +1,20 @@
 import type { TFunction } from "i18next";
 
+import {
+  describeConfirmation,
+  describeRunningAction,
+  type Confirmation,
+  type RunningAction,
+} from "@/core/actions";
 import { shouldShowThinkingLoader, type ChatTurn } from "@/core/chat";
-import { describeConfirmation, type Confirmation } from "@/core/confirmation";
 import { CHAT_CARD, OPEN_APP_ACTION, type Card } from "@/core/island";
 
 export const ALLOW_ACTION = "allow";
 export const DENY_ACTION = "deny";
+export const STOP_ACTION = "stop";
+
+/** Um só cartão: as ações de uma resposta são executadas uma de cada vez. */
+export const RUNNING_ACTION_CARD = "running-action";
 
 /** A ilha recolhida corta o resto; assim ela não mede o texto inteiro. */
 const SUMMARY_LENGTH = 60;
@@ -15,6 +24,7 @@ interface Conversation {
   isLoading: boolean;
   error: string | undefined;
   confirmation: Confirmation | null;
+  runningAction: RunningAction | null;
 }
 
 export const confirmationCardId = ({ id }: Confirmation) =>
@@ -33,8 +43,18 @@ function confirmationCard(confirmation: Confirmation, t: TFunction): Card {
   };
 }
 
+function runningActionCard(action: RunningAction, t: TFunction): Card {
+  return {
+    id: RUNNING_ACTION_CARD,
+    icon: "ness",
+    ...describeRunningAction(action, t),
+    progress: action.progress ?? "indeterminate",
+    actions: [{ id: STOP_ACTION, label: t("chat.stop") }],
+  };
+}
+
 function chatCard(
-  { messages, isLoading, error, confirmation }: Conversation,
+  { messages, isLoading, error, confirmation, runningAction }: Conversation,
   t: TFunction,
 ): Card {
   const reply =
@@ -50,9 +70,13 @@ function chatCard(
   };
   const thinking = shouldShowThinkingLoader(messages, isLoading);
 
-  if (confirmation) {
-    // Durante a espera, a última resposta pode ser a da pergunta anterior.
-    return { ...card, title: t("island.waiting"), text: thinking ? "" : reply };
+  if (confirmation || runningAction) {
+    return {
+      ...card,
+      title: confirmation ? t("island.waiting") : t("island.acting"),
+      // Durante a espera, a última resposta pode ser a da pergunta anterior.
+      text: thinking ? "" : reply,
+    };
   }
   if (thinking) {
     return {
@@ -73,7 +97,10 @@ function chatCard(
 
 /** Cartões da conversa com a Ness, do mais para o menos importante. */
 export function chatCards(conversation: Conversation, t: TFunction): Card[] {
-  const { confirmation } = conversation;
-  const chat = chatCard(conversation, t);
-  return confirmation ? [confirmationCard(confirmation, t), chat] : [chat];
+  const { confirmation, runningAction } = conversation;
+  const cards = [chatCard(conversation, t)];
+  // A conversa espera a ação terminar, então a ação é a novidade.
+  if (runningAction) cards.unshift(runningActionCard(runningAction, t));
+  if (confirmation) cards.unshift(confirmationCard(confirmation, t));
+  return cards;
 }

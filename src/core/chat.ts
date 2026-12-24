@@ -39,6 +39,8 @@ export function shouldShowThinkingLoader(
 
 /** Nome do evento com que a API pede uma confirmação durante a resposta. */
 export const CONFIRMATION_EVENT = "ness.confirmation";
+/** Início e progresso de uma ação; o fim é o TOOL_CALL_RESULT dela. */
+export const RUNNING_ACTION_EVENT = "ness.action";
 
 const actionResultSchema = z.object({
   outcome: z.enum(["done", "denied", "failed", "unavailable"]),

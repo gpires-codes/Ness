@@ -18,6 +18,7 @@ const cardsOf = (conversation: Partial<Parameters<typeof chatCards>[0]>) =>
       isLoading: false,
       error: undefined,
       confirmation: null,
+      runningAction: null,
       ...conversation,
     },
     i18n.t,
@@ -104,6 +105,32 @@ describe("chatCards", () => {
     expect(chat.text).toBe("");
   });
 
+  it("puts the action in progress, which can be stopped, before the chat", () => {
+    const url = "https://ness.app/a.zip";
+    const runningAction = {
+      name: "download_file",
+      parameters: { url },
+      progress: 0.425,
+    };
+    const messages = [question, { ...answer, content: "Vou baixar" }];
+    const cards = cardsOf({ messages, isLoading: true, runningAction });
+
+    expect(cards).toMatchObject([
+      {
+        title: "Baixar arquivo · 42%",
+        summary: "42% · Baixar arquivo",
+        text: url,
+        progress: 0.425,
+      },
+      { id: "chat", title: "Executando uma ação", text: "Vou baixar" },
+    ]);
+    expect(cards[0].actions).toEqual([{ id: "stop", label: "Parar" }]);
+
+    const unmeasured = { ...runningAction, progress: null };
+    const [card] = cardsOf({ isLoading: true, runningAction: unmeasured });
+    expect(card.progress).toBe("indeterminate");
+  });
+
   it("has its texts in every language", () => {
     for (const language of ["pt-BR", "en"]) {
       for (const key of [
@@ -112,6 +139,9 @@ describe("chatCards", () => {
         "island.send",
         "island.thinking",
         "island.waiting",
+        "island.acting",
+        "chat.stop",
+        "actions.download_file",
         "confirmation.title",
         "confirmation.allow",
         "confirmation.deny",

@@ -4,6 +4,7 @@
     "empty": "Envie uma mensagem para começar.",
     "model": "Modelo",
     "placeholder": "Digite sua mensagem…",
+    "stop": "Parar",
     "action": {
       "done": "{{action}}: feito.",
       "denied": "{{action}}: não autorizado.",
@@ -17,9 +18,10 @@
     "allow": "Permitir",
     "deny": "Negar"
   },
-  "actions": { "open_website": "Abrir site" },
+  "actions": { "open_website": "Abrir site", "download_file": "Baixar arquivo" },
   "island": {
     "thinking": "Pensando…",
+    "acting": "Executando uma ação",
     "waiting": "Esperando sua permissão",
     "error": "Algo deu errado",
     "openApp": "Abrir app",

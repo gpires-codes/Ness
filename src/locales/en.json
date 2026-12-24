@@ -4,6 +4,7 @@
     "empty": "Send a message to get started.",
     "model": "Model",
     "placeholder": "Type your message…",
+    "stop": "Stop",
     "action": {
       "done": "{{action}}: done.",
       "denied": "{{action}}: not allowed.",
@@ -17,9 +18,10 @@
     "allow": "Allow",
     "deny": "Deny"
   },
-  "actions": { "open_website": "Open website" },
+  "actions": { "open_website": "Open website", "download_file": "Download file" },
   "island": {
     "thinking": "Thinking…",
+    "acting": "Working on it",
     "waiting": "Waiting for your permission",
     "error": "Something failed",
     "openApp": "Open app",

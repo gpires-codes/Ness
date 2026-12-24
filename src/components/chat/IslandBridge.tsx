@@ -16,6 +16,8 @@ import {
   chatCards,
   confirmationCardId,
   DENY_ACTION,
+  RUNNING_ACTION_CARD,
+  STOP_ACTION,
 } from "./cards";
 import { useChatSession } from "./ChatSession";
 
@@ -41,8 +43,16 @@ function useIslandSettings(): IslandSettings {
  */
 export function IslandBridge() {
   const { t } = useTranslation();
-  const { messages, isLoading, error, confirmation, confirm, sendMessage } =
-    useChatSession();
+  const {
+    messages,
+    isLoading,
+    error,
+    confirmation,
+    confirm,
+    runningAction,
+    stop,
+    sendMessage,
+  } = useChatSession();
   const [publishCards] = useState(createCardsPublisher);
   const [publishSettings] = useState(createSettingsPublisher);
   const settings = useIslandSettings();
@@ -54,14 +64,21 @@ export function IslandBridge() {
 
   const cards = useMemo(
     () =>
-      chatCards({ messages, isLoading, error: newError, confirmation }, t),
-    [messages, isLoading, newError, confirmation, t],
+      chatCards(
+        { messages, isLoading, error: newError, confirmation, runningAction },
+        t,
+      ),
+    [messages, isLoading, newError, confirmation, runningAction, t],
   );
 
   function runAction(card: string, action: string) {
     if (action === OPEN_APP_ACTION) {
       setSeenError(error);
       showCurrentWindow().catch(console.error);
+      return;
+    }
+    if (card === RUNNING_ACTION_CARD) {
+      if (action === STOP_ACTION && runningAction) stop();
       return;
     }
     // O pedido pode ter sido respondido enquanto o clique chegava.

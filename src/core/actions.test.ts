@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { describeConfirmation } from "./confirmation";
+import { describeConfirmation, describeRunningAction } from "./actions";
 import i18n from "./i18n";
 
 beforeAll(() => i18n.changeLanguage("pt-BR"));
@@ -29,5 +29,16 @@ describe("describeConfirmation", () => {
     expect(describeAction("a", { x: "a\u202Eb", y: "1\nz: 2" }).text).toBe(
       "x: a\\u{202e}b\ny: 1\\u{a}z: 2",
     );
+  });
+});
+
+describe("describeRunningAction", () => {
+  it("shows the percentage only when the action can measure it", () => {
+    const action = { name: "download_file", parameters: { url: "x" } };
+    const title = (progress: number | null) =>
+      describeRunningAction({ ...action, progress }, i18n.t).title;
+    expect(title(null)).toBe("Baixar arquivo…");
+    expect(title(0.999)).toBe("Baixar arquivo · 99%");
+    expect(title(1)).toBe("Baixar arquivo · 100%");
   });
 });

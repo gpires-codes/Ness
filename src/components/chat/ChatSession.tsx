@@ -19,14 +19,17 @@ import {
   createChatConnection,
   getModels,
   resolveSelectedModel,
+  RUNNING_ACTION_EVENT,
   type ChatModel,
   type ChatTurn,
 } from "@/core/chat";
 import {
   actionLabel,
   confirmationSchema,
+  runningActionSchema,
   type Confirmation,
-} from "@/core/confirmation";
+  type RunningAction,
+} from "@/core/actions";
 import i18n from "@/core/i18n";
 import { openKV, type KV } from "@/core/platform";
 
@@ -43,6 +46,9 @@ interface ChatSession {
   /** Ação esperando a permissão do usuário. */
   confirmation: Confirmation | null;
   confirm: (id: string, approved: boolean) => Promise<void>;
+  runningAction: RunningAction | null;
+  /** Interrompe a resposta e a ação em andamento. */
+  stop: () => void;
   models: ChatModel[];
   model: string;
   draft: string;
@@ -68,6 +74,9 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [runningAction, setRunningAction] = useState<RunningAction | null>(
+    null,
+  );
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const preferencesRef = useRef<KV | null>(null);
   const modelsRequestRef = useRef<Promise<string> | null>(null);
@@ -77,15 +86,24 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     threadId,
     forwardedProps: { model },
     onCustomEvent: (type, data) => {
-      if (type !== CONFIRMATION_EVENT) return;
-      const result = confirmationSchema.safeParse(data);
-      setConfirmError(null);
-      if (result.success) setConfirmation(result.data);
-      else console.error("Invalid confirmation event", result.error);
+      if (type === CONFIRMATION_EVENT) {
+        const result = confirmationSchema.safeParse(data);
+        setConfirmError(null);
+        if (result.success) setConfirmation(result.data);
+        else console.error("Invalid confirmation event", result.error);
+      } else if (type === RUNNING_ACTION_EVENT) {
+        const result = runningActionSchema.safeParse(data);
+        if (result.success) setRunningAction(result.data);
+        else console.error("Invalid action event", result.error);
+      }
+    },
+    onChunk: (chunk) => {
+      if (chunk.type === "TOOL_CALL_RESULT") setRunningAction(null);
     },
   });
-  // O pedido só existe enquanto a resposta que o fez está aberta.
+  // Os dois só existem enquanto a resposta que os criou está aberta.
   const pendingConfirmation = chat.isLoading ? confirmation : null;
+  const currentAction = chat.isLoading ? runningAction : null;
 
   /**
    * Carrega uma vez só e devolve o modelo escolhido, ou "" se falhar; nesse
@@ -163,6 +181,7 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     setConfirmation(null);
+    setRunningAction(null);
     await chat.sendMessage(content, { body: { model: selectedModel } });
   }
 
@@ -170,10 +189,16 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     if (pendingConfirmation?.id !== id) return;
     setConfirmation(null);
     setConfirmError(null);
+    if (approved) {
+      // Sem esperar a API avisar, a ilha passa direto do pedido para a ação.
+      const { name, parameters } = pendingConfirmation;
+      setRunningAction({ name, parameters, progress: null });
+    }
     try {
       await answerConfirmation(id, approved);
     } catch (error: unknown) {
       // A API continua esperando: o pedido volta para tentar de novo.
+      setRunningAction(null);
       setConfirmation((current) => current ?? pendingConfirmation);
       setConfirmError(messageOf(error));
     }
@@ -201,6 +226,8 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
           chat.error?.message,
         confirmation: pendingConfirmation,
         confirm,
+        runningAction: currentAction,
+        stop: chat.stop,
         models,
         model,
         draft,
