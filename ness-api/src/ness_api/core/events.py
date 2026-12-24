@@ -6,26 +6,32 @@ from typing import Any
 
 @dataclass
 class Say:
-    """Texto que o assistente quer dizer (voz fala, UI mostra)."""
+    """Pedaço do texto que o assistente está dizendo (voz fala, UI mostra)."""
 
     text: str
 
 
 @dataclass
 class NeedsConfirmation:
+    """A ação espera por `Confirmations.answer` com este id."""
+
+    confirmation_id: str
     name: str
     parameters: dict[str, Any]
 
 
 @dataclass
 class ActionStarted:
+    call_id: str
     name: str
     parameters: dict[str, Any]
 
 
 @dataclass
 class ActionFinished:
+    call_id: str
     name: str
+    parameters: dict[str, Any]
     ok: bool
     denied: bool = False
     error: str | None = None
@@ -35,6 +41,7 @@ class ActionFinished:
 class FrontendAction:
     """Ação com location='frontend': o core não executa, só avisa quem está ouvindo."""
 
+    call_id: str
     name: str
     parameters: dict[str, Any]
 
@@ -42,6 +49,7 @@ class FrontendAction:
 @dataclass
 class Failed:
     message: str
+    code: str
 
 
 CoreEvent = (

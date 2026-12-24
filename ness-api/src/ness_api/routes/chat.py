@@ -1,5 +1,4 @@
 import json
-import logging
 from collections.abc import AsyncIterator
 from typing import Any, Literal, Self
 from uuid import uuid4
@@ -9,29 +8,36 @@ from keyring.errors import KeyringError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.responses import StreamingResponse
 
-from ness_api.brain.base import TextDelta, ToolCallEvent
 from ness_api.brain.factory import (
     Capability,
     create_brain,
     list_brains,
     list_models,
 )
-from ness_api.core.exceptions import (
-    BrainProviderError,
-    InsufficientCreditsError,
-    InvalidApiKeyError,
+from ness_api.core import (
+    ActionFinished,
+    Confirmations,
+    Failed,
+    FrontendAction,
+    NeedsConfirmation,
+    Orchestrator,
+    Say,
 )
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
 MAX_HISTORY_MESSAGES = 50
+
+# Nome do evento que o front reconhece como pedido de confirmação.
+CONFIRMATION_EVENT = "ness.confirmation"
+confirmations = Confirmations()
 
 
 class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    role: Literal["user", "assistant"]
+    # O front também envia os resultados das ações, como mensagens "tool".
+    role: Literal["user", "assistant", "tool"]
     content: str | None = ""
 
 
@@ -55,11 +61,14 @@ class ChatRequest(BaseModel):
 
 
 def _recent_history(messages: list[ChatMessage]) -> list[dict[str, Any]]:
-    """Últimas mensagens com texto, sempre começando por uma do usuário."""
+    """Últimas mensagens com texto, sempre começando por uma do usuário.
+
+    As ações já feitas ficam de fora: a resposta da Ness conta o que aconteceu.
+    """
     history = [
         message.model_dump()
         for message in messages
-        if message.content and message.content.strip()
+        if message.role != "tool" and message.content and message.content.strip()
     ][-MAX_HISTORY_MESSAGES:]
     while history[0]["role"] != "user":
         history.pop(0)
@@ -70,15 +79,36 @@ def _sse(event: dict[str, Any]) -> str:
     return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
 
-def _run_error(request: ChatRequest, code: str, message: str) -> str:
-    return _sse(
-        {
-            "type": "RUN_ERROR",
-            "threadId": request.thread_id,
-            "runId": request.run_id,
-            "code": code,
-            "message": message,
-        }
+def _action_events(event: ActionFinished | FrontendAction) -> str:
+    """A ação entra na conversa já terminada, com o que aconteceu com ela."""
+    if isinstance(event, FrontendAction):
+        outcome = "unavailable"  # nenhuma interface executa ações ainda
+    elif event.denied:
+        outcome = "denied"
+    else:
+        outcome = "done" if event.ok else "failed"
+
+    call = {"toolCallId": event.call_id}
+    return "".join(
+        [
+            _sse({"type": "TOOL_CALL_START", **call, "toolCallName": event.name}),
+            _sse(
+                {
+                    "type": "TOOL_CALL_ARGS",
+                    **call,
+                    "delta": json.dumps(event.parameters, ensure_ascii=False),
+                }
+            ),
+            _sse({"type": "TOOL_CALL_END", **call}),
+            _sse(
+                {
+                    "type": "TOOL_CALL_RESULT",
+                    **call,
+                    "messageId": str(uuid4()),
+                    "content": json.dumps({"outcome": outcome}),
+                }
+            ),
+        ]
     )
 
 
@@ -121,96 +151,67 @@ async def stream_chat(request: ChatRequest):
             detail=f"Configure a chave de API da {provider} em Configurações.",
         ) from error
 
+    orchestrator = Orchestrator(brain, confirmations=confirmations)
     messages = _recent_history(request.messages)
+    run = {"threadId": request.thread_id, "runId": request.run_id}
 
     async def events() -> AsyncIterator[str]:
-        yield _sse(
-            {
-                "type": "RUN_STARTED",
-                "threadId": request.thread_id,
-                "runId": request.run_id,
-            }
-        )
+        yield _sse({"type": "RUN_STARTED", **run})
         message_id: str | None = None
 
-        try:
-            async for event in brain.stream_response(messages):
-                if isinstance(event, TextDelta):
-                    if message_id is None:
-                        message_id = str(uuid4())
-                        yield _sse(
-                            {
-                                "type": "TEXT_MESSAGE_START",
-                                "messageId": message_id,
-                                "role": "assistant",
-                            }
-                        )
+        async for event in orchestrator.handle(messages):
+            if isinstance(event, Say):
+                if message_id is None:
+                    message_id = str(uuid4())
                     yield _sse(
                         {
-                            "type": "TEXT_MESSAGE_CONTENT",
+                            "type": "TEXT_MESSAGE_START",
                             "messageId": message_id,
-                            "delta": event.text,
+                            "role": "assistant",
                         }
                     )
-                elif isinstance(event, ToolCallEvent):
-                    if message_id is not None:
-                        yield _sse(
-                            {"type": "TEXT_MESSAGE_END", "messageId": message_id}
-                        )
-                        message_id = None
+                yield _sse(
+                    {
+                        "type": "TEXT_MESSAGE_CONTENT",
+                        "messageId": message_id,
+                        "delta": event.text,
+                    }
+                )
+                continue
 
-                    tool_call_id = str(uuid4())
-                    yield _sse(
-                        {
-                            "type": "TOOL_CALL_START",
-                            "toolCallId": tool_call_id,
-                            "toolCallName": event.action.name,
-                        }
-                    )
-                    yield _sse(
-                        {
-                            "type": "TOOL_CALL_ARGS",
-                            "toolCallId": tool_call_id,
-                            "delta": json.dumps(
-                                event.action.parameters, ensure_ascii=False
-                            ),
-                        }
-                    )
-                    yield _sse(
-                        {"type": "TOOL_CALL_END", "toolCallId": tool_call_id}
-                    )
+            # O texto depois de uma ação é outra mensagem.
+            if message_id is not None:
+                yield _sse({"type": "TEXT_MESSAGE_END", "messageId": message_id})
+                message_id = None
 
-            if message_id is not None:
-                yield _sse({"type": "TEXT_MESSAGE_END", "messageId": message_id})
-            yield _sse(
-                {
-                    "type": "RUN_FINISHED",
-                    "threadId": request.thread_id,
-                    "runId": request.run_id,
-                    "outcome": {"type": "success"},
-                }
-            )
-        except InsufficientCreditsError as error:
-            if message_id is not None:
-                yield _sse({"type": "TEXT_MESSAGE_END", "messageId": message_id})
-            yield _run_error(request, "insufficient_credits", str(error))
-        except InvalidApiKeyError as error:
-            if message_id is not None:
-                yield _sse({"type": "TEXT_MESSAGE_END", "messageId": message_id})
-            yield _run_error(request, "invalid_api_key", str(error))
-        except BrainProviderError as error:
-            if message_id is not None:
-                yield _sse({"type": "TEXT_MESSAGE_END", "messageId": message_id})
-            yield _run_error(request, "provider_error", str(error))
-        except Exception:
-            logger.exception("Unexpected error while streaming a chat response")
-            if message_id is not None:
-                yield _sse({"type": "TEXT_MESSAGE_END", "messageId": message_id})
-            yield _run_error(
-                request,
-                "internal_error",
-                "Ocorreu um erro inesperado ao gerar a resposta.",
-            )
+            if isinstance(event, NeedsConfirmation):
+                yield _sse(
+                    {
+                        "type": "CUSTOM",
+                        "name": CONFIRMATION_EVENT,
+                        "value": {
+                            "id": event.confirmation_id,
+                            "name": event.name,
+                            "parameters": event.parameters,
+                        },
+                    }
+                )
+            elif isinstance(event, ActionFinished | FrontendAction):
+                yield _action_events(event)
+            elif isinstance(event, Failed):
+                yield _sse(
+                    {
+                        "type": "RUN_ERROR",
+                        **run,
+                        "code": event.code,
+                        "message": event.message,
+                    }
+                )
+                return
+
+        if message_id is not None:
+            yield _sse({"type": "TEXT_MESSAGE_END", "messageId": message_id})
+        yield _sse({"type": "RUN_FINISHED", **run, "outcome": {"type": "success"}})
 
     return StreamingResponse(
         events(),
@@ -220,3 +221,18 @@ async def stream_chat(request: ChatRequest):
             "X-Accel-Buffering": "no",
         },
     )
+
+
+class ConfirmationAnswer(BaseModel):
+    approved: bool
+
+
+@router.post(
+    "/confirmations/{confirmation_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def answer_confirmation(confirmation_id: str, answer: ConfirmationAnswer) -> None:
+    if not confirmations.answer(confirmation_id, answer.approved):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Este pedido não está mais esperando uma resposta.",
+        )

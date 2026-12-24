@@ -23,7 +23,9 @@ class Action:
         location: Literal["backend", "frontend"] = "backend",
         name: str | None = None,
         description: str | None = None,
+        confirm: Literal["auto", "ask", "never"] = "auto",
     ):
+        """`confirm`: "ask" pede a permissão do usuário; "never" bloqueia a ação."""
         if location == "backend" and executor is None:
             raise ValueError("location='backend' requires an executor")
 
@@ -44,6 +46,7 @@ class Action:
 
         self.executor = executor
         self.location = location
+        self.confirm = confirm
 
 
 ACTIONS: dict[str, Action] = {}

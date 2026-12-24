@@ -1,9 +1,12 @@
 import asyncio
+import json
 
 import pytest
 from fastapi import HTTPException
 
-from ness_api.brain.base import ActionCall, TextDelta, ToolCallEvent
+from ness_api.actions import registry
+from ness_api.actions.registry import Action, ActionResult
+from ness_api.brain.base import ActionCall, TextDelta, ToolCalls
 from ness_api.core.exceptions import InvalidApiKeyError
 from ness_api.routes import chat
 
@@ -60,30 +63,90 @@ def test_model_catalog_is_filtered_by_capability(monkeypatch):
     assert chat.get_chat_models("tts") == []
 
 
-def test_chat_streams_ag_ui_text_and_tool_call_events(monkeypatch):
+def use_brain(monkeypatch, *responses):
+    """Cada resposta é a lista de eventos de uma chamada ao modelo."""
+    pending = list(responses)
+
     class FakeBrain:
-        async def stream_response(self, messages):
-            assert messages == [{"role": "user", "content": "Oi"}]
-            yield TextDelta("Olá")
-            yield ToolCallEvent(ActionCall("calendar.read", {"day": "today"}))
+        async def stream_response(self, _messages):
+            for event in pending.pop(0):
+                yield event
 
     monkeypatch.setattr(chat, "list_brains", lambda: ["openai:gpt-4o-mini"])
     monkeypatch.setattr(chat, "create_brain", lambda _model: FakeBrain())
 
-    response = asyncio.run(chat.stream_chat(make_request()))
-    body = collect_body(response)
 
-    assert response.media_type == "text/event-stream"
-    assert '"type": "RUN_STARTED"' in body
-    assert '"type": "TEXT_MESSAGE_START"' in body
-    assert '"type": "TEXT_MESSAGE_CONTENT", "messageId"' in body
-    assert '"delta": "Olá"' in body
-    assert '"type": "TEXT_MESSAGE_END"' in body
-    assert '"type": "TOOL_CALL_START"' in body
-    assert '"toolCallName": "calendar.read"' in body
-    assert '"type": "TOOL_CALL_ARGS"' in body
-    assert '"type": "TOOL_CALL_END"' in body
-    assert '"type": "RUN_FINISHED"' in body
+def open_page_action():
+    async def executor(url):
+        return ActionResult(type="requires_response", status=True, content=url)
+
+    return Action(executor=executor, name="open_page", description="x", confirm="ask")
+
+
+def ask_to_open_page():
+    call = ActionCall("open_page", {"url": "https://ness.app"}, "call-1")
+    message = {"role": "assistant", "content": ""}
+    return [TextDelta("Vou abrir"), ToolCalls([call], message)]
+
+
+def stream_answering(approved: bool) -> list[dict]:
+    """Lê a resposta e responde ao pedido de confirmação, como o front faz."""
+
+    async def collect():
+        response = await chat.stream_chat(make_request())
+        events = []
+        async for chunk in response.body_iterator:
+            for line in chunk.strip().split("\n\n"):
+                events.append(json.loads(line.removeprefix("data: ")))
+            if events[-1]["type"] == "CUSTOM":
+                await chat.answer_confirmation(
+                    events[-1]["value"]["id"],
+                    chat.ConfirmationAnswer(approved=approved),
+                )
+        return events
+
+    return asyncio.run(collect())
+
+
+@pytest.mark.parametrize(("approved", "outcome"), [(True, "done"), (False, "denied")])
+def test_chat_waits_for_the_confirmation_of_an_action(monkeypatch, approved, outcome):
+    monkeypatch.setattr(registry, "ACTIONS", {})
+    monkeypatch.setattr(
+        "ness_api.core.orchestrator.ACTIONS", {"open_page": open_page_action()}
+    )
+    use_brain(monkeypatch, ask_to_open_page(), [TextDelta("Certo")])
+
+    events = stream_answering(approved)
+
+    assert [event["type"] for event in events] == [
+        "RUN_STARTED",
+        "TEXT_MESSAGE_START",
+        "TEXT_MESSAGE_CONTENT",
+        "TEXT_MESSAGE_END",
+        "CUSTOM",
+        "TOOL_CALL_START",
+        "TOOL_CALL_ARGS",
+        "TOOL_CALL_END",
+        "TOOL_CALL_RESULT",
+        "TEXT_MESSAGE_START",
+        "TEXT_MESSAGE_CONTENT",
+        "TEXT_MESSAGE_END",
+        "RUN_FINISHED",
+    ]
+    confirmation = events[4]
+    assert confirmation["name"] == "ness.confirmation"
+    assert confirmation["value"]["name"] == "open_page"
+    assert confirmation["value"]["parameters"] == {"url": "https://ness.app"}
+    assert json.loads(events[8]["content"]) == {"outcome": outcome}
+
+
+def test_answering_an_unknown_confirmation_is_not_found():
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(
+            chat.answer_confirmation("nada", chat.ConfirmationAnswer(approved=True))
+        )
+
+    assert error.value.status_code == 404
 
 
 def test_chat_reports_missing_provider_key(monkeypatch):
@@ -143,6 +206,7 @@ def test_history_skips_messages_without_text():
             {"role": "user", "content": "Oi"},
             {"role": "assistant", "content": None},
             {"role": "assistant", "content": ""},
+            {"role": "tool", "content": '{"outcome": "done"}'},
             {"role": "user", "content": "Ainda aí?"},
         ]
     )
