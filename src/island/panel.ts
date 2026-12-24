@@ -1,6 +1,9 @@
 import { CHAT_CARD, type Card } from "@/core/island";
 
-/** O que a ilha mostra. Aberta, o cartão só muda se a pessoa trocar. */
+/**
+ * O que a ilha mostra. Aberta, ela só troca de cartão sozinha para um pedido
+ * de permissão, que está esperando a pessoa; os outros apenas avisam.
+ */
 export interface Panel {
   cards: Card[];
   /** Null quando a ilha está recolhida. */
@@ -41,15 +44,23 @@ export function updatePanel(panel: Panel, event: PanelEvent): Panel {
       };
     case "cards": {
       if (!open) return { cards: event.cards, open };
-      const ids = event.cards.map((card) => card.id);
-      const known = open.known.filter((id) => ids.includes(id));
-      if (ids.includes(open.shown)) {
-        return { cards: event.cards, open: { shown: open.shown, known } };
-      }
-      // O cartão em leitura acabou. Um já conhecido vem antes de um novo, para
-      // um clique duplo em "Permitir" não aprovar o pedido seguinte.
-      const shown = ids.find((id) => known.includes(id)) ?? ids[0];
-      return { cards: event.cards, open: { shown, known: [...known, shown] } };
+      const { shown, known } = open;
+      const current = event.cards.find((card) => card.id === shown);
+      const request = event.cards.find(
+        (card) => card.icon === "question" && !known.includes(card.id),
+      );
+      // Um pedido em leitura não dá lugar a outro.
+      const next =
+        current?.icon === "question"
+          ? current
+          : (request ?? current ?? event.cards[0]);
+      const stillHere = known.filter((id) =>
+        event.cards.some((card) => card.id === id),
+      );
+      return {
+        cards: event.cards,
+        open: { shown: next.id, known: [...stillHere, next.id] },
+      };
     }
   }
 }

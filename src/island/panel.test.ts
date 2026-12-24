@@ -13,7 +13,7 @@ import {
 
 const card = (id: string): Card => ({
   id,
-  icon: "ness",
+  icon: id.startsWith("request") ? "question" : "ness",
   title: id,
   text: "",
   actions: [],
@@ -43,26 +43,40 @@ describe("updatePanel", () => {
 
   it("keeps the card being read and only signals the new one", () => {
     const expanded = run(cards("chat"), { type: "expand" });
-    const signaled = updatePanel(expanded, cards("request", "chat"));
+    const signaled = updatePanel(expanded, cards("chat", "task"));
     expect(shownCard(signaled).id).toBe("chat");
-    expect(news(signaled)).toEqual(["request"]);
+    expect(news(signaled)).toEqual(["task"]);
 
-    const seen = updatePanel(signaled, { type: "show", card: "request" });
-    expect(shownCard(seen).id).toBe("request");
+    const seen = updatePanel(signaled, { type: "show", card: "task" });
+    expect(shownCard(seen).id).toBe("task");
     expect(news(seen)).toEqual([]);
-
-    const back = updatePanel(seen, { type: "show", card: "chat" });
-    expect(news(updatePanel(back, cards("request", "chat")))).toEqual([]);
   });
 
-  it("does not replace an answered request with one not yet noticed", () => {
-    const panel = run(
-      cards("request-1", "chat"),
+  it("changes to a new permission request, but only once", () => {
+    const asked = run(
+      cards("chat"),
       { type: "expand" },
-      cards("request-2", "chat"),
+      cards("request", "chat"),
     );
-    expect(shownCard(panel).id).toBe("chat");
-    expect(news(panel)).toEqual(["request-2"]);
+    expect(shownCard(asked).id).toBe("request");
+    expect(news(asked)).toEqual([]);
+
+    // Quem voltou para a conversa não é levado de novo ao mesmo pedido.
+    const back = updatePanel(asked, { type: "show", card: "chat" });
+    expect(shownCard(updatePanel(back, cards("request", "chat"))).id).toBe(
+      "chat",
+    );
+  });
+
+  it("does not replace a request being read with another one", () => {
+    const reading = run(cards("request-1", "chat"), { type: "expand" });
+    const both = updatePanel(reading, cards("request-2", "request-1", "chat"));
+    expect(shownCard(both).id).toBe("request-1");
+    expect(news(both)).toEqual(["request-2"]);
+
+    const answered = updatePanel(both, cards("request-2", "chat"));
+    expect(shownCard(answered).id).toBe("request-2");
+    expect(shownCard(updatePanel(answered, cards("chat"))).id).toBe("chat");
   });
 
   it("shows what is left when the card being read ends", () => {

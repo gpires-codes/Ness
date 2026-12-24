@@ -119,6 +119,9 @@ export function CardDots({
   );
 }
 
+/** Tempo em que um clique ainda era para o cartão anterior. */
+const CLICK_DELAY = 500;
+
 /** Texto e botões do cartão. `children` fica na linha dos botões. */
 export function CardBody({
   card,
@@ -132,6 +135,11 @@ export function CardBody({
   children?: ReactNode;
 }) {
   const textRef = useRef<HTMLDivElement>(null);
+  const changedAt = useRef(0);
+
+  useEffect(() => {
+    changedAt.current = performance.now();
+  }, [card.id]);
 
   // Ao abrir ou mudar de assunto, a leitura começa do início; em `col-reverse`, o topo é negativo.
   useEffect(() => {
@@ -161,7 +169,10 @@ export function CardBody({
             key={action.id}
             size="sm"
             variant={action.primary ? "default" : "outline"}
-            onClick={() => onAction(action.id)}
+            onClick={() => {
+              if (performance.now() - changedAt.current < CLICK_DELAY) return;
+              onAction(action.id);
+            }}
           >
             {action.label}
           </Button>
