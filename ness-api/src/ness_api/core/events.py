@@ -28,6 +28,16 @@ class ActionStarted:
 
 
 @dataclass
+class ActionProgress:
+    """Só para ações que sabem medir; as outras vão do início direto ao fim."""
+
+    call_id: str
+    name: str
+    parameters: dict[str, Any]
+    progress: float  # de 0 a 1
+
+
+@dataclass
 class ActionFinished:
     call_id: str
     name: str
@@ -53,5 +63,11 @@ class Failed:
 
 
 CoreEvent = (
-    Say | NeedsConfirmation | ActionStarted | ActionFinished | FrontendAction | Failed
+    Say
+    | NeedsConfirmation
+    | ActionStarted
+    | ActionProgress
+    | ActionFinished
+    | FrontendAction
+    | Failed
 )

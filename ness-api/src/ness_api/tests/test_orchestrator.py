@@ -4,10 +4,12 @@ import asyncio
 
 import pytest
 
+from ness_api.actions.progress import report_progress
 from ness_api.actions.registry import Action, ActionResult
 from ness_api.brain.base import ActionCall, TextDelta, ToolCalls
 from ness_api.core import (
     ActionFinished,
+    ActionProgress,
     ActionStarted,
     Confirmations,
     Failed,
@@ -278,3 +280,52 @@ def test_brain_errors_become_failed():
     unknown = run(Orchestrator(FakeBrain(RuntimeError("segredo")), actions={}))
     assert unknown[0].code == "internal_error"
     assert "segredo" not in unknown[0].message
+
+
+def test_progress_of_an_action_reaches_the_events_once_per_percent():
+    def work():
+        for step in range(1001):
+            report_progress(step / 1000)
+
+    async def executor():
+        await asyncio.to_thread(work)
+
+    orch = Orchestrator(FakeBrain(reply("", call())), {"act": make_action(executor)})
+    events = run(orch)
+    progress = [e.progress for e in events if isinstance(e, ActionProgress)]
+    assert [int(value * 100) for value in progress] == list(range(101))
+    assert kinds(events)[0] == "ActionStarted"
+    assert kinds(events)[-1] == "ActionFinished"
+
+
+def test_progress_outside_an_action_is_ignored():
+    report_progress(0.5)
+
+
+def test_a_cancelled_conversation_stops_its_action():
+    async def scenario():
+        state = []
+        started = asyncio.Event()
+
+        async def executor():
+            started.set()
+            try:
+                await asyncio.sleep(60)
+            finally:
+                state.append("stopped")
+
+        orch = Orchestrator(FakeBrain(reply("", call())), {"act": make_action(executor)})
+
+        async def consume():
+            async for _ in orch.handle([USER]):
+                pass
+
+        task = asyncio.create_task(consume())
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        await asyncio.sleep(0)
+        return state
+
+    assert asyncio.run(scenario()) == ["stopped"]

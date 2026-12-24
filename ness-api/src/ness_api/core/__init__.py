@@ -1,6 +1,7 @@
 from .confirmations import Confirmations
 from .events import (
     ActionFinished,
+    ActionProgress,
     ActionStarted,
     CoreEvent,
     Failed,
@@ -12,6 +13,7 @@ from .orchestrator import Orchestrator
 
 __all__ = [
     "ActionFinished",
+    "ActionProgress",
     "ActionStarted",
     "Confirmations",
     "CoreEvent",

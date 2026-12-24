@@ -98,7 +98,7 @@ def stream_answering(approved: bool) -> list[dict]:
         async for chunk in response.body_iterator:
             for line in chunk.strip().split("\n\n"):
                 events.append(json.loads(line.removeprefix("data: ")))
-            if events[-1]["type"] == "CUSTOM":
+            if events[-1].get("name") == "ness.confirmation":
                 await chat.answer_confirmation(
                     events[-1]["value"]["id"],
                     chat.ConfirmationAnswer(approved=approved),
@@ -124,6 +124,7 @@ def test_chat_waits_for_the_confirmation_of_an_action(monkeypatch, approved, out
         "TEXT_MESSAGE_CONTENT",
         "TEXT_MESSAGE_END",
         "CUSTOM",
+        *(["CUSTOM"] if approved else []),
         "TOOL_CALL_START",
         "TOOL_CALL_ARGS",
         "TOOL_CALL_END",
@@ -137,7 +138,20 @@ def test_chat_waits_for_the_confirmation_of_an_action(monkeypatch, approved, out
     assert confirmation["name"] == "ness.confirmation"
     assert confirmation["value"]["name"] == "open_page"
     assert confirmation["value"]["parameters"] == {"url": "https://ness.app"}
-    assert json.loads(events[8]["content"]) == {"outcome": outcome}
+    result = next(e for e in events if e["type"] == "TOOL_CALL_RESULT")
+    assert json.loads(result["content"]) == {"outcome": outcome}
+    running = [e["value"] for e in events if e.get("name") == "ness.action"]
+    assert running == (
+        [
+            {
+                "name": "open_page",
+                "parameters": {"url": "https://ness.app"},
+                "progress": None,
+            }
+        ]
+        if approved
+        else []
+    )
 
 
 def test_answering_an_unknown_confirmation_is_not_found():

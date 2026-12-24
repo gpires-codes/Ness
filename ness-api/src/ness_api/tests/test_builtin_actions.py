@@ -37,3 +37,4 @@ def test_open_website_always_asks_first(monkeypatch):
     builtin.register_builtin_actions()
 
     assert registry.ACTIONS["open_website"].confirm == "ask"
+    assert registry.ACTIONS["download_file"].confirm == "ask"

@@ -1,9 +1,11 @@
+import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from ness_api.actions.progress import progress_listener
 from ness_api.actions.registry import ACTIONS, Action
 from ness_api.brain.base import (
     ActionCall,
@@ -16,6 +18,7 @@ from ness_api.brain.base import (
 from .confirmations import Confirmations
 from .events import (
     ActionFinished,
+    ActionProgress,
     ActionStarted,
     CoreEvent,
     Failed,
@@ -41,6 +44,23 @@ class _Outcome:
     content: str = "Done."
     ok: bool = True
     needs_reply: bool = False
+
+
+def _percent_listener(
+    updates: asyncio.Queue[float | None],
+) -> Callable[[float], None]:
+    """Repassa à fila só o que muda a porcentagem; pode ser chamado de uma thread."""
+    loop = asyncio.get_running_loop()
+    last = -1
+
+    def listen(fraction: float) -> None:
+        nonlocal last
+        percent = int(fraction * 100)
+        if percent != last:
+            last = percent
+            loop.call_soon_threadsafe(updates.put_nowait, fraction)
+
+    return listen
 
 
 class Orchestrator:
@@ -134,13 +154,21 @@ class Orchestrator:
 
         assert action.executor is not None  # garantido por location == "backend"
         yield ActionStarted(call.id, call.name, call.parameters)
+        updates: asyncio.Queue[float | None] = asyncio.Queue()
+        with progress_listener(_percent_listener(updates)):
+            task = asyncio.ensure_future(action.executor(**call.parameters))
+        task.add_done_callback(lambda _: updates.put_nowait(None))
         try:
-            result = await action.executor(**call.parameters)
+            while (progress := await updates.get()) is not None:
+                yield ActionProgress(call.id, call.name, call.parameters, progress)
+            result = task.result()
         except Exception as error:  # noqa: BLE001
             logger.exception("Action %s failed", call.name)
             reply(f"The action failed: {error}", ok=False)
             yield finished(ok=False, error=str(error))
             return
+        finally:
+            task.cancel()  # a conversa foi cancelada; se já terminou, não faz nada
 
         if result is None:  # ações tipo end_conversation não devolvem nada
             yield finished(ok=True)

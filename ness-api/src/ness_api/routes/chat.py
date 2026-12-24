@@ -16,6 +16,8 @@ from ness_api.brain.factory import (
 )
 from ness_api.core import (
     ActionFinished,
+    ActionProgress,
+    ActionStarted,
     Confirmations,
     Failed,
     FrontendAction,
@@ -30,6 +32,8 @@ MAX_HISTORY_MESSAGES = 50
 
 # Nome do evento que o front reconhece como pedido de confirmação.
 CONFIRMATION_EVENT = "ness.confirmation"
+# Ação em andamento; acaba no TOOL_CALL_RESULT dela.
+RUNNING_ACTION_EVENT = "ness.action"
 confirmations = Confirmations()
 
 
@@ -193,6 +197,20 @@ async def stream_chat(request: ChatRequest):
                             "id": event.confirmation_id,
                             "name": event.name,
                             "parameters": event.parameters,
+                        },
+                    }
+                )
+            elif isinstance(event, ActionStarted | ActionProgress):
+                yield _sse(
+                    {
+                        "type": "CUSTOM",
+                        "name": RUNNING_ACTION_EVENT,
+                        "value": {
+                            "name": event.name,
+                            "parameters": event.parameters,
+                            "progress": event.progress
+                            if isinstance(event, ActionProgress)
+                            else None,
                         },
                     }
                 )
