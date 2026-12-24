@@ -25,18 +25,19 @@ use windows::{
         Foundation::{HWND, LPARAM, LRESULT, WPARAM},
         Graphics::{
             Dwm::{
-                DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
-                DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUNDSMALL, DWMWINDOWATTRIBUTE, DwmFlush,
+                DWMNCRP_DISABLED, DWMNCRP_ENABLED, DWMSBT_TRANSIENTWINDOW,
+                DWMWA_NCRENDERING_POLICY, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DWMWINDOWATTRIBUTE, DwmFlush,
                 DwmSetWindowAttribute,
             },
             Gdi::{CreateRectRgn, SetWindowRgn},
         },
         UI::Shell::{DefSubclassProc, SetWindowSubclass},
         UI::WindowsAndMessaging::{
-            CreateWindowExW, DefWindowProcW, MINMAXINFO, PostMessageW, RegisterClassW, SW_HIDE,
-            SW_SHOWNOACTIVATE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
-            ShowWindow, WM_GETMINMAXINFO, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCPAINT, WNDCLASSW,
-            WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
+            CreateWindowExW, DefWindowProcW, MINMAXINFO, RegisterClassW, SW_HIDE,
+            SW_SHOWNOACTIVATE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW,
+            SetWindowPos, ShowWindow, WM_GETMINMAXINFO, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCPAINT,
+            WNDCLASSW, WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
             WS_EX_TOPMOST, WS_POPUP,
         },
     },
@@ -121,16 +122,18 @@ pub fn set_island_glass(
     }
     // SAFETY: the pane lives as long as the app, and the message has no pointers.
     unsafe {
-        let _ = ShowWindow(pane, if glass { SW_SHOWNOACTIVATE } else { SW_HIDE });
-        if glass {
-            // `pane_proc` answers this by drawing the pane as active.
-            report(PostMessageW(
-                Some(pane),
-                WM_NCACTIVATE,
-                WPARAM(1),
-                LPARAM(0),
-            ));
+        if !glass {
+            let _ = ShowWindow(pane, SW_HIDE);
+            return Ok(());
         }
+        // The order matters. The blur only starts on an active window with a
+        // system frame, and turning the frame off afterwards keeps the blur
+        // but replaces the heavy shadow of active windows with a lighter one.
+        set_attribute(pane, DWMWA_NCRENDERING_POLICY, DWMNCRP_ENABLED);
+        let _ = ShowWindow(pane, SW_SHOWNOACTIVATE);
+        // `pane_proc` answers this by drawing the pane as active.
+        SendMessageW(pane, WM_NCACTIVATE, Some(WPARAM(1)), Some(LPARAM(0)));
+        set_attribute(pane, DWMWA_NCRENDERING_POLICY, DWMNCRP_DISABLED);
     }
     Ok(())
 }
@@ -285,8 +288,7 @@ fn create_pane() -> tauri::Result<HWND> {
 
     set_attribute(pane, DWMWA_USE_IMMERSIVE_DARK_MODE, BOOL::from(true));
     set_attribute(pane, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW);
-    // The larger corners (8px) come with a much heavier shadow.
-    set_attribute(pane, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUNDSMALL);
+    set_attribute(pane, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
     Ok(pane)
 }
 
