@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ShieldQuestionMark, TriangleAlert } from "lucide-react";
 
+import { ActionIcon } from "@/components/ActionIcon";
 import { Button } from "@/components/ui/button";
 import type { Card } from "@/core/island";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,7 @@ function CardIcon({ card }: { card: Card }) {
       <ShieldQuestionMark className="size-4 shrink-0 text-amber-500 motion-safe:animate-pulse" />
     );
   }
+  if (card.icon !== "ness") return <ActionIcon name={card.icon} />;
   return (
     <span
       className={cn(
@@ -78,6 +80,8 @@ const DOT_COLORS: Record<Card["icon"], string> = {
   ness: "bg-foreground",
   error: "bg-destructive",
   question: "bg-amber-500",
+  download: "bg-emerald-500",
+  website: "bg-emerald-500",
 };
 
 /** Troca de cartão. O que chegou durante a leitura pulsa até ser visto. */

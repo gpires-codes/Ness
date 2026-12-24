@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 
 import {
+  actionIcon,
   describeConfirmation,
   describeRunningAction,
   type Confirmation,
@@ -46,7 +47,7 @@ function confirmationCard(confirmation: Confirmation, t: TFunction): Card {
 function runningActionCard(action: RunningAction, t: TFunction): Card {
   return {
     id: RUNNING_ACTION_CARD,
-    icon: "ness",
+    icon: actionIcon(action.name) ?? "ness",
     ...describeRunningAction(action, t),
     progress: action.progress ?? "indeterminate",
     actions: [{ id: STOP_ACTION, label: t("chat.stop") }],

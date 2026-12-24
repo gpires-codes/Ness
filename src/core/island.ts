@@ -1,6 +1,8 @@
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { z } from "zod";
 
+import { actionIconNames } from "./actions";
+
 /**
  * Troca de mensagens entre a janela principal, dona do chat, e a ilha.
  * Este arquivo entra nas duas páginas: não importar o chat aqui.
@@ -22,7 +24,7 @@ export const OPEN_APP_ACTION = "open-app";
 const cardSchema = z.object({
   /** O mesmo enquanto a atividade durar. */
   id: z.string().min(1),
-  icon: z.enum(["ness", "error", "question"]),
+  icon: z.enum(["ness", "error", "question", ...actionIconNames]),
   title: z.string(),
   /** Texto curto para a ilha recolhida; sem ele, aparece o título. */
   summary: z.string().optional(),

@@ -18,6 +18,19 @@ export const runningActionSchema = z.object({
 });
 export type RunningAction = z.infer<typeof runningActionSchema>;
 
+export const actionIconNames = ["download", "website"] as const;
+export type ActionIconName = (typeof actionIconNames)[number];
+
+const ACTION_ICONS = new Map<string, ActionIconName>([
+  ["download_file", "download"],
+  ["open_website", "website"],
+]);
+
+/** Uma ação sem ícone próprio usa o da Ness. */
+export function actionIcon(name: string): ActionIconName | undefined {
+  return ACTION_ICONS.get(name);
+}
+
 /** Nome da ação para o usuário; uma ação sem tradução mostra o nome interno. */
 export function actionLabel(name: string, t: TFunction): string {
   return t(`actions.${name}`, { defaultValue: name });

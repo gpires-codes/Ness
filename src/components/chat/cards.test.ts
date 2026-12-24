@@ -117,6 +117,7 @@ describe("chatCards", () => {
 
     expect(cards).toMatchObject([
       {
+        icon: "download",
         title: "Baixar arquivo · 42%",
         summary: "42% · Baixar arquivo",
         text: url,
@@ -129,6 +130,11 @@ describe("chatCards", () => {
     const unmeasured = { ...runningAction, progress: null };
     const [card] = cardsOf({ isLoading: true, runningAction: unmeasured });
     expect(card.progress).toBe("indeterminate");
+
+    const unknown = { ...runningAction, name: "constructor" };
+    expect(cardsOf({ isLoading: true, runningAction: unknown })[0].icon).toBe(
+      "ness",
+    );
   });
 
   it("has its texts in every language", () => {
