@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { useTr } from "@/core/i18n";
 import { deleteApiKey, getApiKeyStatus, saveApiKey } from "@/core/secrets";
 import type { SecretField } from "@/core/settings/types";
+import { Trash } from "lucide-react";
 
 type Status = "loading" | "configured" | "missing" | "error";
 type Feedback = { key: string; error: boolean } | null;
@@ -84,8 +85,8 @@ export function SecretControl({
       : tr("settings.secret.placeholder");
 
   return (
-    <div className="flex w-full max-w-xs flex-col gap-2 ">
-      <div className="flex gap-2">
+    <div className="flex w-full max-w-xs flex-col gap-1">
+      <div className="flex gap-1 items-center">
         <Input
           id={id}
           type="password"
@@ -94,6 +95,7 @@ export function SecretControl({
           autoComplete="new-password"
           onChange={(event) => setApiKey(event.target.value)}
         />
+
         <Button
           type="button"
           disabled={busy || status === "loading" || !apiKey.trim()}
@@ -101,23 +103,28 @@ export function SecretControl({
         >
           {tr("settings.secret.save")}
         </Button>
-      </div>
-      <div className="flex items-center gap-2">
-        <p
-          className="min-w-0 flex-1 text-sm text-muted-foreground"
-          aria-live="polite"
-        >
-          {status === "configured" ? "" : tr(statusKey[status])}
-        </p>
+
         <Button
           type="button"
           variant="destructive"
+          aria-label={tr("settings.secret.remove")}
+          title={tr("settings.secret.remove")}
           disabled={busy || status !== "configured"}
           onClick={remove}
         >
-          {tr("settings.secret.remove")}
+          <Trash />
         </Button>
       </div>
+
+      {status !== "configured" && (
+        <p
+          className="min-w-0 flex-1 text-sm text-muted-foreground m-0 p-0"
+          aria-live="polite"
+        >
+          {tr(statusKey[status])}
+        </p>
+      )}
+
       {feedback && (
         <p
           className={

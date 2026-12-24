@@ -68,6 +68,7 @@ export const settingsSchema: SettingsSchema = defineSettings({
     {
       id: "brain",
       title: "settings.sections.brain",
+      description: "settings.secret.description",
       icon: BrainCircuit,
       fields: [
         {
@@ -75,14 +76,12 @@ export const settingsSchema: SettingsSchema = defineSettings({
           type: "secret",
           provider: "openai",
           label: "settings.openaikey.label",
-          description: "settings.secret.description",
         },
         {
           key: "anthropickey",
           type: "secret",
           provider: "anthropic",
           label: "settings.anthropickey.label",
-          description: "settings.secret.description",
         },
       ],
     },

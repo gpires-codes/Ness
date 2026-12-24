@@ -25,7 +25,7 @@
     "openaikey": { "label": "Chave da API da OpenAI" },
     "anthropickey": { "label": "Chave da API da Anthropic" },
     "secret": {
-      "description": "Armazenada no cofre de credenciais do sistema. O valor não é exibido após salvar.",
+      "description": "As chaves ficam no cofre de credenciais do sistema e não são exibidas após salvar.",
       "placeholder": "Cole a chave da API",
       "save": "Salvar chave",
       "remove": "Remover",

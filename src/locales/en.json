@@ -25,7 +25,7 @@
     "openaikey": { "label": "OpenAI API key" },
     "anthropickey": { "label": "Anthropic API key" },
     "secret": {
-      "description": "Stored in the system credential vault. The value is not shown after saving.",
+      "description": "Keys are stored in the system credential vault and are not shown after saving.",
       "placeholder": "Paste the API key",
       "save": "Save key",
       "remove": "Remove",

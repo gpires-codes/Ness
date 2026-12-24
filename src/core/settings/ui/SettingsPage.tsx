@@ -52,7 +52,14 @@ export function SettingsPage({
 
       <main className="app-scrollbar min-w-0 flex-1 px-5 py-6">
         <div className="mx-auto max-w-2xl">
-          <h1 className="mb-3 text-base font-semibold">{tr(current.title)}</h1>
+          <header className="mb-3">
+            <h1 className="text-base font-semibold">{tr(current.title)}</h1>
+            {current.description && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {tr(current.description)}
+              </p>
+            )}
+          </header>
           <div className="divide-y border-b">
             {current.fields.map((f) => (
               <Row key={f.key} field={f} />

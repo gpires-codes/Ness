@@ -56,6 +56,8 @@ export type PersistentField = Exclude<Field, SecretField>;
 export interface Section {
   id: string;
   title: string;
+  /** Texto abaixo do título, para o que vale para a seção inteira. */
+  description?: string;
   icon?: LucideIcon;
   fields: readonly Field[];
 }
