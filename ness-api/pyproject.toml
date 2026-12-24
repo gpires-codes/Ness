@@ -1,7 +1,7 @@
 [project]
 name = "ness-api"
 version = "0.1.0"
-description = "Add your description here"
+description = "Local API of the Ness desktop assistant"
 readme = "README.md"
 authors = [
     { name = "P1res2", email = "pires17.gg@gmail.com" }
