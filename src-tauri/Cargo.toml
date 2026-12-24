@@ -1,7 +1,7 @@
 [package]
 name = "ness"
 version = "0.1.0"
-description = "A Tauri App"
+description = "Desktop AI assistant with a chat and an always-visible island"
 authors = ["you"]
 edition = "2024"
 

@@ -1,62 +1,62 @@
-# ness
+# Ness
 
-A starter template for cross-platform desktop apps built with Tauri 2, React and TypeScript. It ships with a schema-driven settings page, so every new app starts with working settings instead of a blank slate.
+A desktop AI assistant for Windows, built with Tauri 2, React and Python. Chat with it in the app or from the island, a small window that stays at the top of the screen.
 
 ## Features
 
-- Tauri 2 + React + TypeScript + Vite
-- Tailwind CSS + shadcn/ui
-- Schema-driven settings: define fields in one file and the page renders itself (toggle, text, number, select, path)
-- Persistent settings with validation (zod) and versioned migrations
-- i18n with i18next (pt-BR and en)
-- Light, dark and system theme
-- Custom title bar (native window controls on macOS)
+- **Chat** with OpenAI or Anthropic models, using your own API key
+- **Island**: shows the conversation, takes messages and reports what Ness is doing. It hides behind fullscreen apps
+- **Actions**: opens websites and downloads files, always asking for permission first, with progress and a stop button
+- **Private keys**: API keys are stored in the system credential vault
+- Light, dark and system theme for the app, plus a glass theme for the island
+- English and Brazilian Portuguese
 - Tray icon and launch at startup
 
-## Prerequisites
+## Development
 
-Node.js, Rust, the [Tauri system dependencies](https://v2.tauri.app/start/prerequisites/) and [uv](https://docs.astral.sh/uv/).
-
-The local API in `ness-api/` needs Python 3.14 or newer, which `uv` installs if it is missing. The app starts the API by itself, on a free port.
-
-## Getting started
+You need Node.js, Rust, the [Tauri system dependencies](https://v2.tauri.app/start/prerequisites/) and [uv](https://docs.astral.sh/uv/), which installs Python 3.14 if it is missing.
 
 ```bash
-gh repo create my-app --template gpires-codes/ness --private --clone
-cd my-app
+git clone https://github.com/gpires-codes/Ness.git
+cd Ness
 npm install
 npm run tauri dev
 ```
 
-Or click **Use this template** on GitHub.
+The app starts the API by itself, on a free port. Add your API key in **Settings → AI Providers**.
 
-## Installer (Windows)
+### Tests
+
+```bash
+npx tsc --noEmit
+npm test
+cd src-tauri && cargo test --lib
+cd ness-api && uv run pytest
+```
+
+### Installer
 
 ```bash
 npm run installer
 ```
 
-Packages the API with its own Python and creates the installer in `src-tauri/target/release/bundle/nsis/`. It is not signed, so Windows shows a warning when it runs. The output of the API is in `%LOCALAPPDATA%\com.pires.ness\logs\ness-api.log`.
-
-## Make it yours
-
-1. Rename:
-   - `name` in `package.json` and `src-tauri/Cargo.toml`
-   - `productName`, `identifier` and the window `title` in `src-tauri/tauri.conf.json` and `src-tauri/tauri.macos.conf.json`
-   - `<title>` in `index.html`
-2. Replace `LICENSE` if your app is not MIT.
-3. Add your settings in `src/app/settings.schema.ts` and their translations in `src/locales/`.
+Packages the API with its own Python and creates the installer in `src-tauri/target/release/bundle/nsis/`. It is not signed, so Windows may show a warning when it runs. The output of the API is in `%LOCALAPPDATA%\com.pires.ness\logs\ness-api.log`.
 
 ## Project structure
 
 ```
-src/
-├─ core/      shared code, identical in every app
-├─ app/       per-app config (settings schema)
-└─ locales/   translations
+src/              React interface
+├─ pages/         app pages
+├─ components/    chat and shared components
+├─ island/        the island, a separate page
+├─ core/          code shared by both pages, settings and API access
+├─ app/           settings schema
+└─ locales/       translations
+src-tauri/        Rust: windows, tray and the API process
+ness-api/         Python API: models, actions and permissions
 ```
 
-`core/` never imports from `app/`, so it stays reusable.
+The main window owns the conversation. The island only shows cards it receives and sends clicks back. See [PLAN.md](PLAN.md) (in Portuguese) for the decisions behind it and what comes next.
 
 ## License
 
