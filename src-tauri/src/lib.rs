@@ -1,5 +1,6 @@
 mod api_process;
 mod auth;
+#[cfg(windows)]
 mod island;
 
 use std::io;
@@ -21,19 +22,15 @@ pub fn run() {
     let app = builder
         .invoke_handler(tauri::generate_handler![
             auth::get_api_token,
-            island::layout_island
+            #[cfg(windows)]
+            island::set_island_expanded,
+            #[cfg(windows)]
+            island::set_island_glass
         ])
         // The island must not keep the app alive after the main window is gone.
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 window.app_handle().exit(0);
-            }
-            #[cfg(windows)]
-            if window.label() == island::LABEL
-                && matches!(event, WindowEvent::Focused(false))
-                && let Err(error) = island::keep_blur_active(window)
-            {
-                eprintln!("Could not update the island window: {error}");
             }
         })
         .setup(|app| {

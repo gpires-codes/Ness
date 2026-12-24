@@ -7,16 +7,60 @@ body {
   overflow: hidden;
 }
 
+/*
+ * Tamanhos, duração e curva precisam bater com src-tauri/src/island.rs, que
+ * anima o desfoque atrás desta página. O raio é o único que o Windows usa.
+ */
 .island {
+  width: 160px;
+  height: 32px;
+  border-radius: 8px;
   background: var(--background);
   color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--border);
   transition:
-    width 200ms cubic-bezier(0.23, 1, 0.32, 1),
-    height 200ms cubic-bezier(0.23, 1, 0.32, 1);
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* O desfoque vem do sistema; aqui entra só a tinta por cima dele. */
+.island[data-expanded="true"] {
+  width: 380px;
+  height: 150px;
+}
+
+/* Fundo e borda vêm do sistema, em uma janela atrás desta. */
 .island[data-theme="glass"] {
-  background: oklch(0.2 0 0 / 35%);
-  transition: none;
+  isolation: isolate;
+  background: transparent;
+  box-shadow: none;
+}
+
+/*
+ * Escurece o centro para o texto ficar legível sobre fundos claros. A borda é
+ * esfumada porque, na animação, as duas janelas diferem por alguns pixels.
+ */
+.island[data-theme="glass"]::before {
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  background: oklch(0.2 0 0 / 40%);
+  filter: blur(6px);
+  content: "";
+}
+
+/* Largura fixa para o conteúdo não se mexer enquanto a ilha cresce. */
+.island-content {
+  position: absolute;
+  top: 32px;
+  left: 50%;
+  width: 380px;
+  height: 118px;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.island[data-expanded="true"] .island-content {
+  opacity: 1;
+  transition: opacity 200ms 80ms;
 }
