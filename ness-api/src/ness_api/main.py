@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import JSONResponse, Response
 
+from ness_api.actions.builtin import register_builtin_actions
 from ness_api.routes import router as api_router
 
 # Origens do front: Vite em dev e o webview do Tauri em produção (varia por SO).
@@ -20,6 +21,8 @@ ALLOWED_ORIGINS = [
     "https://tauri.localhost",
 ]
 
+
+register_builtin_actions()
 
 app = FastAPI(title="Ness API")
 

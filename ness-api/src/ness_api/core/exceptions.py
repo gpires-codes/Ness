@@ -9,17 +9,25 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 class BrainException(Exception):
     """Exceção base para erros do motor de inteligência (Ness Brain)."""
 
+    code = "brain_error"
+
 
 class InsufficientCreditsError(BrainException):
     """Lançada quando a conta do provedor de IA não possui saldo ou cota suficiente."""
+
+    code = "insufficient_credits"
 
 
 class InvalidApiKeyError(BrainException):
     """Lançada quando a chave de API cadastrada é inválida ou expirou."""
 
+    code = "invalid_api_key"
+
 
 class BrainProviderError(BrainException):
     """Lançada em caso de erro genérico ou indisponibilidade no provedor de IA."""
+
+    code = "provider_error"
 
 
 def register_exception_handlers(app: FastAPI) -> None:

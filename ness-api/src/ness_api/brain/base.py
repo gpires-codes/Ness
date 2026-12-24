@@ -1,12 +1,14 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass
 class ActionCall:
     name: str
     parameters: dict
+    id: str = ""
 
 
 @dataclass
@@ -21,11 +23,21 @@ class TextDelta:
 
 
 @dataclass
-class ToolCallEvent:
-    action: ActionCall
+class ToolCalls:
+    """Ações pedidas pelo modelo; sempre o último evento da resposta."""
+
+    actions: list[ActionCall]
+    # Mensagem no formato do provedor. Volta intacta para o histórico: alguns
+    # modelos exigem de volta até o raciocínio que veio junto das chamadas.
+    message: dict[str, Any]
 
 
-BrainStreamEvent = TextDelta | ToolCallEvent
+def action_result(call: ActionCall, content: str, ok: bool) -> dict[str, Any]:
+    """Resultado de uma ação no histórico; cada Brain traduz para o provedor."""
+    return {"role": "action", "id": call.id, "content": content, "ok": ok}
+
+
+BrainStreamEvent = TextDelta | ToolCalls
 
 
 class Brain(ABC):

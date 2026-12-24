@@ -1,0 +1,149 @@
+"""Baixa de um servidor local de verdade, para uma pasta temporária."""
+
+import asyncio
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from ness_api.actions import download
+from ness_api.actions.progress import progress_listener
+
+CONTENT = bytes(range(256)) * 1024  # 256 KB
+
+
+class Site(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/missing":
+            self.send_error(404)
+            return
+        self.send_response(200)
+        if self.path == "/named":
+            self.send_header(
+                "Content-Disposition", 'attachment; filename="..\\\\..\\\\evil.txt"'
+            )
+        if self.path != "/unknown-size":
+            extra = 10 if self.path == "/cut" else 0
+            self.send_header("Content-Length", str(len(CONTENT) + extra))
+        self.end_headers()
+        try:
+            for start in range(0, len(CONTENT), 32 * 1024):
+                self.wfile.write(CONTENT[start : start + 32 * 1024])
+                if self.path == "/slow":
+                    time.sleep(0.1)
+        except OSError:
+            pass  # o cliente desistiu
+
+    def log_message(self, *_):
+        pass
+
+
+@pytest.fixture
+def site(monkeypatch, tmp_path):
+    monkeypatch.setattr(download, "downloads_folder", lambda: tmp_path)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+    server.server_close()
+
+
+def get(url):
+    progress = []
+
+    async def run():
+        with progress_listener(progress.append):
+            return await download.download_file(url)
+
+    return asyncio.run(run()), progress
+
+
+def test_downloads_the_file_with_progress(site, tmp_path):
+    result, progress = get(f"{site}/meu%20arquivo.bin?x=1")
+
+    assert result.status is True
+    assert "meu arquivo.bin" in result.content
+    assert [file.name for file in tmp_path.iterdir()] == ["meu arquivo.bin"]
+    assert (tmp_path / "meu arquivo.bin").read_bytes() == CONTENT
+    assert progress == sorted(progress) and progress[-1] == 1
+
+
+def test_never_replaces_a_file(site, tmp_path):
+    (tmp_path / "a.bin").write_text("meu")
+    get(f"{site}/a.bin")
+    get(f"{site}/a.bin")
+
+    assert (tmp_path / "a.bin").read_text() == "meu"
+    names = sorted(file.name for file in tmp_path.iterdir())
+    assert names == ["a (1).bin", "a (2).bin", "a.bin"]
+
+
+def test_the_site_cannot_choose_the_folder(site, tmp_path):
+    get(f"{site}/named")
+
+    assert [file.name for file in tmp_path.iterdir()] == ["evil.txt"]
+
+
+def test_has_no_progress_when_the_size_is_unknown(site, tmp_path):
+    result, progress = get(f"{site}/unknown-size")
+
+    assert result.status is True and progress == []
+    assert (tmp_path / "unknown-size").read_bytes() == CONTENT
+
+
+@pytest.mark.parametrize("path", ["missing", "cut"])
+def test_a_failed_download_leaves_nothing_behind(site, tmp_path, path):
+    with pytest.raises(OSError):
+        get(f"{site}/{path}")
+
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_cancelled_download_leaves_nothing_behind(site, tmp_path):
+    async def scenario():
+        started = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        with progress_listener(lambda _: loop.call_soon_threadsafe(started.set)):
+            task = asyncio.create_task(download.download_file(f"{site}/slow"))
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())  # espera a thread terminar
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="marca do Windows")
+def test_windows_knows_the_file_came_from_the_internet(site, tmp_path):
+    get(f"{site}/a.exe")
+
+    with open(f"{tmp_path / 'a.exe'}:Zone.Identifier") as stream:
+        assert "ZoneId=3" in stream.read()
+
+
+def test_downloads_only_web_addresses(tmp_path):
+    result, _ = get("file:///C:/Windows/win.ini")
+    assert result.status is False
+
+
+@pytest.mark.parametrize(
+    ("suggested", "expected"),
+    [
+        ("/pasta/a.zip", "a.zip"),
+        ("a:b?.txt. ", "ab.txt"),
+        ("a\u202etxt.exe", "atxt.exe"),
+        ("..", "download"),
+        ("", "download"),
+        ("x" * 300 + ".zip", "x" * 146 + ".zip"),
+    ],
+)
+def test_safe_name(suggested, expected):
+    assert download.safe_name(suggested) == expected
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="nomes do Windows")
+def test_safe_name_avoids_windows_devices():
+    assert download.safe_name("nul.txt") == "_nul.txt"
