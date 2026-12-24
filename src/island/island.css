@@ -62,3 +62,25 @@ body {
   opacity: 1;
   transition: opacity 200ms 80ms;
 }
+
+/* Faixa que atravessa a barra enquanto não há progresso para medir. */
+.island-progress {
+  width: 40%;
+  animation: island-progress 1.4s ease-in-out infinite;
+}
+
+@keyframes island-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island-progress {
+    width: 100%;
+    animation: none;
+  }
+}

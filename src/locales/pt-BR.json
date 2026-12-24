@@ -7,6 +7,12 @@
     "toolNotAvailable": "A ferramenta “{{name}}” ainda não está disponível; nenhuma ação foi executada.",
     "unknownError": "Não foi possível enviar a mensagem."
   },
+  "island": {
+    "thinking": "Pensando…",
+    "error": "Algo deu errado",
+    "openApp": "Abrir app",
+    "send": "Enviar"
+  },
   "window": {
     "minimize": "Minimizar",
     "maximize": "Maximizar",
