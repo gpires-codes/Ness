@@ -24,6 +24,10 @@ from .base import (
 )
 
 
+# Inclui o raciocínio do modelo; um limite baixo cortaria a resposta no meio.
+MAX_TOKENS = 8192
+
+
 def _to_anthropic(messages: list[dict]) -> list[dict]:
     converted: list[dict] = []
     results: list[dict] | None = None
@@ -61,7 +65,7 @@ class AnthropicBrain(Brain):
 
         kwargs = {
             "model": self.model,
-            "max_tokens": 1024,
+            "max_tokens": MAX_TOKENS,
             "system": "Você é a Ness, uma assistente de voz. Seja breve nas respostas.",
             "messages": _to_anthropic(messages),
         }
@@ -108,7 +112,7 @@ class AnthropicBrain(Brain):
 
         kwargs = {
             "model": self.model,
-            "max_tokens": 1024,
+            "max_tokens": MAX_TOKENS,
             "system": "Você é a Ness, uma assistente de voz. Seja breve nas respostas.",
             "messages": _to_anthropic(messages),
         }

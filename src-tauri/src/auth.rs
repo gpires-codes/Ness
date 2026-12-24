@@ -14,7 +14,6 @@ impl AuthState {
         Ok(Self { token })
     }
 
-    #[cfg(debug_assertions)]
     pub fn token(&self) -> &str {
         &self.token
     }

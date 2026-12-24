@@ -10,7 +10,22 @@ use tauri::{Manager, RunEvent, WindowEvent};
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut builder = tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+
+    // Must be the first plugin. Not in development, so that it can run next to
+    // the installed app.
+    #[cfg(all(desktop, not(debug_assertions)))]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }));
+    }
+
+    builder = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_store::Builder::new().build());
 
@@ -22,6 +37,7 @@ pub fn run() {
     let app = builder
         .invoke_handler(tauri::generate_handler![
             auth::get_api_token,
+            api_process::get_api_url,
             #[cfg(windows)]
             island::set_island_expanded,
             #[cfg(windows)]
@@ -35,16 +51,12 @@ pub fn run() {
         })
         .setup(|app| {
             let auth_state = auth::AuthState::generate()?;
-            #[cfg(debug_assertions)]
-            let api_state = api_process::start(auth_state.token())?;
-            #[cfg(not(debug_assertions))]
-            let api_state = api_process::ApiProcess::empty();
-
-            if !app.manage(auth_state) || !app.manage(api_state) {
+            if !app.manage(auth_state) || !app.manage(api_process::ApiProcess::default()) {
                 return Err(
                     io::Error::other("Ness application state was already registered").into(),
                 );
             }
+            api_process::start(app.handle().clone());
 
             #[cfg(windows)]
             island::create(app)?;

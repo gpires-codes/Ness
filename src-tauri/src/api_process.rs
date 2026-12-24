@@ -1,206 +1,164 @@
-use std::{process::Child, sync::Mutex};
+//! The local API: a Python process that runs for as long as the app does.
+//!
+//! In development it runs from the source with `uv`; in the installed app it is
+//! an executable shipped with it. The API picks a free port and announces it on
+//! its first line of output.
 
-#[cfg(debug_assertions)]
 use std::{
     error::Error,
-    io,
-    net::{SocketAddr, TcpListener, TcpStream},
-    path::{Path, PathBuf},
-    process::{Command, Stdio},
+    io::{self, BufRead, BufReader, Write},
+    process::{Child, ChildStdout, Command, Stdio},
+    sync::{Condvar, Mutex, MutexGuard, mpsc},
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
+use tauri::{AppHandle, Manager, State};
+
+use crate::auth::AuthState;
+
+/// The first start after installing is slow: the antivirus checks every file.
+const STARTUP_TIMEOUT: Duration = Duration::from_secs(60);
+const PORT_PREFIX: &str = "NESS_PORT=";
+
+#[derive(Default)]
 pub struct ApiProcess {
     child: Mutex<Option<Child>>,
+    /// Port of the API, or why it did not start. `None` while starting.
+    startup: Mutex<Option<Result<u16, String>>>,
+    startup_done: Condvar,
 }
 
-impl ApiProcess {
-    fn new(child: Option<Child>) -> Self {
-        Self {
-            child: Mutex::new(child),
-        }
-    }
-
-    #[cfg(not(debug_assertions))]
-    pub fn empty() -> Self {
-        Self::new(None)
-    }
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|error| error.into_inner())
 }
 
-#[cfg(debug_assertions)]
-const API_PORT: u16 = 8000;
-
-/// Fails if another process owns the port; otherwise `wait_for_api` would
-/// mistake it for our API and the frontend would send it the token.
-#[cfg(debug_assertions)]
-fn ensure_port_available(port: u16) -> io::Result<()> {
-    TcpListener::bind(("127.0.0.1", port))
-        .map(drop)
-        .map_err(|error| {
-            io::Error::new(
-                error.kind(),
-                format!("Port {port} is not available for the Ness API: {error}"),
-            )
-        })
+/// Starts the API in the background, so the windows do not wait for it.
+pub fn start(app: AppHandle) {
+    thread::spawn(move || {
+        let result = launch(&app).map_err(|error| {
+            eprintln!("Could not start the Ness API: {error}");
+            stop(&app.state::<ApiProcess>());
+            error.to_string()
+        });
+        let state = app.state::<ApiProcess>();
+        *lock(&state.startup) = Some(result);
+        state.startup_done.notify_all();
+    });
 }
 
-#[cfg(debug_assertions)]
-pub fn start(token: &str) -> Result<ApiProcess, Box<dyn Error>> {
-    let api_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("ness-api");
-    if !api_dir.is_dir() {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            format!("Ness API directory not found: {}", api_dir.display()),
-        )
-        .into());
-    }
-
-    let python = Command::new("uv")
-        .args(["run", "--directory"])
-        .arg(&api_dir)
-        .args(["python", "-c", "import sys; print(sys.executable)"])
-        .output()
-        .map_err(|error| {
-            io::Error::new(
-                error.kind(),
-                format!("Could not find the Ness API Python environment with `uv`: {error}"),
-            )
-        })?;
-    if !python.status.success() {
-        return Err(io::Error::other(format!(
-            "`uv` could not prepare the Ness API environment: {}",
-            String::from_utf8_lossy(&python.stderr).trim()
-        ))
-        .into());
-    }
-
-    let python_path = String::from_utf8(python.stdout)
-        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-    let python_path = Path::new(python_path.trim());
-    if !python_path.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            "The Ness API Python executable was not found",
-        )
-        .into());
-    }
-
-    ensure_port_available(API_PORT)?;
-
-    let mut child = Command::new(python_path)
-        .args(["-m", "ness_api.main"])
-        .current_dir(&api_dir)
-        .env("NESS_TOKEN", token)
-        .env("NESS_PORT", API_PORT.to_string())
+fn launch(app: &AppHandle) -> Result<u16, Box<dyn Error>> {
+    let (mut command, mut log) = api_command(app)?;
+    let mut child = command
+        .env("NESS_TOKEN", app.state::<AuthState>().token())
+        .env("NESS_PORT", "0")
         .env("NESS_DEV", "0")
         // The child exits when this pipe closes, even if the app is killed.
         .env("NESS_EXIT_WITH_PARENT", "1")
         .stdin(Stdio::piped())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .spawn()
-        .map_err(|error| {
-            io::Error::new(
-                error.kind(),
-                format!(
-                    "Could not start Ness API with '{}': {error}",
-                    python_path.display()
-                ),
-            )
-        })?;
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let stdout = child.stdout.take().ok_or("the API has no output")?;
+    *lock(&app.state::<ApiProcess>().child) = Some(child);
 
-    if let Err(error) = wait_for_api(&mut child) {
-        match child.try_wait() {
-            Ok(Some(_)) => {}
-            Ok(None) => {
-                if let Err(kill_error) = child.kill() {
-                    eprintln!("Could not stop Ness API after startup failure: {kill_error}");
-                }
-                if let Err(wait_error) = child.wait() {
-                    eprintln!("Could not wait for Ness API to stop: {wait_error}");
-                }
-            }
-            Err(wait_error) => {
-                eprintln!("Could not check Ness API after startup failure: {wait_error}")
-            }
-        }
-        return Err(error.into());
-    }
-
-    Ok(ApiProcess::new(Some(child)))
+    let (sender, port) = mpsc::channel();
+    thread::spawn(move || {
+        let mut output = BufReader::new(stdout);
+        let _ = sender.send(read_port(&mut output));
+        // Keeps reading, because the API would stop on a full pipe.
+        let _ = io::copy(&mut output, &mut log);
+    });
+    Ok(port
+        .recv_timeout(STARTUP_TIMEOUT)
+        .map_err(|_| "the API took too long to start")??)
 }
 
+fn read_port(output: &mut BufReader<ChildStdout>) -> io::Result<u16> {
+    let mut line = String::new();
+    output.read_line(&mut line)?;
+    parse_port(&line).ok_or_else(|| io::Error::other("the API stopped while starting"))
+}
+
+fn parse_port(line: &str) -> Option<u16> {
+    line.trim().strip_prefix(PORT_PREFIX)?.parse().ok()
+}
+
+/// How to run the API, and where the rest of its output goes.
 #[cfg(debug_assertions)]
-fn wait_for_api(child: &mut Child) -> io::Result<()> {
-    let address = SocketAddr::from(([127, 0, 0, 1], API_PORT));
-    let deadline = Instant::now() + Duration::from_secs(15);
+fn api_command(_app: &AppHandle) -> Result<(Command, impl Write + Send + 'static), Box<dyn Error>> {
+    let api_dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../ness-api");
+    // Running `uv run` directly would leave it between the app and the API.
+    let python = Command::new("uv")
+        .args(["run", "--directory", api_dir])
+        .args(["python", "-c", "import sys; print(sys.executable)"])
+        .output()
+        .map_err(|error| format!("could not run `uv`: {error}"))?;
+    if !python.status.success() {
+        let details = String::from_utf8_lossy(&python.stderr);
+        return Err(format!("`uv` failed: {}", details.trim()).into());
+    }
 
-    loop {
-        if let Some(status) = child.try_wait()? {
-            return Err(io::Error::other(format!(
-                "Ness API exited during startup with status {status}"
-            )));
-        }
+    let mut command = Command::new(String::from_utf8(python.stdout)?.trim());
+    command.args(["-m", "ness_api"]).current_dir(api_dir);
+    Ok((command, io::stdout()))
+}
 
-        if TcpStream::connect_timeout(&address, Duration::from_millis(100)).is_ok() {
-            thread::sleep(Duration::from_millis(200));
-            if let Some(status) = child.try_wait()? {
-                return Err(io::Error::other(format!(
-                    "Ness API exited during startup with status {status}"
-                )));
-            }
-            return Ok(());
-        }
+/// How to run the API, and where the rest of its output goes.
+#[cfg(not(debug_assertions))]
+fn api_command(app: &AppHandle) -> Result<(Command, impl Write + Send + 'static), Box<dyn Error>> {
+    let api_dir = app.path().resource_dir()?.join("ness-api");
+    let log_dir = app.path().app_log_dir()?;
+    std::fs::create_dir_all(&log_dir)?;
+    // Only the last run is kept.
+    let log = std::fs::File::create(log_dir.join("ness-api.log"))?;
 
-        if Instant::now() >= deadline {
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                "Ness API did not start listening within 15 seconds",
-            ));
-        }
+    let name = if cfg!(windows) {
+        "ness-api.exe"
+    } else {
+        "ness-api"
+    };
+    let mut command = Command::new(api_dir.join(name));
+    command.current_dir(&api_dir).stderr(log.try_clone()?);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    Ok((command, log))
+}
 
-        thread::sleep(Duration::from_millis(100));
+/// Address of the API. Waits for it to start.
+#[tauri::command(async)]
+pub fn get_api_url(state: State<'_, ApiProcess>) -> Result<String, String> {
+    let startup = state
+        .startup_done
+        .wait_while(lock(&state.startup), |startup| startup.is_none())
+        .unwrap_or_else(|error| error.into_inner());
+    match &*startup {
+        Some(Ok(port)) => Ok(format!("http://127.0.0.1:{port}/")),
+        Some(Err(error)) => Err(error.clone()),
+        None => unreachable!("the wait ends only after the startup"),
     }
 }
 
 pub fn stop(state: &ApiProcess) {
-    let mut child = match state.child.lock() {
-        Ok(child) => child,
-        Err(error) => {
-            eprintln!("Could not access Ness API process during shutdown: {error}");
-            return;
-        }
-    };
-
-    if let Some(mut child) = child.take() {
-        match child.try_wait() {
-            Ok(Some(_)) => {}
-            Ok(None) => {
-                if let Err(error) = child.kill() {
-                    eprintln!("Could not stop Ness API process: {error}");
-                }
-                if let Err(error) = child.wait() {
-                    eprintln!("Could not wait for Ness API process to stop: {error}");
-                }
-            }
-            Err(error) => eprintln!("Could not check Ness API process: {error}"),
-        }
+    // Fails only if the process is already gone.
+    if let Some(mut child) = lock(&state.child).take() {
+        let _ = child.kill();
+        let _ = child.wait();
     }
 }
 
-#[cfg(all(test, debug_assertions))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn rejects_a_port_already_in_use() {
-        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-        let port = listener.local_addr().unwrap().port();
-        assert!(ensure_port_available(port).is_err());
-        drop(listener);
-        assert!(ensure_port_available(port).is_ok());
+    fn reads_the_announced_port() {
+        assert_eq!(parse_port("NESS_PORT=65457\r\n"), Some(65457));
+        assert_eq!(parse_port(""), None);
+        assert_eq!(parse_port("NESS_PORT=70000\n"), None);
+        assert_eq!(parse_port("Traceback (most recent call last):\n"), None);
     }
 }
