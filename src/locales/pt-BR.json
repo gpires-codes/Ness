@@ -7,6 +7,12 @@
     "toolNotAvailable": "A ferramenta “{{name}}” ainda não está disponível; nenhuma ação foi executada.",
     "unknownError": "Não foi possível enviar a mensagem."
   },
+  "island": {
+    "thinking": "Pensando…",
+    "error": "Algo deu errado",
+    "openApp": "Abrir app",
+    "send": "Enviar"
+  },
   "window": {
     "minimize": "Minimizar",
     "maximize": "Maximizar",
@@ -19,6 +25,7 @@
     "choose": "Escolher",
     "sections": {
       "general": "Geral",
+      "island": "Ilha",
       "system": "Sistema",
       "brain": "Provedores de IA"
     },
@@ -44,6 +51,9 @@
       "light": "Claro",
       "dark": "Escuro"
     },
+    "islandDescription": "Janela pequena no topo da tela que mostra a conversa e recebe mensagens.",
+    "islandEnabled": { "label": "Mostrar a ilha" },
+    "islandTheme": { "app": "Igual ao app", "glass": "Vidro" },
     "language": { "label": "Idioma", "system": "Seguir o sistema" },
     "autostart": { "label": "Abrir ao iniciar o sistema" },
     "minimizeToTray": {

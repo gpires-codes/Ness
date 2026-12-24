@@ -7,6 +7,12 @@
     "toolNotAvailable": "The “{{name}}” tool is not available yet; no action was executed.",
     "unknownError": "Could not send the message."
   },
+  "island": {
+    "thinking": "Thinking…",
+    "error": "Something failed",
+    "openApp": "Open app",
+    "send": "Send"
+  },
   "window": {
     "minimize": "Minimize",
     "maximize": "Maximize",
@@ -19,6 +25,7 @@
     "choose": "Browse",
     "sections": {
       "general": "General",
+      "island": "Island",
       "system": "System",
       "brain": "AI Providers"
     },
@@ -44,6 +51,9 @@
       "light": "Light",
       "dark": "Dark"
     },
+    "islandDescription": "A small window at the top of the screen that shows the conversation and takes messages.",
+    "islandEnabled": { "label": "Show the island" },
+    "islandTheme": { "app": "Same as the app", "glass": "Glass" },
     "language": { "label": "Language", "system": "Follow system" },
     "autostart": { "label": "Launch at system startup" },
     "minimizeToTray": {
