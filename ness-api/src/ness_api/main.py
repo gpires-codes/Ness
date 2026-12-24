@@ -21,13 +21,6 @@ ALLOWED_ORIGINS = [
 
 app = FastAPI(title="Ness API")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
-    allow_credentials=False,  # usamos Bearer token, não cookie
-    allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "X-Run-Id"],
-)
 app.include_router(api_router)
 
 
@@ -60,6 +53,17 @@ async def require_bearer_token(
         )
 
     return await call_next(request)
+
+
+# Depois do middleware de auth: o último registrado fica por fora, e assim as
+# respostas 401/503 também levam os headers de CORS.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,  # usamos Bearer token, não cookie
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-Run-Id"],
+)
 
 
 @app.get("/health")

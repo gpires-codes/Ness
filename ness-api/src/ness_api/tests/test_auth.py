@@ -90,3 +90,17 @@ def test_chat_cors_preflight_allows_tanstack_run_id_header():
 
     assert response.status_code == 200
     assert "x-run-id" in response.headers["access-control-allow-headers"].lower()
+
+
+def test_auth_errors_include_cors_headers(monkeypatch):
+    origin = "http://tauri.localhost"
+    with TestClient(app) as client:
+        monkeypatch.setenv("NESS_TOKEN", "expected")
+        unauthorized = client.get("/chat/models", headers={"Origin": origin})
+        monkeypatch.delenv("NESS_TOKEN")
+        unconfigured = client.get("/chat/models", headers={"Origin": origin})
+
+    assert unauthorized.status_code == 401
+    assert unconfigured.status_code == 503
+    for response in (unauthorized, unconfigured):
+        assert response.headers["access-control-allow-origin"] == origin
