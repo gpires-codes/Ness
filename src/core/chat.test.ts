@@ -10,9 +10,7 @@ import {
   getModels,
   resolveSelectedModel,
   shouldShowThinkingLoader,
-  toIslandState,
   type ChatModel,
-  type ChatTurn,
 } from "./chat";
 
 vi.mock("./api", () => ({
@@ -77,68 +75,6 @@ describe("shouldShowThinkingLoader", () => {
         false,
       ),
     ).toBe(false);
-  });
-});
-
-describe("toIslandState", () => {
-  const conversation: ChatTurn[] = [
-    { id: "user-1", role: "user", content: "Olá" },
-    { id: "assistant-1", role: "assistant", content: "Oi" },
-  ];
-  const nextQuestion: ChatTurn = {
-    id: "user-2",
-    role: "user",
-    content: "Tudo bem?",
-  };
-
-  it("is idle with the last reply, if there is one", () => {
-    expect(toIslandState([], false, undefined, null)).toEqual({
-      status: "idle",
-      reply: "",
-    });
-    expect(toIslandState(conversation, false, undefined, null)).toEqual({
-      status: "idle",
-      reply: "Oi",
-    });
-  });
-
-  it("does not show the previous reply while waiting for the next one", () => {
-    expect(
-      toIslandState([...conversation, nextQuestion], true, undefined, null),
-    ).toEqual({ status: "thinking" });
-  });
-
-  it("shows the reply as it arrives", () => {
-    expect(
-      toIslandState(
-        [
-          ...conversation,
-          nextQuestion,
-          { id: "assistant-2", role: "assistant", content: "Tudo" },
-        ],
-        true,
-        undefined,
-        null,
-      ),
-    ).toEqual({ status: "responding", reply: "Tudo" });
-  });
-
-  it("shows errors only after the request ends", () => {
-    expect(toIslandState(conversation, false, "Sem chave", null)).toEqual({
-      status: "error",
-      message: "Sem chave",
-    });
-    expect(
-      toIslandState([...conversation, nextQuestion], true, "Sem chave", null),
-    ).toEqual({ status: "thinking" });
-  });
-
-  it("puts a confirmation above everything else", () => {
-    const confirmation = { id: "1", name: "open_website", parameters: {} };
-    expect(toIslandState(conversation, true, "Erro", confirmation)).toEqual({
-      status: "confirming",
-      confirmation,
-    });
   });
 });
 

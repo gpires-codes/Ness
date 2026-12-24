@@ -2,9 +2,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { ShieldQuestionMark, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import type { Card } from "@/core/island";
 import { cn } from "@/lib/utils";
-
-import type { Card } from "./card";
 
 function CardIcon({ card }: { card: Card }) {
   if (card.icon === "error") {
@@ -60,7 +59,10 @@ export function CardHeader({
     <button
       type="button"
       aria-expanded={expanded}
-      className="relative flex h-8 w-full items-center justify-center gap-2 px-3 outline-none"
+      className={cn(
+        "relative flex h-8 w-full items-center justify-center gap-2 outline-none",
+        expanded ? "px-16" : "px-3", // aberta, sobra espaço para os pontinhos
+      )}
       onClick={onClick}
     >
       <CardIcon card={card} />
@@ -69,6 +71,51 @@ export function CardHeader({
       </span>
       {card.progress !== undefined && <CardProgress value={card.progress} />}
     </button>
+  );
+}
+
+const DOT_COLORS: Record<Card["icon"], string> = {
+  ness: "bg-foreground",
+  error: "bg-destructive",
+  question: "bg-amber-500",
+};
+
+/** Troca de cartão. O que chegou durante a leitura pulsa até ser visto. */
+export function CardDots({
+  cards,
+  shown,
+  isNew,
+  onShow,
+}: {
+  cards: Card[];
+  shown: Card;
+  isNew: (card: Card) => boolean;
+  onShow: (id: string) => void;
+}) {
+  return (
+    <div className="absolute top-0 right-2 flex h-8">
+      {cards.map((card) => (
+        <button
+          key={card.id}
+          type="button"
+          title={card.title}
+          aria-label={card.title}
+          aria-current={card === shown}
+          className="group/dot flex w-4 items-center justify-center outline-none"
+          onClick={() => onShow(card.id)}
+        >
+          <span
+            className={cn(
+              "size-1.5 rounded-full transition-[opacity,scale] group-hover/dot:opacity-100 group-focus-visible/dot:ring-2 group-focus-visible/dot:ring-ring",
+              DOT_COLORS[card.icon],
+              card !== shown && "opacity-40",
+              isNew(card) &&
+                "scale-150 opacity-100 motion-safe:animate-pulse",
+            )}
+          />
+        </button>
+      ))}
+    </div>
   );
 }
 

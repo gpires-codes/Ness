@@ -20,6 +20,7 @@
   "actions": { "open_website": "Abrir site" },
   "island": {
     "thinking": "Pensando…",
+    "waiting": "Esperando sua permissão",
     "error": "Algo deu errado",
     "openApp": "Abrir app",
     "send": "Enviar"

@@ -1,30 +1,56 @@
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { z } from "zod";
 
-import { confirmationSchema } from "./confirmation";
-
 /**
  * Troca de mensagens entre a janela principal, dona do chat, e a ilha.
  * Este arquivo entra nas duas páginas: não importar o chat aqui.
  */
 const MAIN_WINDOW = "main";
 const ISLAND_WINDOW = "island";
-const STATE_EVENT = "island:state";
+const CARDS_EVENT = "island:cards";
 const SETTINGS_EVENT = "island:settings";
 const REQUEST_EVENT = "island:request";
 
-const islandStateSchema = z.discriminatedUnion("status", [
-  /** `reply` é a última resposta; vazio se ainda não houve nenhuma. */
-  z.object({ status: z.literal("idle"), reply: z.string() }),
-  z.object({ status: z.literal("thinking") }),
-  z.object({ status: z.literal("responding"), reply: z.string() }),
-  z.object({ status: z.literal("error"), message: z.string() }),
-  z.object({
-    status: z.literal("confirming"),
-    confirmation: confirmationSchema,
-  }),
-]);
-export type IslandState = z.infer<typeof islandStateSchema>;
+/** O campo de mensagem é da conversa, e não de um cartão qualquer. */
+export const CHAT_CARD = "chat";
+export const OPEN_APP_ACTION = "open-app";
+
+/**
+ * Uma atividade mostrada na ilha. Só dados, sem componentes nem funções: a
+ * ilha não sabe de onde o cartão veio e não executa nada.
+ */
+const cardSchema = z.object({
+  /** O mesmo enquanto a atividade durar. */
+  id: z.string().min(1),
+  icon: z.enum(["ness", "error", "question"]),
+  title: z.string(),
+  /** Texto curto para a ilha recolhida; sem ele, aparece o título. */
+  summary: z.string().optional(),
+  text: z.string(),
+  /** De 0 a 1, ou "indeterminate" quando não dá para medir. */
+  progress: z
+    .union([z.number().min(0).max(1), z.literal("indeterminate")])
+    .optional(),
+  actions: z.array(
+    z.object({
+      id: z.string().min(1),
+      label: z.string(),
+      /** Destaca o botão. */
+      primary: z.boolean().optional(),
+    }),
+  ),
+  /** Mostra o campo de mensagem; "busy" deixa escrever, mas não enviar. */
+  message: z.enum(["ready", "busy"]).optional(),
+});
+export type Card = z.infer<typeof cardSchema>;
+
+/** Do mais para o menos importante. Sempre há um, nem que seja a conversa. */
+const cardsSchema = z
+  .array(cardSchema)
+  .min(1)
+  .refine((cards) => new Set(cards.map(({ id }) => id)).size === cards.length, {
+    error: "Repeated card id",
+  });
 
 /** Só leitura: quem grava as configurações é a janela principal. */
 const islandSettingsSchema = z.object({
@@ -36,14 +62,14 @@ export type IslandSettings = z.infer<typeof islandSettingsSchema>;
 
 const islandRequestSchema = z.discriminatedUnion("type", [
   /** Pedem o valor atual, porque a ilha pode carregar depois do app. */
-  z.object({ type: z.literal("state") }),
+  z.object({ type: z.literal("cards") }),
   z.object({ type: z.literal("settings") }),
   z.object({ type: z.literal("send"), text: z.string().trim().min(1) }),
-  z.object({ type: z.literal("open") }),
+  /** Clique em um botão de um cartão. */
   z.object({
-    type: z.literal("confirm"),
-    id: z.string().min(1),
-    approved: z.boolean(),
+    type: z.literal("action"),
+    card: z.string().min(1),
+    action: z.string().min(1),
   }),
 ]);
 export type IslandRequest = z.infer<typeof islandRequestSchema>;
@@ -81,8 +107,8 @@ function subscribe<T>(
 
 /**
  * Cria a função que envia um valor à ilha, um envio por vez. O Tauri não
- * garante a ordem de envios simultâneos, e um "respondendo" atrasado poderia
- * chegar depois do "parada". O que muda durante um envio vira só o mais novo.
+ * garante a ordem de envios simultâneos, e um "pensando" atrasado poderia
+ * chegar depois da resposta. O que muda durante um envio vira só o mais novo.
  */
 function createPublisher<T extends object>(
   event: string,
@@ -107,8 +133,7 @@ function createPublisher<T extends object>(
   };
 }
 
-export const createStatePublisher = () =>
-  createPublisher<IslandState>(STATE_EVENT);
+export const createCardsPublisher = () => createPublisher<Card[]>(CARDS_EVENT);
 export const createSettingsPublisher = () =>
   createPublisher<IslandSettings>(SETTINGS_EVENT);
 
@@ -118,12 +143,10 @@ export function onIslandRequest(
   return subscribe(MAIN_WINDOW, REQUEST_EVENT, islandRequestSchema, handler);
 }
 
-/** Recebe o estado do chat, começando pelo atual. */
-export function onIslandState(
-  handler: (state: IslandState) => void,
-): () => void {
-  return subscribe(ISLAND_WINDOW, STATE_EVENT, islandStateSchema, handler, () =>
-    requestFromIsland({ type: "state" }),
+/** Recebe os cartões, começando pelos atuais. */
+export function onIslandCards(handler: (cards: Card[]) => void): () => void {
+  return subscribe(ISLAND_WINDOW, CARDS_EVENT, cardsSchema, handler, () =>
+    requestFromIsland({ type: "cards" }),
   );
 }
 

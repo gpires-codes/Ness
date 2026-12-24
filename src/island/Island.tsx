@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useReducer,
   useRef,
   useState,
   type FormEvent,
@@ -17,16 +18,16 @@ import {
 } from "@/components/ui/input-group";
 import { useLanguage } from "@/core/i18n";
 import {
+  onIslandCards,
   onIslandSettings,
-  onIslandState,
+  OPEN_APP_ACTION,
   requestFromIsland,
   type IslandSettings,
-  type IslandState,
 } from "@/core/island";
 import { useTheme } from "@/core/theme";
 
-import { ALLOW_ACTION, chatCard, OPEN_APP_ACTION } from "./card";
-import { CardBody, CardHeader } from "./CardView";
+import { CardBody, CardDots, CardHeader } from "./CardView";
+import { initialPanel, isNew, shownCard, updatePanel } from "./panel";
 
 /** Espera as configurações, para não piscar com o tema errado ao iniciar. */
 export function Island() {
@@ -38,18 +39,19 @@ export function Island() {
 function IslandPanel({ settings }: { settings: IslandSettings }) {
   const { enabled, theme, language } = settings;
   const glass = theme === "glass";
-  const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(false);
-  const [chat, setChat] = useState<IslandState>({ status: "idle", reply: "" });
-  const card = chatCard(chat, t);
-  const confirming = chat.status === "confirming";
+  const [panel, dispatch] = useReducer(updatePanel, initialPanel);
+  const expanded = panel.open !== null;
+  const card = shownCard(panel);
 
   useTheme(glass ? "dark" : theme);
   useLanguage(language);
-  useEffect(() => onIslandState(setChat), []);
+  useEffect(
+    () => onIslandCards((cards) => dispatch({ type: "cards", cards })),
+    [],
+  );
 
   const changeExpanded = useCallback((next: boolean) => {
-    setExpanded(next);
+    dispatch({ type: next ? "expand" : "collapse" });
     invoke("set_island_expanded", { expanded: next }).catch(console.error);
   }, []);
 
@@ -73,28 +75,14 @@ function IslandPanel({ settings }: { settings: IslandSettings }) {
     };
   }, [expanded, changeExpanded]);
 
-  function openApp() {
-    requestFromIsland({ type: "open" });
-    // O erro já vai ser visto no app; sem isto, a ilha não abriria mais até a
-    // próxima mensagem.
-    if (chat.status === "error") setChat({ status: "idle", reply: "" });
+  function runAction(action: string) {
+    requestFromIsland({ type: "action", card: card.id, action });
   }
 
   function handleHeaderClick() {
-    if (!expanded && chat.status === "error") openApp();
+    // Um erro se resolve no app, então o clique já vai direto para lá.
+    if (!expanded && card.icon === "error") runAction(OPEN_APP_ACTION);
     else changeExpanded(!expanded);
-  }
-
-  function handleAction(id: string) {
-    if (id === OPEN_APP_ACTION) {
-      openApp();
-    } else if (chat.status === "confirming") {
-      requestFromIsland({
-        type: "confirm",
-        id: chat.confirmation.id,
-        approved: id === ALLOW_ACTION,
-      });
-    }
   }
 
   return (
@@ -109,11 +97,19 @@ function IslandPanel({ settings }: { settings: IslandSettings }) {
           expanded={expanded}
           onClick={handleHeaderClick}
         />
-        <CardBody card={card} expanded={expanded} onAction={handleAction}>
+        {expanded && panel.cards.length > 1 && (
+          <CardDots
+            cards={panel.cards}
+            shown={card}
+            isNew={(other) => isNew(panel, other)}
+            onShow={(id) => dispatch({ type: "show", card: id })}
+          />
+        )}
+        <CardBody card={card} expanded={expanded} onAction={runAction}>
           <MessageField
-            hidden={confirming}
-            focused={expanded && !confirming}
-            busy={chat.status === "thinking" || chat.status === "responding"}
+            hidden={!card.message}
+            focused={expanded && card.message !== undefined}
+            busy={card.message === "busy"}
           />
         </CardBody>
       </div>

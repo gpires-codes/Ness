@@ -1,15 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
-import { toIslandState } from "@/core/chat";
 import {
+  createCardsPublisher,
   createSettingsPublisher,
-  createStatePublisher,
   onIslandRequest,
+  OPEN_APP_ACTION,
   type IslandSettings,
 } from "@/core/island";
 import { useSetting } from "@/core/settings/SettingsProvider";
 import { showCurrentWindow } from "@/core/shell/showCurrentWindow";
 
+import {
+  ALLOW_ACTION,
+  chatCards,
+  confirmationCardId,
+  DENY_ACTION,
+} from "./cards";
 import { useChatSession } from "./ChatSession";
 
 /** Configurações da ilha, com o "igual ao app" já resolvido. */
@@ -29,28 +36,48 @@ function useIslandSettings(): IslandSettings {
 }
 
 /**
- * Mostra a conversa na ilha, envia as configurações dela e atende o que ela
- * pede. Não desenha nada.
+ * Envia à ilha os cartões e as configurações, e atende o que ela pede. Não
+ * desenha nada.
  */
 export function IslandBridge() {
+  const { t } = useTranslation();
   const { messages, isLoading, error, confirmation, confirm, sendMessage } =
     useChatSession();
-  const [publishState] = useState(createStatePublisher);
+  const [publishCards] = useState(createCardsPublisher);
   const [publishSettings] = useState(createSettingsPublisher);
   const settings = useIslandSettings();
-  const state = useMemo(
-    () => toIslandState(messages, isLoading, error, confirmation),
-    [messages, isLoading, error, confirmation],
+
+  // Um erro já visto no app sai da ilha, até a próxima mensagem.
+  const [seenError, setSeenError] = useState<string>();
+  if (isLoading && seenError !== undefined) setSeenError(undefined);
+  const newError = error === seenError ? undefined : error;
+
+  const cards = useMemo(
+    () =>
+      chatCards({ messages, isLoading, error: newError, confirmation }, t),
+    [messages, isLoading, newError, confirmation, t],
   );
 
-  const latest = useRef({ state, settings, sendMessage, confirm });
+  function runAction(card: string, action: string) {
+    if (action === OPEN_APP_ACTION) {
+      setSeenError(error);
+      showCurrentWindow().catch(console.error);
+      return;
+    }
+    // O pedido pode ter sido respondido enquanto o clique chegava.
+    if (!confirmation || card !== confirmationCardId(confirmation)) return;
+    if (action === ALLOW_ACTION) void confirm(confirmation.id, true);
+    if (action === DENY_ACTION) void confirm(confirmation.id, false);
+  }
+
+  const latest = useRef({ cards, settings, sendMessage, runAction });
   useEffect(() => {
-    latest.current = { state, settings, sendMessage, confirm };
+    latest.current = { cards, settings, sendMessage, runAction };
   });
 
   useEffect(() => {
-    void publishState(state);
-  }, [publishState, state]);
+    void publishCards(cards);
+  }, [publishCards, cards]);
 
   useEffect(() => {
     void publishSettings(settings);
@@ -60,8 +87,8 @@ export function IslandBridge() {
     () =>
       onIslandRequest((request) => {
         switch (request.type) {
-          case "state":
-            void publishState(latest.current.state);
+          case "cards":
+            void publishCards(latest.current.cards);
             break;
           case "settings":
             void publishSettings(latest.current.settings);
@@ -69,15 +96,12 @@ export function IslandBridge() {
           case "send":
             latest.current.sendMessage(request.text).catch(console.error);
             break;
-          case "confirm":
-            void latest.current.confirm(request.id, request.approved);
-            break;
-          case "open":
-            showCurrentWindow().catch(console.error);
+          case "action":
+            latest.current.runAction(request.card, request.action);
             break;
         }
       }),
-    [publishState, publishSettings],
+    [publishCards, publishSettings],
   );
 
   return null;

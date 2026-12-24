@@ -2,8 +2,6 @@ import { fetchServerSentEvents } from "@tanstack/ai-client";
 import { z } from "zod";
 
 import { apiFetch, apiFetchUrl } from "./api";
-import type { Confirmation } from "./confirmation";
-import type { IslandState } from "./island";
 
 export const modelCapabilities = ["chat", "stt", "tts"] as const;
 export type ModelCapability = (typeof modelCapabilities)[number];
@@ -37,28 +35,6 @@ export function shouldShowThinkingLoader(
   return !messages
     .slice(lastUserIndex + 1)
     .some((message) => message.role === "assistant" && message.content.length > 0);
-}
-
-/** Resume a conversa para a ilha. */
-export function toIslandState(
-  messages: ChatTurn[],
-  isLoading: boolean,
-  error: string | undefined,
-  confirmation: Confirmation | null,
-): IslandState {
-  if (confirmation) return { status: "confirming", confirmation };
-  if (shouldShowThinkingLoader(messages, isLoading)) {
-    return { status: "thinking" };
-  }
-  if (!isLoading && error) return { status: "error", message: error };
-
-  const lastReply = messages
-    .filter((message) => message.role === "assistant")
-    .at(-1);
-  return {
-    status: isLoading ? "responding" : "idle",
-    reply: lastReply?.content ?? "",
-  };
 }
 
 /** Nome do evento com que a API pede uma confirmação durante a resposta. */

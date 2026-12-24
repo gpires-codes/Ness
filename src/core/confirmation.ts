@@ -1,10 +1,7 @@
 import type { TFunction } from "i18next";
 import { z } from "zod";
 
-/**
- * Pedido de permissão para uma ação da Ness.
- * Este arquivo entra nas duas páginas: não importar o chat aqui.
- */
+/** Pedido de permissão para uma ação da Ness. */
 export const confirmationSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),

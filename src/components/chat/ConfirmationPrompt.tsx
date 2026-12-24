@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { ShieldQuestionMark } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -15,6 +16,11 @@ export function ConfirmationPrompt({
   const { t } = useTranslation();
   const { title, text } = describeConfirmation(confirmation, t);
 
+  /** O 2º clique de um clique duplo cairia no pedido seguinte, ainda não lido. */
+  const answer = (approved: boolean) => (event: MouseEvent) => {
+    if (event.detail <= 1) onAnswer(approved);
+  };
+
   return (
     <section role="alert" className="glass mb-3 rounded-lg p-3 text-sm">
       <h2 className="flex items-center gap-2 font-medium">
@@ -27,10 +33,10 @@ export function ConfirmationPrompt({
         </p>
       )}
       <div className="mt-3 flex justify-end gap-2">
-        <Button size="sm" onClick={() => onAnswer(true)}>
+        <Button size="sm" onClick={answer(true)}>
           {t("confirmation.allow")}
         </Button>
-        <Button size="sm" variant="outline" onClick={() => onAnswer(false)}>
+        <Button size="sm" variant="outline" onClick={answer(false)}>
           {t("confirmation.deny")}
         </Button>
       </div>

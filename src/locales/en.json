@@ -20,6 +20,7 @@
   "actions": { "open_website": "Open website" },
   "island": {
     "thinking": "Thinking…",
+    "waiting": "Waiting for your permission",
     "error": "Something failed",
     "openApp": "Open app",
     "send": "Send"
