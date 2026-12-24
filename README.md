@@ -15,7 +15,9 @@ A starter template for cross-platform desktop apps built with Tauri 2, React and
 
 ## Prerequisites
 
-Node.js, Rust and the [Tauri system dependencies](https://v2.tauri.app/start/prerequisites/).
+Node.js, Rust, the [Tauri system dependencies](https://v2.tauri.app/start/prerequisites/) and [uv](https://docs.astral.sh/uv/).
+
+The local API in `ness-api/` needs Python 3.14 or newer, which `uv` installs if it is missing. In development the app starts the API by itself on port 8000, so that port must be free.
 
 ## Getting started
 
