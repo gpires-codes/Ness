@@ -4,7 +4,7 @@ use std::{process::Child, sync::Mutex};
 use std::{
     error::Error,
     io,
-    net::{SocketAddr, TcpStream},
+    net::{SocketAddr, TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
@@ -26,6 +26,23 @@ impl ApiProcess {
     pub fn empty() -> Self {
         Self::new(None)
     }
+}
+
+#[cfg(debug_assertions)]
+const API_PORT: u16 = 8000;
+
+/// Fails if another process owns the port; otherwise `wait_for_api` would
+/// mistake it for our API and the frontend would send it the token.
+#[cfg(debug_assertions)]
+fn ensure_port_available(port: u16) -> io::Result<()> {
+    TcpListener::bind(("127.0.0.1", port))
+        .map(drop)
+        .map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!("Port {port} is not available for the Ness API: {error}"),
+            )
+        })
 }
 
 #[cfg(debug_assertions)]
@@ -71,11 +88,13 @@ pub fn start(token: &str) -> Result<ApiProcess, Box<dyn Error>> {
         .into());
     }
 
+    ensure_port_available(API_PORT)?;
+
     let mut child = Command::new(python_path)
         .args(["-m", "ness_api.main"])
         .current_dir(&api_dir)
         .env("NESS_TOKEN", token)
-        .env("NESS_PORT", "8000")
+        .env("NESS_PORT", API_PORT.to_string())
         .env("NESS_DEV", "0")
         .stdin(Stdio::null())
         .stdout(Stdio::inherit())
@@ -114,7 +133,7 @@ pub fn start(token: &str) -> Result<ApiProcess, Box<dyn Error>> {
 
 #[cfg(debug_assertions)]
 fn wait_for_api(child: &mut Child) -> io::Result<()> {
-    let address = SocketAddr::from(([127, 0, 0, 1], 8000));
+    let address = SocketAddr::from(([127, 0, 0, 1], API_PORT));
     let deadline = Instant::now() + Duration::from_secs(15);
 
     loop {
@@ -167,5 +186,19 @@ pub fn stop(state: &ApiProcess) {
             }
             Err(error) => eprintln!("Could not check Ness API process: {error}"),
         }
+    }
+}
+
+#[cfg(all(test, debug_assertions))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_a_port_already_in_use() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert!(ensure_port_available(port).is_err());
+        drop(listener);
+        assert!(ensure_port_available(port).is_ok());
     }
 }
