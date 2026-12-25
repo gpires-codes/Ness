@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, e instalador para Windows concluídos e na `main`.
-- **Em andamento:** lembretes e timers (etapa 8), na branch `feat/reminders`. API pronta; a próxima é a etapa B, front e ilha. Depois, salvar a conversa.
+- **Em andamento:** lembretes e timers (etapa 8), na branch `feat/reminders`. API, ilha e janela principal prontas; a próxima é a etapa C, notificação do Windows. Depois, salvar a conversa.
 
 ## Continuar em outro computador
 
@@ -32,7 +32,7 @@ A ilha só existe no Windows. No macOS e no Linux o código a deixa de fora, e o
 - Rodar todas as verificações da seção "Comandos" antes de cada commit.
 - Não usar as chaves reais em testes automáticos: trocar o brain por um falso.
 
-**Para começar no Claude Code:** "Lê o PLAN.md e faz a etapa B dos lembretes".
+**Para começar no Claude Code:** "Lê o PLAN.md e faz a etapa C dos lembretes".
 
 ## Etapas
 
@@ -106,7 +106,7 @@ Regras decididas:
 
 ### 8. Lembretes e timers: em andamento
 
-"Me lembra de tirar o bolo em 20 minutos" ou "me avisa amanhã às 9h da reunião". A API está pronta (etapa A); a tela ainda não mostra nada.
+"Me lembra de tirar o bolo em 20 minutos" ou "me avisa amanhã às 9h da reunião". API, ilha e janela principal prontas; falta a notificação do Windows.
 
 **Comportamento aprovado pelo usuário**
 - Criar um lembrete **não pede permissão** (`confirm="auto"`).
@@ -142,15 +142,21 @@ Acrescentado durante a etapa:
 
 Para a etapa B: cada evento de `GET /reminders/events` é `{"reminders": [{"id", "text", "due_at", "state"}]}`, com `due_at` em UTC e a lista em ordem de vencimento. Só um lembrete vencido (`fired`) pode ser adiado; as rotas respondem 404 quando ele não existe mais e 503 quando não dá para salvar.
 
-#### Etapa B: front e ilha
-- [ ] `src/core/reminders.ts`: schema zod e leitura do SSE com `apiFetch`, reconectando com espera crescente. `EventSource` não serve, porque não envia o token
-- [ ] Um provider na janela principal, ao lado do `ChatSessionProvider` em `__root.tsx`
-- [ ] Cartão (`src/core/island.ts`): campo opcional `until` (vencimento) para a contagem, e ícones de timer e de alarme
-- [ ] Trocar o teste `icon === "question"` em `src/island/panel.ts` por um campo `urgent` no cartão. Pedido de permissão e lembrete vencido usam os dois: aparecem na hora com a ilha aberta
-- [ ] `IslandBridge`: juntar os cartões do chat com os dos lembretes, nesta ordem: permissão, lembrete vencido, ação da resposta atual, erro, conversa em andamento, contagens (a mais próxima primeiro), conversa parada
-- [ ] Botões: Cancelar na contagem; Ok e Adiar 5 min no vencido
-- [ ] Janela principal: lembrete vencido acima do campo de mensagem, como o `ConfirmationPrompt`, porque a ilha pode estar desligada
-- [ ] Textos em pt-BR e en, e testes de `panel.ts`, da ordem dos cartões e da leitura do SSE
+#### Etapa B: front e ilha: concluída
+- [x] `src/core/reminders.ts`: schema zod e leitura do SSE com `apiFetch`, reconectando com espera crescente. `EventSource` não serve, porque não envia o token
+- [x] Um provider na janela principal, ao lado do `ChatSessionProvider` em `__root.tsx`
+- [x] Cartão (`src/core/island.ts`): campo opcional `until` (vencimento) para a contagem, e ícones de timer e de alarme
+- [x] Trocar o teste `icon === "question"` em `src/island/panel.ts` por um campo `urgent` no cartão. Pedido de permissão e lembrete vencido usam os dois: aparecem na hora com a ilha aberta
+- [x] `IslandBridge`: juntar os cartões do chat com os dos lembretes, nesta ordem: permissão, lembrete vencido, ação da resposta atual, erro, conversa em andamento, contagens (a mais próxima primeiro), conversa parada
+- [x] Botões: Cancelar na contagem; Ok e Adiar 5 min no vencido
+- [x] Janela principal: lembrete vencido acima do campo de mensagem, como o `ConfirmationPrompt`, porque a ilha pode estar desligada
+- [x] Textos em pt-BR e en, e testes de `panel.ts`, da ordem dos cartões e da leitura do SSE
+
+Decidido durante a etapa:
+- A ilha mostra no máximo 3 lembretes ao todo, os vencidos primeiro, para os pontinhos não cobrirem o título. A janela principal mostra todos os vencidos.
+- Entre os vencidos, o mais recente vem primeiro: um esquecido há dias não pode esconder o timer que acabou agora.
+- Ao vencer, o cartão muda de id (`countdown:` para `due:`). Assim a ilha aberta o trata como novidade, e um clique atrasado em Cancelar não o dispensa.
+- Falha ao adiar ou dispensar aparece só na janela principal.
 
 #### Etapa C: notificação do Windows
 - [ ] `tauri-plugin-notification`, versão **2** no Cargo e no npm (já existe uma 3 alfa, que não serve), com permissão só para a janela principal
@@ -206,7 +212,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 | `island.html`, `vite.config.ts` | Segunda página do build |
 | `src/island/main.tsx` | Entrada da página |
 | `src/island/Island.tsx` | Componente da ilha e campo de mensagem |
-| `src/components/chat/cards.ts` | Monta os cartões da conversa e do pedido de permissão |
+| `src/components/chat/cards.ts` | Monta todos os cartões, em ordem de importância |
 | `src/island/panel.ts` | Qual cartão a ilha mostra e quais são novos |
 | `src/island/CardView.tsx` | Desenho de um cartão qualquer |
 | `src/island/island.css` | Tamanhos, temas e animação |
@@ -233,6 +239,10 @@ Lembretes:
 | `ness-api/src/ness_api/actions/reminders.py` | Ações de criar, listar e cancelar |
 | `ness-api/src/ness_api/routes/reminders.py` | Eventos, adiar e dispensar |
 | `ness-api/src/ness_api/brain/prompt.py` | Instruções da Ness, com a hora atual |
+| `src/core/reminders.ts` | Lê os eventos da API, reconecta e separa vencidos e contagens |
+| `src/components/reminders/RemindersProvider.tsx` | Cópia dos lembretes na janela principal |
+| `src/components/reminders/DueReminders.tsx` | Vencidos acima do campo de mensagem |
+| `src/island/countdown.ts` | Formato da contagem |
 
 Atenção: os eventos do Tauri podem chegar fora de ordem. Por isso o estado vai um envio por vez (`createPublisher`).
 
