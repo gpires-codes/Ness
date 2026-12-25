@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, e instalador para Windows concluídos e na `main`.
-- **Próxima fase:** lembretes e timers (etapa 8). Depois, salvar a conversa.
+- **Em andamento:** lembretes e timers (etapa 8), na branch `feat/reminders`. API pronta; a próxima é a etapa B, front e ilha. Depois, salvar a conversa.
 
 ## Continuar em outro computador
 
@@ -32,7 +32,7 @@ A ilha só existe no Windows. No macOS e no Linux o código a deixa de fora, e o
 - Rodar todas as verificações da seção "Comandos" antes de cada commit.
 - Não usar as chaves reais em testes automáticos: trocar o brain por um falso.
 
-**Para começar no Claude Code:** "Lê o PLAN.md e faz a etapa A dos lembretes".
+**Para começar no Claude Code:** "Lê o PLAN.md e faz a etapa B dos lembretes".
 
 ## Etapas
 
@@ -104,9 +104,9 @@ Regras decididas:
 - [x] Limite de resposta da Anthropic de 1024 para 8192
 - [x] Instalador testado pelo usuário
 
-### 8. Lembretes e timers: a fazer
+### 8. Lembretes e timers: em andamento
 
-"Me lembra de tirar o bolo em 20 minutos" ou "me avisa amanhã às 9h da reunião". Nada disto foi escrito ainda.
+"Me lembra de tirar o bolo em 20 minutos" ou "me avisa amanhã às 9h da reunião". A API está pronta (etapa A); a tela ainda não mostra nada.
 
 **Comportamento aprovado pelo usuário**
 - Criar um lembrete **não pede permissão** (`confirm="auto"`).
@@ -122,18 +122,25 @@ Regras decididas:
 - **Dona dos lembretes: a API.** As ações já são executadas nela. O front só mostra o que ela envia.
 - **Fora da resposta do chat.** O fluxo SSE do chat termina junto com a resposta, então o aviso precisa de outro: `GET /reminders/events`, que envia a lista inteira ao conectar e a cada mudança. Mandar sempre tudo deixa a reconexão simples.
 - **Contagem na tela.** A API envia a hora do vencimento, e não um evento por segundo; a ilha calcula o tempo que falta.
-- **Hora atual no prompt.** Hoje o modelo não sabe que horas são. Sem isso, "amanhã às 9h" sai errado.
+- **Hora atual no prompt.** Sem ela, o modelo não sabe que horas são, e "amanhã às 9h" sai errado.
 
-#### Etapa A: API
-- [ ] Rust: passar `NESS_DATA_DIR` em `api_process.rs` (`app_data_dir`). No `tauri dev`, usar uma subpasta `dev`: ele tem o mesmo identificador do app instalado, e os dois abertos juntos tocariam o mesmo lembrete
-- [ ] `core/reminders.py`: `id`, `text`, `due_at` em UTC e estado (`pending` ou `fired`). Salvar em `reminders.json`, gravando em um arquivo temporário e trocando no fim, para uma queda não corromper. Arquivo ilegível: guardar uma cópia e começar vazio, sem impedir a API de abrir
-- [ ] Agendador: uma tarefa que dorme até o próximo vencimento, no máximo 30 s por vez, comparando com o relógio do sistema. Um `sleep` longo erra quando o computador suspende ou a hora muda
-- [ ] Ações sem permissão: `create_reminder`, `list_reminders`, `cancel_reminder`. Criar recebe o texto e **ou** `in_seconds` **ou** `at` (data e hora local, ISO); para "em 20 minutos", segundos evitam que o modelo erre a conta. Recusar passado, prazo menor que 1 s e texto vazio, com uma mensagem que o modelo consiga corrigir
-- [ ] Data, hora e fuso atuais nas instruções dos dois brains (`anthropic_brain.py`, `openai_brain.py`), em uma função só. Usar `datetime.now().astimezone()`; `zoneinfo` exigiria empacotar o `tzdata`
-- [ ] Rotas: `GET /reminders/events`, `POST /reminders/{id}/snooze` e `DELETE /reminders/{id}` (cancelar ou dispensar)
-- [ ] Testes com relógio falso, sem esperar de verdade: vencer, vencido ao abrir, adiar, cancelar, salvar e reler, arquivo corrompido, prazos inválidos
+#### Etapa A: API: concluída
+- [x] Rust: passar `NESS_DATA_DIR` em `api_process.rs` (`app_data_dir`). No `tauri dev`, usar uma subpasta `dev`: ele tem o mesmo identificador do app instalado, e os dois abertos juntos tocariam o mesmo lembrete
+- [x] `core/reminders.py`: `id`, `text`, `due_at` em UTC e estado (`pending` ou `fired`). Salvar em `reminders.json`, gravando em um arquivo temporário e trocando no fim, para uma queda não corromper. Arquivo ilegível: guardar uma cópia e começar vazio, sem impedir a API de abrir
+- [x] Agendador: uma tarefa que dorme até o próximo vencimento, no máximo 30 s por vez, comparando com o relógio do sistema. Um `sleep` longo erra quando o computador suspende ou a hora muda
+- [x] Ações sem permissão: `create_reminder`, `list_reminders`, `cancel_reminder`. Criar recebe o texto e **ou** `in_seconds` **ou** `at` (data e hora local, ISO); para "em 20 minutos", segundos evitam que o modelo erre a conta. Recusar passado, prazo menor que 1 s e texto vazio, com uma mensagem que o modelo consiga corrigir
+- [x] Data, hora e fuso atuais nas instruções dos dois brains (`anthropic_brain.py`, `openai_brain.py`), em uma função só. Usar `datetime.now().astimezone()`; `zoneinfo` exigiria empacotar o `tzdata`
+- [x] Rotas: `GET /reminders/events`, `POST /reminders/{id}/snooze` e `DELETE /reminders/{id}` (cancelar ou dispensar)
+- [x] Testes com relógio falso, sem esperar de verdade: vencer, vencido ao abrir, adiar, cancelar, salvar e reler, arquivo corrompido, prazos inválidos
 
 Atenção: `_recent_history` em `routes/chat.py` não devolve os resultados das ações ao modelo nas mensagens seguintes. Para cancelar depois, ele precisa chamar `list_reminders` antes, para descobrir o `id`; dizer isso na descrição da ação.
+
+Acrescentado durante a etapa:
+- [x] O Orchestrator confere os parâmetros de **todas** as ações antes de pedir permissão e executar: converte o que dá (`"20"` vira 20) e devolve o erro ao modelo no resto. Uma ação com `parameters_schema` escrito à mão confere os seus
+- [x] `lifespan` em `main.py`: ao abrir, carrega os lembretes e liga o agendador
+- [x] Salvar a cada mudança, antes de ela valer, porque o app encerra a API à força. Se não der para salvar, criar falha com um erro, mas um lembrete vencido avisa mesmo assim
+
+Para a etapa B: cada evento de `GET /reminders/events` é `{"reminders": [{"id", "text", "due_at", "state"}]}`, com `due_at` em UTC e a lista em ordem de vencimento. Só um lembrete vencido (`fired`) pode ser adiado; as rotas respondem 404 quando ele não existe mais e 503 quando não dá para salvar.
 
 #### Etapa B: front e ilha
 - [ ] `src/core/reminders.ts`: schema zod e leitura do SSE com `apiFetch`, reconectando com espera crescente. `EventSource` não serve, porque não envia o token
@@ -217,6 +224,15 @@ Ligação com a conversa:
 | `src/pages/__root.tsx` | Onde o `ChatSessionProvider` e o `IslandBridge` são montados |
 | `src/app/settings.schema.ts` | Seção "Ilha" das configurações |
 | `src/core/shell/showCurrentWindow.ts` | Mostra a janela principal; usado pela bandeja e pela ilha |
+
+Lembretes:
+
+| Arquivo | Papel |
+|---|---|
+| `ness-api/src/ness_api/core/reminders.py` | Guarda, salva e avisa na hora |
+| `ness-api/src/ness_api/actions/reminders.py` | Ações de criar, listar e cancelar |
+| `ness-api/src/ness_api/routes/reminders.py` | Eventos, adiar e dispensar |
+| `ness-api/src/ness_api/brain/prompt.py` | Instruções da Ness, com a hora atual |
 
 Atenção: os eventos do Tauri podem chegar fora de ordem. Por isso o estado vai um envio por vez (`createPublisher`).
 
