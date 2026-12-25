@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useReminders } from "@/components/reminders/RemindersProvider";
 import {
   createCardsPublisher,
   createSettingsPublisher,
@@ -13,10 +14,15 @@ import { showCurrentWindow } from "@/core/shell/showCurrentWindow";
 
 import {
   ALLOW_ACTION,
-  chatCards,
+  CANCEL_ACTION,
   confirmationCardId,
+  countdownCardId,
   DENY_ACTION,
+  DISMISS_ACTION,
+  dueCardId,
+  islandCards,
   RUNNING_ACTION_CARD,
+  SNOOZE_ACTION,
   STOP_ACTION,
 } from "./cards";
 import { useChatSession } from "./ChatSession";
@@ -53,6 +59,7 @@ export function IslandBridge() {
     stop,
     sendMessage,
   } = useChatSession();
+  const { due, countdowns, now, remove, snooze } = useReminders();
   const [publishCards] = useState(createCardsPublisher);
   const [publishSettings] = useState(createSettingsPublisher);
   const settings = useIslandSettings();
@@ -64,11 +71,22 @@ export function IslandBridge() {
 
   const cards = useMemo(
     () =>
-      chatCards(
+      islandCards(
         { messages, isLoading, error: newError, confirmation, runningAction },
+        { due, countdowns, now },
         t,
       ),
-    [messages, isLoading, newError, confirmation, runningAction, t],
+    [
+      messages,
+      isLoading,
+      newError,
+      confirmation,
+      runningAction,
+      due,
+      countdowns,
+      now,
+      t,
+    ],
   );
 
   function runAction(card: string, action: string) {
@@ -79,6 +97,18 @@ export function IslandBridge() {
     }
     if (card === RUNNING_ACTION_CARD) {
       if (action === STOP_ACTION && runningAction) stop();
+      return;
+    }
+    // Se o lembrete venceu enquanto o clique chegava, o cartão já é outro.
+    const counting = countdowns.find((item) => countdownCardId(item) === card);
+    if (counting) {
+      if (action === CANCEL_ACTION) void remove(counting.id);
+      return;
+    }
+    const fired = due.find((item) => dueCardId(item) === card);
+    if (fired) {
+      if (action === DISMISS_ACTION) void remove(fired.id);
+      if (action === SNOOZE_ACTION) void snooze(fired.id);
       return;
     }
     // O pedido pode ter sido respondido enquanto o clique chegava.

@@ -24,11 +24,22 @@ export const OPEN_APP_ACTION = "open-app";
 const cardSchema = z.object({
   /** O mesmo enquanto a atividade durar. */
   id: z.string().min(1),
-  icon: z.enum(["ness", "error", "question", ...actionIconNames]),
+  icon: z.enum([
+    "ness",
+    "error",
+    "question",
+    "timer",
+    "alarm",
+    ...actionIconNames,
+  ]),
   title: z.string(),
   /** Texto curto para a ilha recolhida; sem ele, aparece o título. */
   summary: z.string().optional(),
   text: z.string(),
+  /** Espera uma resposta da pessoa: aparece na hora com a ilha aberta. */
+  urgent: z.boolean().optional(),
+  /** Quando vence, em milissegundos; a ilha calcula e mostra o que falta. */
+  until: z.number().optional(),
   /** De 0 a 1, ou "indeterminate" quando não dá para medir. */
   progress: z
     .union([z.number().min(0).max(1), z.literal("indeterminate")])
