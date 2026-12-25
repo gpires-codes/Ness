@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "./api";
+import i18n from "./i18n";
 import {
   countdowns,
+  dueNotification,
   dueReminders,
   removeReminder,
   snoozeReminder,
@@ -211,5 +213,32 @@ describe("lists", () => {
   it("counts down only the last hour, the closest first", () => {
     expect(ids(countdowns(all, 0))).toEqual(["soon", "hour"]);
     expect(ids(countdowns(all, 1))).toEqual(["soon", "hour", "later"]);
+  });
+});
+
+describe("dueNotification", () => {
+  const NOW = new Date(2026, 0, 30, 14, 0).getTime();
+  const fired = (text: string): Reminder => ({
+    id: text,
+    text,
+    dueAt: NOW - 60_000,
+    state: "fired",
+  });
+
+  it("puts the text first, then when it was due", async () => {
+    await i18n.changeLanguage("pt-BR");
+    expect(dueNotification([fired("bolo")], NOW, i18n.t)).toEqual({
+      title: "bolo",
+      body: "Lembrete (13:59)",
+    });
+  });
+
+  it("joins several reminders in one notification", async () => {
+    await i18n.changeLanguage("pt-BR");
+    const due = [fired("bolo"), fired("chá")];
+    expect(dueNotification(due, NOW, i18n.t)).toEqual({
+      title: "2 lembretes venceram",
+      body: "bolo\nchá",
+    });
   });
 });

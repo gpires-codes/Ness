@@ -27,6 +27,7 @@ pub fn run() {
 
     builder = builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_store::Builder::new().build());
 
     #[cfg(desktop)]

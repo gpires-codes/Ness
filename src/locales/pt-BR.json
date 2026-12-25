@@ -27,6 +27,7 @@
   },
   "reminder": {
     "title": "Lembrete ({{when, datetime}})",
+    "many": "{{total}} lembretes venceram",
     "ok": "Ok",
     "snooze": "Adiar 5 min",
     "cancel": "Cancelar",

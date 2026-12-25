@@ -17,6 +17,9 @@
     "core:window:allow-destroy",
     "core:app:allow-default-window-icon",
     "store:default",
-    "dialog:default"
+    "dialog:default",
+    "notification:allow-notify",
+    "notification:allow-register-listener",
+    "notification:allow-remove-listener"
   ]
 }

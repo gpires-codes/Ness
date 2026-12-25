@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { z } from "zod";
 
 import { apiFetch } from "./api";
+import type { SystemNotification } from "./notifications";
 
 const reminderSchema = z
   .object({
@@ -142,4 +143,19 @@ export function reminderTitle(
       when: { timeStyle: "short", ...(otherDay && { dateStyle: "short" }) },
     },
   });
+}
+
+/** Um só aviso para todos: ao abrir, podem ser vários de uma vez. */
+export function dueNotification(
+  due: Reminder[],
+  now: number,
+  t: TFunction,
+): SystemNotification {
+  if (due.length === 1) {
+    return { title: due[0].text, body: reminderTitle(due[0], now, t) };
+  }
+  return {
+    title: t("reminder.many", { total: due.length }),
+    body: due.map(({ text }) => text).join("\n"),
+  };
 }

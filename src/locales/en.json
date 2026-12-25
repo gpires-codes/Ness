@@ -27,6 +27,7 @@
   },
   "reminder": {
     "title": "Reminder ({{when, datetime}})",
+    "many": "{{total}} reminders are due",
     "ok": "OK",
     "snooze": "Snooze 5 min",
     "cancel": "Cancel",

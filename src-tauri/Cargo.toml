@@ -21,6 +21,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [ "tray-icon" ] }
 tauri-plugin-store = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
 getrandom = "0.3"
 
 

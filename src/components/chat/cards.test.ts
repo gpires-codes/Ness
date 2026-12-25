@@ -247,6 +247,7 @@ describe("islandCards", () => {
         "actions.list_reminders",
         "actions.cancel_reminder",
         "reminder.title",
+        "reminder.many",
         "reminder.ok",
         "reminder.snooze",
         "reminder.cancel",
