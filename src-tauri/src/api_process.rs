@@ -48,11 +48,18 @@ pub fn start(app: AppHandle) {
 }
 
 fn launch(app: &AppHandle) -> Result<u16, Box<dyn Error>> {
+    let mut data_dir = app.path().app_data_dir()?;
+    // Development shares the identifier of the installed app, and both open at
+    // once would announce the same reminders.
+    if cfg!(debug_assertions) {
+        data_dir.push("dev");
+    }
     let (mut command, mut log) = api_command(app)?;
     let mut child = command
         .env("NESS_TOKEN", app.state::<AuthState>().token())
         .env("NESS_PORT", "0")
         .env("NESS_DEV", "0")
+        .env("NESS_DATA_DIR", data_dir)
         // The child exits when this pipe closes, even if the app is killed.
         .env("NESS_EXIT_WITH_PARENT", "1")
         .stdin(Stdio::piped())
