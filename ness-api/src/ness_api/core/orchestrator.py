@@ -139,6 +139,14 @@ class Orchestrator:
             yield finished(ok=False, denied=True)
             return
 
+        # Antes da permissão: ninguém precisa aprovar um pedido que não funciona.
+        try:
+            parameters = action.parse(call.parameters)
+        except ValueError as error:
+            reply(str(error), ok=False)
+            yield finished(ok=False, error=str(error))
+            return
+
         if action.confirm == "ask":
             approved = False
             if self.confirmations is not None:
@@ -156,7 +164,7 @@ class Orchestrator:
         yield ActionStarted(call.id, call.name, call.parameters)
         updates: asyncio.Queue[float | None] = asyncio.Queue()
         with progress_listener(_percent_listener(updates)):
-            task = asyncio.ensure_future(action.executor(**call.parameters))
+            task = asyncio.ensure_future(action.executor(**parameters))
         task.add_done_callback(lambda _: updates.put_nowait(None))
         try:
             while (progress := await updates.get()) is not None:

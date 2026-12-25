@@ -1,9 +1,9 @@
 import inspect
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
-from .schema import build_parameters_schema
+from .schema import build_parameters_model, parse_parameters
 
 JSONValue = str | int | float | bool | None | list["JSONValue"] | dict[str, "JSONValue"]
 
@@ -33,11 +33,18 @@ class Action:
         self.description = description or (
             inspect.getdoc(executor) if executor else None
         )
-        self.parameters_schema = parameters_schema or (
-            build_parameters_schema(executor)
-            if executor
-            else {"type": "object", "properties": {}}
+        # Com um schema escrito à mão, quem confere os parâmetros é a própria ação.
+        self._parameters_model = (
+            build_parameters_model(executor)
+            if executor and not parameters_schema
+            else None
         )
+        if self._parameters_model:
+            parameters_schema = self._parameters_model.model_json_schema()
+        self.parameters_schema = parameters_schema or {
+            "type": "object",
+            "properties": {},
+        }
 
         if not self.name:
             raise ValueError(
@@ -47,6 +54,12 @@ class Action:
         self.executor = executor
         self.location = location
         self.confirm = confirm
+
+    def parse(self, parameters: dict[str, Any]) -> dict[str, Any]:
+        """Parâmetros com os tipos do executor; ValueError se não servirem."""
+        if self._parameters_model is None:
+            return parameters
+        return parse_parameters(self._parameters_model, parameters)
 
 
 ACTIONS: dict[str, Action] = {}

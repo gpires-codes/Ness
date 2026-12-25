@@ -329,3 +329,38 @@ def test_a_cancelled_conversation_stops_its_action():
         return state
 
     assert asyncio.run(scenario()) == ["stopped"]
+
+
+def typed_action(received: list, confirm="auto") -> Action:
+    async def act(seconds: int, text: str = "padrão"):
+        received.append((seconds, text))
+        return ActionResult(type="final", status=True, content="ok")
+
+    return Action(executor=act, confirm=confirm)
+
+
+def test_parameters_are_converted_to_the_types_of_the_action():
+    received: list = []
+    brain = FakeBrain(reply("", call(seconds="20")))
+
+    run(Orchestrator(brain, {"act": typed_action(received)}))
+
+    assert received == [(20, "padrão")]
+
+
+@pytest.mark.parametrize(
+    "params, problem",
+    [({"seconds": "logo"}, "seconds"), ({}, "seconds"), ({"seconds": 1, "x": 2}, "x")],
+)
+def test_invalid_parameters_go_back_to_the_model_without_asking(params, problem):
+    received: list = []
+    brain = FakeBrain(reply("", call(**params)), reply("Corrigido."))
+    action = typed_action(received, confirm="ask")
+
+    events = run(Orchestrator(brain, {"act": action}, Confirmations()))
+
+    assert received == []
+    assert not any(isinstance(e, NeedsConfirmation | ActionStarted) for e in events)
+    result = brain.calls[1][-1]
+    assert result["ok"] is False
+    assert result["content"].startswith(f"Invalid parameters: {problem}: ")
