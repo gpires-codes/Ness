@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, e instalador para Windows concluídos e na `main`.
-- **Em andamento:** lembretes e timers (etapa 8), na branch `feat/reminders`. API, ilha e janela principal prontas; a próxima é a etapa C, notificação do Windows. Depois, salvar a conversa.
+- **Em andamento:** lembretes e timers (etapa 8), na branch `feat/reminders`. API, ilha e janela principal prontas; notificação do Windows feita, falta testar no app instalado (etapa C e conferência final). Depois, salvar a conversa.
 
 ## Continuar em outro computador
 
@@ -32,7 +32,7 @@ A ilha só existe no Windows. No macOS e no Linux o código a deixa de fora, e o
 - Rodar todas as verificações da seção "Comandos" antes de cada commit.
 - Não usar as chaves reais em testes automáticos: trocar o brain por um falso.
 
-**Para começar no Claude Code:** "Lê o PLAN.md e faz a etapa C dos lembretes".
+**Para começar no Claude Code:** "Lê o PLAN.md e continua a etapa 8 dos lembretes".
 
 ## Etapas
 
@@ -106,7 +106,7 @@ Regras decididas:
 
 ### 8. Lembretes e timers: em andamento
 
-"Me lembra de tirar o bolo em 20 minutos" ou "me avisa amanhã às 9h da reunião". API, ilha e janela principal prontas; falta a notificação do Windows.
+"Me lembra de tirar o bolo em 20 minutos" ou "me avisa amanhã às 9h da reunião". Tudo escrito; falta a conferência no app instalado.
 
 **Comportamento aprovado pelo usuário**
 - Criar um lembrete **não pede permissão** (`confirm="auto"`).
@@ -158,12 +158,20 @@ Decidido durante a etapa:
 - Ao vencer, o cartão muda de id (`countdown:` para `due:`). Assim a ilha aberta o trata como novidade, e um clique atrasado em Cancelar não o dispensa.
 - Falha ao adiar ou dispensar aparece só na janela principal.
 
-#### Etapa C: notificação do Windows
-- [ ] `tauri-plugin-notification`, versão **2** no Cargo e no npm (já existe uma 3 alfa, que não serve), com permissão só para a janela principal
-- [ ] Notificar uma vez quando um lembrete vence, e ao abrir para os que venceram antes
-- [ ] Usar também para pedidos de permissão quando a janela principal está escondida e a ilha desligada; resolve uma das pendências abaixo
+#### Etapa C: notificação do Windows: falta testar no app instalado
+- [x] `tauri-plugin-notification`, versão **2** no Cargo e no npm (já existe uma 3 alfa, que não serve), com permissão só para a janela principal
+- [x] Notificar uma vez quando um lembrete vence, e ao abrir para os que venceram antes
+- [x] Usar também para pedidos de permissão quando a janela principal está escondida e a ilha desligada
 - [ ] Testar **no app instalado**: no `tauri dev`, o Windows pode mostrar a notificação com o nome e o ícone de outro programa
 - [ ] Conferir com um jogo ou vídeo em tela cheia. O "Não incomodar" do Windows pode segurar a notificação; se segurar, propor ao usuário tocar um som
+- [ ] Clicar na notificação com a Ness na bandeja: deve abrir a janela
+
+Decidido durante a etapa:
+- O som precisa ser pedido (`sound: "Reminder"`): sem ele, o plugin manda a notificação **muda** no Windows.
+- Vários lembretes de uma vez, como ao abrir a Ness, viram uma notificação só.
+- Um vencido sem resposta avisa de novo a cada vez que a Ness abre; um adiado, quando vence de novo.
+- Clicar na notificação abre a janela principal. O Windows só informa o clique enquanto ela está na tela, e não na central de notificações.
+- "Escondida" é na bandeja ou minimizada; atrás de outra janela não conta.
 
 #### Conferência final
 - [ ] Timer de 1 minuto pela ilha e pelo chat, conversando enquanto ele corre
@@ -243,6 +251,8 @@ Lembretes:
 | `src/components/reminders/RemindersProvider.tsx` | Cópia dos lembretes na janela principal |
 | `src/components/reminders/DueReminders.tsx` | Vencidos acima do campo de mensagem |
 | `src/island/countdown.ts` | Formato da contagem |
+| `src/components/Notifications.tsx` | Decide quando notificar pelo Windows |
+| `src/core/notifications.ts` | Envia a notificação e escuta o clique |
 
 Atenção: os eventos do Tauri podem chegar fora de ordem. Por isso o estado vai um envio por vez (`createPublisher`).
 
@@ -264,4 +274,3 @@ Com o `tauri dev` aberto, salvar um arquivo Rust reinicia o app e apaga a conver
 - **Conversa não é salva:** fechar o app apaga tudo.
 - **Instalador:** sem assinatura digital e sem atualização automática.
 - **Falta testar:** troca do monitor principal, jogos em tela cheia exclusiva, Windows 10, outro computador e iniciar com o Windows.
-- **Confirmação com a ilha desligada e o app na bandeja:** o pedido só é visto ao abrir o app.
