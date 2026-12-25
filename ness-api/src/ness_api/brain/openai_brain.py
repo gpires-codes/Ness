@@ -17,6 +17,7 @@ from .base import (
     TextDelta,
     ToolCalls,
 )
+from .prompt import system_prompt
 
 
 def _to_openai(messages: list[dict]) -> list[dict]:
@@ -43,7 +44,7 @@ class OpenAIBrain(Brain):
             "messages": [
                 {
                     "role": "system",
-                    "content": "Você é a Ness, uma assistente de voz. Seja breve nas respostas.",
+                    "content": system_prompt(),
                 },
                 *_to_openai(messages),
             ],
@@ -88,7 +89,7 @@ class OpenAIBrain(Brain):
             "messages": [
                 {
                     "role": "system",
-                    "content": "Você é a Ness, uma assistente de voz. Seja breve nas respostas.",
+                    "content": system_prompt(),
                 },
                 *_to_openai(messages),
             ],

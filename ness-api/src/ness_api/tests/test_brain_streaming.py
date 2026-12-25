@@ -31,6 +31,7 @@ def test_openai_stream_emits_text_deltas_and_complete_tool_calls(monkeypatch):
     class FakeCompletions:
         async def create(self, **kwargs):
             assert kwargs["stream"] is True
+            assert "Data e hora locais" in kwargs["messages"][0]["content"]
             assert "tools" not in kwargs
             assert "tool_choice" not in kwargs
             return FakeAsyncStream(
@@ -128,6 +129,7 @@ def anthropic_events(monkeypatch, stop_reason, content):
     class FakeMessages:
         def stream(self, **kwargs):
             assert kwargs["model"] == "claude-sonnet-5"
+            assert "Data e hora locais" in kwargs["system"]
             return FakeMessageStream(
                 [
                     SimpleNamespace(

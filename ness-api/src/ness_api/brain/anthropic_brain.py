@@ -22,6 +22,7 @@ from .base import (
     TextDelta,
     ToolCalls,
 )
+from .prompt import system_prompt
 
 
 # Inclui o raciocínio do modelo; um limite baixo cortaria a resposta no meio.
@@ -66,7 +67,7 @@ class AnthropicBrain(Brain):
         kwargs = {
             "model": self.model,
             "max_tokens": MAX_TOKENS,
-            "system": "Você é a Ness, uma assistente de voz. Seja breve nas respostas.",
+            "system": system_prompt(),
             "messages": _to_anthropic(messages),
         }
 
@@ -113,7 +114,7 @@ class AnthropicBrain(Brain):
         kwargs = {
             "model": self.model,
             "max_tokens": MAX_TOKENS,
-            "system": "Você é a Ness, uma assistente de voz. Seja breve nas respostas.",
+            "system": system_prompt(),
             "messages": _to_anthropic(messages),
         }
         if tools:
