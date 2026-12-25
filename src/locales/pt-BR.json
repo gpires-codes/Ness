@@ -18,7 +18,20 @@
     "allow": "Permitir",
     "deny": "Negar"
   },
-  "actions": { "open_website": "Abrir site", "download_file": "Baixar arquivo" },
+  "actions": {
+    "open_website": "Abrir site",
+    "download_file": "Baixar arquivo",
+    "create_reminder": "Criar lembrete",
+    "list_reminders": "Ver lembretes",
+    "cancel_reminder": "Cancelar lembrete"
+  },
+  "reminder": {
+    "title": "Lembrete ({{when, datetime}})",
+    "ok": "Ok",
+    "snooze": "Adiar 5 min",
+    "cancel": "Cancelar",
+    "changeError": "Não foi possível alterar o lembrete."
+  },
   "island": {
     "thinking": "Pensando…",
     "acting": "Executando uma ação",

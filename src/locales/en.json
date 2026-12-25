@@ -18,7 +18,20 @@
     "allow": "Allow",
     "deny": "Deny"
   },
-  "actions": { "open_website": "Open website", "download_file": "Download file" },
+  "actions": {
+    "open_website": "Open website",
+    "download_file": "Download file",
+    "create_reminder": "Create reminder",
+    "list_reminders": "Check reminders",
+    "cancel_reminder": "Cancel reminder"
+  },
+  "reminder": {
+    "title": "Reminder ({{when, datetime}})",
+    "ok": "OK",
+    "snooze": "Snooze 5 min",
+    "cancel": "Cancel",
+    "changeError": "Could not change the reminder."
+  },
   "island": {
     "thinking": "Thinking…",
     "acting": "Working on it",

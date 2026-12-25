@@ -3,6 +3,7 @@ import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
 import { ChatSessionProvider } from "@/components/chat/ChatSession";
 import { IslandBridge } from "@/components/chat/IslandBridge";
+import { RemindersProvider } from "@/components/reminders/RemindersProvider";
 import { TitleBar } from "@/core/shell/TitleBar";
 import { useSetting } from "@/core/settings/SettingsProvider";
 import { useSystemIntegration } from "@/core/shell/useSystemIntegration";
@@ -21,8 +22,10 @@ function RootLayout() {
 
       <div className="flex-1 app-scrollbar">
         <ChatSessionProvider>
-          {isTauri && <IslandBridge />}
-          <Outlet />
+          <RemindersProvider>
+            {isTauri && <IslandBridge />}
+            <Outlet />
+          </RemindersProvider>
         </ChatSessionProvider>
         <TanStackRouterDevtools />
       </div>
