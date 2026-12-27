@@ -4,7 +4,11 @@ import { useTranslation } from "react-i18next";
 import { useChatSession } from "@/components/chat/ChatSession";
 import { useReminders } from "@/components/reminders/RemindersProvider";
 import { describeConfirmation } from "@/core/actions";
-import { notify, onNotificationClick } from "@/core/notifications";
+import {
+  notify,
+  notifyReminder,
+  onNotificationClick,
+} from "@/core/notifications";
 import { dueNotification, type Reminder } from "@/core/reminders";
 import { useSetting } from "@/core/settings/SettingsProvider";
 import { isCurrentWindowHidden } from "@/core/shell/isCurrentWindowHidden";
@@ -33,7 +37,7 @@ export function Notifications() {
       (reminder) => !notifiedReminders.current.has(noticeKey(reminder)),
     );
     notifiedReminders.current = new Set(due.map(noticeKey));
-    if (news.length > 0) notify(dueNotification(news, now, t));
+    if (news.length > 0) void notifyReminder(dueNotification(news, now, t));
   }, [due, now, t]);
 
   useEffect(() => {

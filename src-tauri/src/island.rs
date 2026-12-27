@@ -357,7 +357,7 @@ impl Rect {
 }
 
 /// Whether the window in front, on the primary monitor, takes all of it.
-fn has_fullscreen_app() -> bool {
+pub fn has_fullscreen_app() -> bool {
     let mut info = MONITORINFO {
         cbSize: size_of::<MONITORINFO>() as u32,
         ..Default::default()

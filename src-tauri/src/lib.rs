@@ -1,3 +1,5 @@
+#[cfg(windows)]
+mod alert;
 mod api_process;
 mod auth;
 #[cfg(windows)]
@@ -39,6 +41,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             auth::get_api_token,
             api_process::get_api_url,
+            #[cfg(windows)]
+            alert::play_fullscreen_alert,
             #[cfg(windows)]
             island::set_island_expanded,
             #[cfg(windows)]
