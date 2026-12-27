@@ -54,6 +54,7 @@
     "sections": {
       "general": "General",
       "island": "Island",
+      "reminders": "Reminders",
       "system": "System",
       "brain": "AI Providers"
     },
@@ -78,6 +79,19 @@
       "system": "Follow system",
       "light": "Light",
       "dark": "Dark"
+    },
+    "reminderSound": {
+      "label": "Reminder sound",
+      "description": "Also plays while an app is in fullscreen. A long file plays for up to 30 seconds."
+    },
+    "sound": {
+      "windows": "Windows default",
+      "alarm": "Alarm {{number}}",
+      "none": "No sound",
+      "chooseFile": "Choose a file…",
+      "files": "Sounds",
+      "play": "Listen",
+      "error": "Could not play this sound."
     },
     "islandDescription": "A small window at the top of the screen that shows the conversation and takes messages.",
     "islandEnabled": { "label": "Show the island" },

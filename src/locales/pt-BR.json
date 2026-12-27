@@ -54,6 +54,7 @@
     "sections": {
       "general": "Geral",
       "island": "Ilha",
+      "reminders": "Lembretes",
       "system": "Sistema",
       "brain": "Provedores de IA"
     },
@@ -78,6 +79,19 @@
       "system": "Seguir o sistema",
       "light": "Claro",
       "dark": "Escuro"
+    },
+    "reminderSound": {
+      "label": "Som do lembrete",
+      "description": "Toca também quando há algo em tela cheia. Um arquivo comprido toca por até 30 segundos."
+    },
+    "sound": {
+      "windows": "Padrão do Windows",
+      "alarm": "Alarme {{number}}",
+      "none": "Sem som",
+      "chooseFile": "Escolher arquivo…",
+      "files": "Sons",
+      "play": "Ouvir",
+      "error": "Não foi possível tocar este som."
     },
     "islandDescription": "Janela pequena no topo da tela que mostra a conversa e recebe mensagens.",
     "islandEnabled": { "label": "Mostrar a ilha" },

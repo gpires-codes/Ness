@@ -42,7 +42,11 @@ pub fn run() {
             auth::get_api_token,
             api_process::get_api_url,
             #[cfg(windows)]
-            alert::play_fullscreen_alert,
+            alert::play_reminder_sound,
+            #[cfg(windows)]
+            alert::preview_reminder_sound,
+            #[cfg(windows)]
+            alert::stop_reminder_sound,
             #[cfg(windows)]
             island::set_island_expanded,
             #[cfg(windows)]
@@ -63,6 +67,8 @@ pub fn run() {
             }
             api_process::start(app.handle().clone());
 
+            #[cfg(windows)]
+            app.manage(alert::ReminderSound::default());
             #[cfg(windows)]
             island::create(app)?;
 

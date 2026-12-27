@@ -4,15 +4,12 @@ import { useTranslation } from "react-i18next";
 import { useChatSession } from "@/components/chat/ChatSession";
 import { useReminders } from "@/components/reminders/RemindersProvider";
 import { describeConfirmation } from "@/core/actions";
-import {
-  notify,
-  notifyReminder,
-  onNotificationClick,
-} from "@/core/notifications";
+import { notify, onNotificationClick } from "@/core/notifications";
 import { dueNotification, type Reminder } from "@/core/reminders";
 import { useSetting } from "@/core/settings/SettingsProvider";
 import { isCurrentWindowHidden } from "@/core/shell/isCurrentWindowHidden";
 import { showCurrentWindow } from "@/core/shell/showCurrentWindow";
+import { playReminderSound, stopSound } from "@/core/sounds";
 
 /** Um lembrete adiado muda de horário, e avisa de novo. */
 const noticeKey = ({ id, dueAt }: Reminder) => `${id}@${dueAt}`;
@@ -23,6 +20,7 @@ export function Notifications() {
   const { confirmation } = useChatSession();
   const { due, now } = useReminders();
   const islandEnabled = useSetting<boolean>("islandEnabled");
+  const reminderSound = useSetting<string>("reminderSound");
   const notifiedReminders = useRef(new Set<string>());
   const notifiedConfirmation = useRef<string>(undefined);
 
@@ -33,12 +31,21 @@ export function Notifications() {
   );
 
   useEffect(() => {
-    const news = due.filter(
-      (reminder) => !notifiedReminders.current.has(noticeKey(reminder)),
+    const notified = notifiedReminders.current;
+    const current = new Set(due.map(noticeKey));
+    notifiedReminders.current = current;
+
+    const news = due.filter((reminder) => !notified.has(noticeKey(reminder)));
+    if (news.length === 0) {
+      // Quem respondeu a um lembrete já ouviu.
+      if ([...notified].some((key) => !current.has(key))) stopSound();
+      return;
+    }
+    // O som novo já interrompe o anterior.
+    void playReminderSound(reminderSound).then((silent) =>
+      notify(dueNotification(news, now, t), { silent }),
     );
-    notifiedReminders.current = new Set(due.map(noticeKey));
-    if (news.length > 0) void notifyReminder(dueNotification(news, now, t));
-  }, [due, now, t]);
+  }, [due, now, reminderSound, t]);
 
   useEffect(() => {
     if (!confirmation || notifiedConfirmation.current === confirmation.id) {
