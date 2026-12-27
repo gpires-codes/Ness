@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, e instalador para Windows concluídos e na `main`.
-- **Em andamento:** lembretes e timers (etapa 8), na branch `feat/reminders`. API, ilha e janela principal prontas; notificação do Windows feita e testada no app instalado; faltam o som em tela cheia e a conferência final. Depois, salvar a conversa.
+- **Em andamento:** lembretes e timers (etapa 8), na branch `feat/reminders`. API, ilha e janela principal prontas; notificação do Windows e escolha do som prontas; falta o fim da conferência no app instalado. Depois, salvar a conversa.
 
 ## Continuar em outro computador
 
@@ -158,28 +158,37 @@ Decidido durante a etapa:
 - Ao vencer, o cartão muda de id (`countdown:` para `due:`). Assim a ilha aberta o trata como novidade, e um clique atrasado em Cancelar não o dispensa.
 - Falha ao adiar ou dispensar aparece só na janela principal.
 
-#### Etapa C: notificação do Windows: falta ouvir o som em tela cheia
+#### Etapa C: notificação do Windows: concluída
 - [x] `tauri-plugin-notification`, versão **2** no Cargo e no npm (já existe uma 3 alfa, que não serve), com permissão só para a janela principal
 - [x] Notificar uma vez quando um lembrete vence, e ao abrir para os que venceram antes
 - [x] Usar também para pedidos de permissão quando a janela principal está escondida e a ilha desligada
 - [x] Testar **no app instalado**: no `tauri dev`, o Windows pode mostrar a notificação com o nome e o ícone de outro programa
 - [x] Conferir com um jogo ou vídeo em tela cheia: o Windows segura a notificação e o som
-- [x] Em tela cheia, a Ness toca o som de lembrete do Windows, e a notificação vai muda para não repetir (`alert.rs`). Nada aparece por cima do jogo ou vídeo. Escolha do usuário
-- [ ] Ouvir esse som com um jogo e com um vídeo em tela cheia, no app instalado
+- [x] A Ness toca o som do lembrete ela mesma, também em tela cheia, e a notificação vai muda (`alert.rs`). Nada aparece por cima do jogo ou vídeo. Escolha do usuário
+- [x] Ouvir esse som em tela cheia, no app instalado
 - [x] Clicar na notificação com a Ness na bandeja: deve abrir a janela
 
 Decidido durante a etapa:
-- O som precisa ser pedido (`sound: "Reminder"`): sem ele, o plugin manda a notificação **muda** no Windows.
+- O som precisa ser pedido (`sound: "Reminder"`): sem ele, o plugin manda a notificação **muda** no Windows. Vale para os pedidos de permissão e para quando a Ness não consegue tocar o som do lembrete.
 - Vários lembretes de uma vez, como ao abrir a Ness, viram uma notificação só.
 - Um vencido sem resposta avisa de novo a cada vez que a Ness abre; um adiado, quando vence de novo.
 - Clicar na notificação abre a janela principal. O Windows só informa o clique enquanto ela está na tela, e não na central de notificações.
 - "Escondida" é na bandeja ou minimizada; atrás de outra janela não conta.
 
+#### Etapa D: escolher o som
+Pedido pelo usuário depois de testar a etapa C.
+- [x] Seção "Lembretes" nas configurações: padrão do Windows, 10 alarmes que vêm com ele, sem som ou um arquivo do usuário. Escolher já toca o som
+- [x] Arquivos MP3, WAV, M4A, AAC, FLAC e WMA, tocados pelo próprio Windows (`MediaPlayer`), sem dependência nova
+- [x] O som para quando a pessoa responde ao lembrete, ou em 30 s, porque o arquivo pode ser uma música inteira
+- [x] "Não incomodar" ligado: a Ness não toca fora da tela cheia. Em tela cheia toca, porque o próprio Windows liga o "Não incomodar" ali e não dá para saber quem ligou
+- [ ] Testar no app instalado: um arquivo próprio, e o "Não incomodar"
+
+As configurações guardam só o caminho do arquivo. Se ele sumir, toca o padrão do Windows: um lembrete não pode ficar mudo por erro.
+
 #### Conferência final
 - [x] Timer de 1 minuto pela ilha e pelo chat, conversando enquanto ele corre
 - [x] Fechar a Ness com um lembrete pendente, esperar vencer e abrir
 - [ ] Suspender o computador durante um timer
-- [ ] Lembrete com o "Não incomodar" ligado à mão, fora da tela cheia: a Ness não toca som, por respeito à escolha; a ilha mostra o lembrete
 - [x] `npm run installer` e repetir no app instalado
 
 ### Fora desta versão
@@ -256,7 +265,8 @@ Lembretes:
 | `src/island/countdown.ts` | Formato da contagem |
 | `src/components/Notifications.tsx` | Decide quando notificar pelo Windows |
 | `src/core/notifications.ts` | Envia a notificação e escuta o clique |
-| `src-tauri/src/alert.rs` | Som do lembrete em tela cheia |
+| `src-tauri/src/alert.rs` | Toca o som do lembrete, respeitando o "Não incomodar" |
+| `src/core/sounds.ts`, `src/core/settings/ui/SoundControl.tsx` | Sons disponíveis e o campo das configurações |
 
 Atenção: os eventos do Tauri podem chegar fora de ordem. Por isso o estado vai um envio por vez (`createPublisher`).
 
@@ -267,6 +277,7 @@ npm run tauri dev                                  # app completo; sobe a API em
 npx tsc --noEmit
 npx vitest run
 cd src-tauri && cargo test --lib && cargo fmt --check
+cd src-tauri && cargo test --lib -- --ignored     # toca um som de verdade
 cd ness-api && .venv/Scripts/python -m pytest -q
 ```
 
