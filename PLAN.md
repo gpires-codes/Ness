@@ -2,8 +2,8 @@
 
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
-- **Situação:** ilha, ações com permissão e progresso, e instalador para Windows concluídos e na `main`.
-- **Próxima fase:** lembretes e timers (etapa 8). Depois, salvar a conversa.
+- **Situação:** ilha, ações com permissão e progresso, instalador para Windows, e lembretes e timers concluídos.
+- **Próximo passo:** salvar a conversa (etapa 9). O comportamento proposto ainda precisa da aprovação do usuário.
 
 ## Continuar em outro computador
 
@@ -32,7 +32,7 @@ A ilha só existe no Windows. No macOS e no Linux o código a deixa de fora, e o
 - Rodar todas as verificações da seção "Comandos" antes de cada commit.
 - Não usar as chaves reais em testes automáticos: trocar o brain por um falso.
 
-**Para começar no Claude Code:** "Lê o PLAN.md e faz a etapa A dos lembretes".
+**Para começar no Claude Code:** "Lê o PLAN.md e começa a etapa 9, salvar a conversa".
 
 ## Etapas
 
@@ -104,9 +104,9 @@ Regras decididas:
 - [x] Limite de resposta da Anthropic de 1024 para 8192
 - [x] Instalador testado pelo usuário
 
-### 8. Lembretes e timers: a fazer
+### 8. Lembretes e timers: concluída
 
-"Me lembra de tirar o bolo em 20 minutos" ou "me avisa amanhã às 9h da reunião". Nada disto foi escrito ainda.
+"Me lembra de tirar o bolo em 20 minutos" ou "me avisa amanhã às 9h da reunião".
 
 **Comportamento aprovado pelo usuário**
 - Criar um lembrete **não pede permissão** (`confirm="auto"`).
@@ -122,41 +122,136 @@ Regras decididas:
 - **Dona dos lembretes: a API.** As ações já são executadas nela. O front só mostra o que ela envia.
 - **Fora da resposta do chat.** O fluxo SSE do chat termina junto com a resposta, então o aviso precisa de outro: `GET /reminders/events`, que envia a lista inteira ao conectar e a cada mudança. Mandar sempre tudo deixa a reconexão simples.
 - **Contagem na tela.** A API envia a hora do vencimento, e não um evento por segundo; a ilha calcula o tempo que falta.
-- **Hora atual no prompt.** Hoje o modelo não sabe que horas são. Sem isso, "amanhã às 9h" sai errado.
+- **Hora atual no prompt.** Sem ela, o modelo não sabe que horas são, e "amanhã às 9h" sai errado.
 
-#### Etapa A: API
-- [ ] Rust: passar `NESS_DATA_DIR` em `api_process.rs` (`app_data_dir`). No `tauri dev`, usar uma subpasta `dev`: ele tem o mesmo identificador do app instalado, e os dois abertos juntos tocariam o mesmo lembrete
-- [ ] `core/reminders.py`: `id`, `text`, `due_at` em UTC e estado (`pending` ou `fired`). Salvar em `reminders.json`, gravando em um arquivo temporário e trocando no fim, para uma queda não corromper. Arquivo ilegível: guardar uma cópia e começar vazio, sem impedir a API de abrir
-- [ ] Agendador: uma tarefa que dorme até o próximo vencimento, no máximo 30 s por vez, comparando com o relógio do sistema. Um `sleep` longo erra quando o computador suspende ou a hora muda
-- [ ] Ações sem permissão: `create_reminder`, `list_reminders`, `cancel_reminder`. Criar recebe o texto e **ou** `in_seconds` **ou** `at` (data e hora local, ISO); para "em 20 minutos", segundos evitam que o modelo erre a conta. Recusar passado, prazo menor que 1 s e texto vazio, com uma mensagem que o modelo consiga corrigir
-- [ ] Data, hora e fuso atuais nas instruções dos dois brains (`anthropic_brain.py`, `openai_brain.py`), em uma função só. Usar `datetime.now().astimezone()`; `zoneinfo` exigiria empacotar o `tzdata`
-- [ ] Rotas: `GET /reminders/events`, `POST /reminders/{id}/snooze` e `DELETE /reminders/{id}` (cancelar ou dispensar)
-- [ ] Testes com relógio falso, sem esperar de verdade: vencer, vencido ao abrir, adiar, cancelar, salvar e reler, arquivo corrompido, prazos inválidos
+#### Etapa A: API: concluída
+- [x] Rust: passar `NESS_DATA_DIR` em `api_process.rs` (`app_data_dir`). No `tauri dev`, usar uma subpasta `dev`: ele tem o mesmo identificador do app instalado, e os dois abertos juntos tocariam o mesmo lembrete
+- [x] `core/reminders.py`: `id`, `text`, `due_at` em UTC e estado (`pending` ou `fired`). Salvar em `reminders.json`, gravando em um arquivo temporário e trocando no fim, para uma queda não corromper. Arquivo ilegível: guardar uma cópia e começar vazio, sem impedir a API de abrir
+- [x] Agendador: uma tarefa que dorme até o próximo vencimento, no máximo 30 s por vez, comparando com o relógio do sistema. Um `sleep` longo erra quando o computador suspende ou a hora muda
+- [x] Ações sem permissão: `create_reminder`, `list_reminders`, `cancel_reminder`. Criar recebe o texto e **ou** `in_seconds` **ou** `at` (data e hora local, ISO); para "em 20 minutos", segundos evitam que o modelo erre a conta. Recusar passado, prazo menor que 1 s e texto vazio, com uma mensagem que o modelo consiga corrigir
+- [x] Data, hora e fuso atuais nas instruções dos dois brains (`anthropic_brain.py`, `openai_brain.py`), em uma função só. Usar `datetime.now().astimezone()`; `zoneinfo` exigiria empacotar o `tzdata`
+- [x] Rotas: `GET /reminders/events`, `POST /reminders/{id}/snooze` e `DELETE /reminders/{id}` (cancelar ou dispensar)
+- [x] Testes com relógio falso, sem esperar de verdade: vencer, vencido ao abrir, adiar, cancelar, salvar e reler, arquivo corrompido, prazos inválidos
 
 Atenção: `_recent_history` em `routes/chat.py` não devolve os resultados das ações ao modelo nas mensagens seguintes. Para cancelar depois, ele precisa chamar `list_reminders` antes, para descobrir o `id`; dizer isso na descrição da ação.
 
-#### Etapa B: front e ilha
-- [ ] `src/core/reminders.ts`: schema zod e leitura do SSE com `apiFetch`, reconectando com espera crescente. `EventSource` não serve, porque não envia o token
-- [ ] Um provider na janela principal, ao lado do `ChatSessionProvider` em `__root.tsx`
-- [ ] Cartão (`src/core/island.ts`): campo opcional `until` (vencimento) para a contagem, e ícones de timer e de alarme
-- [ ] Trocar o teste `icon === "question"` em `src/island/panel.ts` por um campo `urgent` no cartão. Pedido de permissão e lembrete vencido usam os dois: aparecem na hora com a ilha aberta
-- [ ] `IslandBridge`: juntar os cartões do chat com os dos lembretes, nesta ordem: permissão, lembrete vencido, ação da resposta atual, erro, conversa em andamento, contagens (a mais próxima primeiro), conversa parada
-- [ ] Botões: Cancelar na contagem; Ok e Adiar 5 min no vencido
-- [ ] Janela principal: lembrete vencido acima do campo de mensagem, como o `ConfirmationPrompt`, porque a ilha pode estar desligada
-- [ ] Textos em pt-BR e en, e testes de `panel.ts`, da ordem dos cartões e da leitura do SSE
+Acrescentado durante a etapa:
+- [x] O Orchestrator confere os parâmetros de **todas** as ações antes de pedir permissão e executar: converte o que dá (`"20"` vira 20) e devolve o erro ao modelo no resto. Uma ação com `parameters_schema` escrito à mão confere os seus
+- [x] `lifespan` em `main.py`: ao abrir, carrega os lembretes e liga o agendador
+- [x] Salvar a cada mudança, antes de ela valer, porque o app encerra a API à força. Se não der para salvar, criar falha com um erro, mas um lembrete vencido avisa mesmo assim
 
-#### Etapa C: notificação do Windows
-- [ ] `tauri-plugin-notification`, versão **2** no Cargo e no npm (já existe uma 3 alfa, que não serve), com permissão só para a janela principal
-- [ ] Notificar uma vez quando um lembrete vence, e ao abrir para os que venceram antes
-- [ ] Usar também para pedidos de permissão quando a janela principal está escondida e a ilha desligada; resolve uma das pendências abaixo
-- [ ] Testar **no app instalado**: no `tauri dev`, o Windows pode mostrar a notificação com o nome e o ícone de outro programa
-- [ ] Conferir com um jogo ou vídeo em tela cheia. O "Não incomodar" do Windows pode segurar a notificação; se segurar, propor ao usuário tocar um som
+Para a etapa B: cada evento de `GET /reminders/events` é `{"reminders": [{"id", "text", "due_at", "state"}]}`, com `due_at` em UTC e a lista em ordem de vencimento. Só um lembrete vencido (`fired`) pode ser adiado; as rotas respondem 404 quando ele não existe mais e 503 quando não dá para salvar.
+
+#### Etapa B: front e ilha: concluída
+- [x] `src/core/reminders.ts`: schema zod e leitura do SSE com `apiFetch`, reconectando com espera crescente. `EventSource` não serve, porque não envia o token
+- [x] Um provider na janela principal, ao lado do `ChatSessionProvider` em `__root.tsx`
+- [x] Cartão (`src/core/island.ts`): campo opcional `until` (vencimento) para a contagem, e ícones de timer e de alarme
+- [x] Trocar o teste `icon === "question"` em `src/island/panel.ts` por um campo `urgent` no cartão. Pedido de permissão e lembrete vencido usam os dois: aparecem na hora com a ilha aberta
+- [x] `IslandBridge`: juntar os cartões do chat com os dos lembretes, nesta ordem: permissão, lembrete vencido, ação da resposta atual, erro, conversa em andamento, contagens (a mais próxima primeiro), conversa parada
+- [x] Botões: Cancelar na contagem; Ok e Adiar 5 min no vencido
+- [x] Janela principal: lembrete vencido acima do campo de mensagem, como o `ConfirmationPrompt`, porque a ilha pode estar desligada
+- [x] Textos em pt-BR e en, e testes de `panel.ts`, da ordem dos cartões e da leitura do SSE
+
+Decidido durante a etapa:
+- A ilha mostra no máximo 3 lembretes ao todo, os vencidos primeiro, para os pontinhos não cobrirem o título. A janela principal mostra todos os vencidos.
+- Entre os vencidos, o mais recente vem primeiro: um esquecido há dias não pode esconder o timer que acabou agora.
+- Ao vencer, o cartão muda de id (`countdown:` para `due:`). Assim a ilha aberta o trata como novidade, e um clique atrasado em Cancelar não o dispensa.
+- Falha ao adiar ou dispensar aparece só na janela principal.
+
+#### Etapa C: notificação do Windows: concluída
+- [x] `tauri-plugin-notification`, versão **2** no Cargo e no npm (já existe uma 3 alfa, que não serve), com permissão só para a janela principal
+- [x] Notificar uma vez quando um lembrete vence, e ao abrir para os que venceram antes
+- [x] Usar também para pedidos de permissão quando a janela principal está escondida e a ilha desligada
+- [x] Testar **no app instalado**: no `tauri dev`, o Windows pode mostrar a notificação com o nome e o ícone de outro programa
+- [x] Conferir com um jogo ou vídeo em tela cheia: o Windows segura a notificação e o som
+- [x] A Ness toca o som do lembrete ela mesma, também em tela cheia, e a notificação vai muda (`alert.rs`). Nada aparece por cima do jogo ou vídeo. Escolha do usuário
+- [x] Ouvir esse som em tela cheia, no app instalado
+- [x] Clicar na notificação com a Ness na bandeja: deve abrir a janela
+
+Decidido durante a etapa:
+- O som precisa ser pedido (`sound: "Reminder"`): sem ele, o plugin manda a notificação **muda** no Windows. Vale para os pedidos de permissão e para quando a Ness não consegue tocar o som do lembrete.
+- Vários lembretes de uma vez, como ao abrir a Ness, viram uma notificação só.
+- Um vencido sem resposta avisa de novo a cada vez que a Ness abre; um adiado, quando vence de novo.
+- Clicar na notificação abre a janela principal. O Windows só informa o clique enquanto ela está na tela, e não na central de notificações.
+- "Escondida" é na bandeja ou minimizada; atrás de outra janela não conta.
+
+#### Etapa D: escolher o som: concluída
+Pedido pelo usuário depois de testar a etapa C.
+- [x] Seção "Lembretes" nas configurações: padrão do Windows, 10 alarmes que vêm com ele, sem som ou um arquivo do usuário. Escolher já toca o som
+- [x] Arquivos MP3, WAV, M4A, AAC, FLAC e WMA, tocados pelo próprio Windows (`MediaPlayer`), sem dependência nova
+- [x] O som para quando a pessoa responde ao lembrete, ou em 30 s, porque o arquivo pode ser uma música inteira
+- [x] "Não incomodar" ligado: a Ness não toca fora da tela cheia. Em tela cheia toca, porque o próprio Windows liga o "Não incomodar" ali e não dá para saber quem ligou
+- [x] Testar no app instalado: um arquivo próprio, e o "Não incomodar"
+
+As configurações guardam só o caminho do arquivo. Se ele sumir, toca o padrão do Windows: um lembrete não pode ficar mudo por erro.
 
 #### Conferência final
-- [ ] Timer de 1 minuto pela ilha e pelo chat, conversando enquanto ele corre
-- [ ] Fechar a Ness com um lembrete pendente, esperar vencer e abrir
-- [ ] Suspender o computador durante um timer
-- [ ] `npm run installer` e repetir no app instalado
+- [x] Timer de 1 minuto pela ilha e pelo chat, conversando enquanto ele corre
+- [x] Fechar a Ness com um lembrete pendente, esperar vencer e abrir
+- [x] Suspender o computador durante um timer
+- [x] `npm run installer` e repetir no app instalado
+
+### 9. Salvar a conversa: a fazer
+
+Hoje, fechar o app apaga tudo: a conversa só existe na memória da janela principal. Fazer na branch `feat/conversations`, a partir da `main` atualizada. **Antes, conferir se o PR da etapa 8 (`feat/reminders`) já entrou na `main`.**
+
+**Comportamento proposto: confirmar com o usuário antes de começar**
+- A Ness abre na **última conversa**, no ponto em que parou.
+- Botão **Nova conversa** e uma **lista** com as anteriores, da mais recente para a mais antiga. O título é o começo da primeira mensagem, sem gastar uma chamada ao modelo.
+- Apagar uma conversa pede confirmação e é definitivo. Nada é apagado sozinho por tempo.
+- Só é salva a conversa que tem alguma mensagem.
+- Com uma resposta em andamento, trocar de conversa ou criar outra fica desligado: a troca interromperia a resposta.
+- Resposta interrompida ao fechar o app: fica o texto que já chegou, com um aviso de que foi interrompida. Ela **não** continua sozinha, e nenhuma ação é refeita. Um pedido de permissão aberto é descartado, como hoje.
+- A ilha continua na mesma conversa da janela principal, sem lista própria. Ao abrir o app, recolhida, mostra "Ness", e não a resposta antiga.
+- As conversas ficam só neste computador, em **texto comum, sem senha**. Dizer isso nas configurações.
+
+Decisões que mudam o tamanho da etapa:
+1. Lista de conversas (recomendado) ou só a última? Só a última dispensa a etapa C.
+2. Ter nas configurações uma opção de não salvar conversas? Recomendado: sim, ligada por padrão, e desligar não apaga o que já foi salvo.
+
+**Como fazer**
+- **Dona dos arquivos: a API**, como nos lembretes. Um arquivo por conversa em `NESS_DATA_DIR/conversations/<id>.json`, assim salvar uma não regrava as outras e um arquivo estragado não leva o resto. O `tauri dev` já fica separado pela subpasta `dev`.
+- **Quem manda salvar: o front.** Só ele tem as mensagens no formato da tela, com as ações. A API guarda as mensagens como vieram e só lê o necessário para a lista.
+- **Usar o `persistence` do `useChat`** (`@tanstack/ai-client` 1.1), com um adaptador próprio: `getItem`, `setItem` e `removeItem`, que podem ser assíncronos. Não usar `persistence: true`, que exige uma conexão com `hydrate`, nem os adaptadores prontos de `localStorage` e IndexedDB, que deixariam a conversa fora da pasta de dados.
+- O modelo continua recebendo só as últimas 50 mensagens com texto (`_recent_history`). Uma conversa longa aparece inteira na tela, mas a Ness não lembra do começo.
+
+**Cuidados já encontrados no código da biblioteca**
+- `setItem` é chamado a **cada pedaço** da resposta, com a conversa inteira. Juntar as gravações (cerca de 1 por segundo) e gravar logo quando a resposta termina.
+- Erros do adaptador são **engolidos em silêncio**. O adaptador precisa avisar a tela por conta própria.
+- O registro traz também `resume`, para continuar uma resposta em aberto. A API não sabe continuar: não salvar esse campo.
+- O `threadId` precisa ser o id da conversa. Hoje é sorteado a cada abertura em `ChatSession.tsx`. Trocar o `threadId` recria o cliente do chat.
+- Enviar enquanto a conversa ainda carrega faz a mensagem nova **substituir** o que estava salvo. `sendMessage`, usado também pela ilha, deve esperar `isHydrating` terminar.
+- O app encerra a API à força: no máximo o último segundo da resposta pode se perder, nunca o arquivo.
+- Se a leitura falhar, não gravar por cima: mostrar o erro e começar outra conversa.
+
+#### Etapa A: API
+- [ ] Tirar de `core/reminders.py` a gravação atômica e a cópia do arquivo ilegível para um módulo comum, sem mudar o comportamento dos lembretes
+- [ ] `core/conversations.py`: listar, ler, salvar e apagar. Cada arquivo tem versão do formato, `id`, título, `created_at`, `updated_at` em UTC e as mensagens
+- [ ] O `id` só pode ser um UUID: ele vira nome de arquivo e não pode apontar para fora da pasta
+- [ ] Rotas: `GET /conversations` (sem as mensagens), `GET`, `PUT` e `DELETE /conversations/{id}`. 404 quando não existe, 503 quando não dá para salvar, e um limite de tamanho
+- [ ] Um `PUT` atrasado não pode recriar uma conversa que acabou de ser apagada
+- [ ] Testes: salvar e reler, ordem da lista, título, arquivo ilegível no meio dos outros, id inválido, apagar, disco sem permissão
+
+#### Etapa B: abrir na última conversa
+- [ ] `src/core/conversations.ts`: schemas zod, chamadas à API e o adaptador, com as gravações agrupadas e em ordem
+- [ ] `ChatSession.tsx`: `threadId` vindo da última conversa, espera ao carregar, aviso de erro e `newConversation()`
+- [ ] Botão "Nova conversa" na janela principal
+- [ ] Marcar a resposta que ficou interrompida, e uma ação sem resultado não pode parecer em andamento
+- [ ] Ilha: não tratar a conversa carregada como novidade, e mostrar a conversa vazia depois de "Nova conversa"
+- [ ] Textos em pt-BR e en, e testes do adaptador: agrupar, gravar no fim, falha ao salvar, falha ao ler, enviar durante a carga
+
+#### Etapa C: lista de conversas
+- [ ] Lista na janela principal: abrir, apagar com confirmação e indicar a atual. Decidir o lugar com o usuário
+- [ ] Apagar a conversa aberta leva para uma nova
+- [ ] Opção de não salvar, se aprovada, e o texto sobre onde as conversas ficam
+- [ ] Atualizar o README
+
+#### Conferência final
+- [ ] Conversar, sair pela bandeja, abrir e continuar a conversa
+- [ ] Matar a Ness no meio de uma resposta e abrir de novo
+- [ ] Mandar mensagem pela ilha logo depois de abrir o app
+- [ ] Trocar de conversa e conferir que a ilha acompanha
+- [ ] `npm run installer` e repetir no app instalado, instalando por cima sem perder conversas nem lembretes
 
 ### Fora desta versão
 Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
@@ -199,7 +294,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 | `island.html`, `vite.config.ts` | Segunda página do build |
 | `src/island/main.tsx` | Entrada da página |
 | `src/island/Island.tsx` | Componente da ilha e campo de mensagem |
-| `src/components/chat/cards.ts` | Monta os cartões da conversa e do pedido de permissão |
+| `src/components/chat/cards.ts` | Monta todos os cartões, em ordem de importância |
 | `src/island/panel.ts` | Qual cartão a ilha mostra e quais são novos |
 | `src/island/CardView.tsx` | Desenho de um cartão qualquer |
 | `src/island/island.css` | Tamanhos, temas e animação |
@@ -218,6 +313,23 @@ Ligação com a conversa:
 | `src/app/settings.schema.ts` | Seção "Ilha" das configurações |
 | `src/core/shell/showCurrentWindow.ts` | Mostra a janela principal; usado pela bandeja e pela ilha |
 
+Lembretes:
+
+| Arquivo | Papel |
+|---|---|
+| `ness-api/src/ness_api/core/reminders.py` | Guarda, salva e avisa na hora |
+| `ness-api/src/ness_api/actions/reminders.py` | Ações de criar, listar e cancelar |
+| `ness-api/src/ness_api/routes/reminders.py` | Eventos, adiar e dispensar |
+| `ness-api/src/ness_api/brain/prompt.py` | Instruções da Ness, com a hora atual |
+| `src/core/reminders.ts` | Lê os eventos da API, reconecta e separa vencidos e contagens |
+| `src/components/reminders/RemindersProvider.tsx` | Cópia dos lembretes na janela principal |
+| `src/components/reminders/DueReminders.tsx` | Vencidos acima do campo de mensagem |
+| `src/island/countdown.ts` | Formato da contagem |
+| `src/components/Notifications.tsx` | Decide quando notificar pelo Windows |
+| `src/core/notifications.ts` | Envia a notificação e escuta o clique |
+| `src-tauri/src/alert.rs` | Toca o som do lembrete, respeitando o "Não incomodar" |
+| `src/core/sounds.ts`, `src/core/settings/ui/SoundControl.tsx` | Sons disponíveis e o campo das configurações |
+
 Atenção: os eventos do Tauri podem chegar fora de ordem. Por isso o estado vai um envio por vez (`createPublisher`).
 
 ## Comandos
@@ -227,6 +339,7 @@ npm run tauri dev                                  # app completo; sobe a API em
 npx tsc --noEmit
 npx vitest run
 cd src-tauri && cargo test --lib && cargo fmt --check
+cd src-tauri && cargo test --lib -- --ignored     # toca um som de verdade
 cd ness-api && .venv/Scripts/python -m pytest -q
 ```
 
@@ -235,7 +348,6 @@ Com o `tauri dev` aberto, salvar um arquivo Rust reinicia o app e apaga a conver
 ## Pendências
 - **Download bloqueia a conversa:** não dá para mandar outra mensagem até ele terminar.
 - **API não volta sozinha:** se ela cair com o app aberto, é preciso reabrir a Ness.
-- **Conversa não é salva:** fechar o app apaga tudo.
+- **Conversa não é salva:** fechar o app apaga tudo. É a etapa 9.
 - **Instalador:** sem assinatura digital e sem atualização automática.
 - **Falta testar:** troca do monitor principal, jogos em tela cheia exclusiva, Windows 10, outro computador e iniciar com o Windows.
-- **Confirmação com a ilha desligada e o app na bandeja:** o pedido só é visto ao abrir o app.

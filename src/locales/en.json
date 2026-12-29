@@ -18,7 +18,21 @@
     "allow": "Allow",
     "deny": "Deny"
   },
-  "actions": { "open_website": "Open website", "download_file": "Download file" },
+  "actions": {
+    "open_website": "Open website",
+    "download_file": "Download file",
+    "create_reminder": "Create reminder",
+    "list_reminders": "Check reminders",
+    "cancel_reminder": "Cancel reminder"
+  },
+  "reminder": {
+    "title": "Reminder ({{when, datetime}})",
+    "many": "{{total}} reminders are due",
+    "ok": "OK",
+    "snooze": "Snooze 5 min",
+    "cancel": "Cancel",
+    "changeError": "Could not change the reminder."
+  },
   "island": {
     "thinking": "Thinking…",
     "acting": "Working on it",
@@ -40,6 +54,7 @@
     "sections": {
       "general": "General",
       "island": "Island",
+      "reminders": "Reminders",
       "system": "System",
       "brain": "AI Providers"
     },
@@ -64,6 +79,19 @@
       "system": "Follow system",
       "light": "Light",
       "dark": "Dark"
+    },
+    "reminderSound": {
+      "label": "Reminder sound",
+      "description": "Also plays while an app is in fullscreen. A long file plays for up to 30 seconds."
+    },
+    "sound": {
+      "windows": "Windows default",
+      "alarm": "Alarm {{number}}",
+      "none": "No sound",
+      "chooseFile": "Choose a file…",
+      "files": "Sounds",
+      "play": "Listen",
+      "error": "Could not play this sound."
     },
     "islandDescription": "A small window at the top of the screen that shows the conversation and takes messages.",
     "islandEnabled": { "label": "Show the island" },

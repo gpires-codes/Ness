@@ -11,6 +11,7 @@ import {
 } from "@/components/chat";
 import { ChatMessageScroller } from "@/components/chat/ChatMessageScroller";
 import { useChatSession } from "@/components/chat/ChatSession";
+import { DueReminders } from "@/components/reminders/DueReminders";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -40,6 +41,8 @@ function Index() {
           onAnswer={(approved) => void chat.confirm(confirmation.id, approved)}
         />
       )}
+
+      <DueReminders />
 
       {chat.runningAction && (
         <RunningActionPanel action={chat.runningAction} onStop={chat.stop} />

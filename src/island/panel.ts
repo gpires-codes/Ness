@@ -1,8 +1,8 @@
 import { CHAT_CARD, type Card } from "@/core/island";
 
 /**
- * O que a ilha mostra. Aberta, ela só troca de cartão sozinha para um pedido
- * de permissão, que está esperando a pessoa; os outros apenas avisam.
+ * O que a ilha mostra. Aberta, ela só troca de cartão sozinha para um urgente
+ * (pedido de permissão ou lembrete vencido); os outros apenas avisam.
  */
 export interface Panel {
   cards: Card[];
@@ -46,14 +46,13 @@ export function updatePanel(panel: Panel, event: PanelEvent): Panel {
       if (!open) return { cards: event.cards, open };
       const { shown, known } = open;
       const current = event.cards.find((card) => card.id === shown);
-      const request = event.cards.find(
-        (card) => card.icon === "question" && !known.includes(card.id),
+      const urgent = event.cards.find(
+        (card) => card.urgent && !known.includes(card.id),
       );
-      // Um pedido em leitura não dá lugar a outro.
-      const next =
-        current?.icon === "question"
-          ? current
-          : (request ?? current ?? event.cards[0]);
+      // Um urgente em leitura não dá lugar a outro.
+      const next = current?.urgent
+        ? current
+        : (urgent ?? current ?? event.cards[0]);
       const stillHere = known.filter((id) =>
         event.cards.some((card) => card.id === id),
       );

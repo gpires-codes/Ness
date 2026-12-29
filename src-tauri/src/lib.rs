@@ -1,3 +1,5 @@
+#[cfg(windows)]
+mod alert;
 mod api_process;
 mod auth;
 #[cfg(windows)]
@@ -27,6 +29,7 @@ pub fn run() {
 
     builder = builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_store::Builder::new().build());
 
     #[cfg(desktop)]
@@ -38,6 +41,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             auth::get_api_token,
             api_process::get_api_url,
+            #[cfg(windows)]
+            alert::play_reminder_sound,
+            #[cfg(windows)]
+            alert::preview_reminder_sound,
+            #[cfg(windows)]
+            alert::stop_reminder_sound,
             #[cfg(windows)]
             island::set_island_expanded,
             #[cfg(windows)]
@@ -58,6 +67,8 @@ pub fn run() {
             }
             api_process::start(app.handle().clone());
 
+            #[cfg(windows)]
+            app.manage(alert::ReminderSound::default());
             #[cfg(windows)]
             island::create(app)?;
 

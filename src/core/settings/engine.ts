@@ -33,6 +33,8 @@ export function validatorOf(f: PersistentField): z.ZodTypeAny {
     }
     case "path":
       return z.string();
+    case "sound":
+      return z.string().min(1);
   }
 }
 

@@ -13,7 +13,8 @@ import {
 
 const card = (id: string): Card => ({
   id,
-  icon: id.startsWith("request") ? "question" : "ness",
+  icon: "ness",
+  urgent: id.startsWith("request") || id.startsWith("due"),
   title: id,
   text: "",
   actions: [],
@@ -65,6 +66,17 @@ describe("updatePanel", () => {
     const back = updatePanel(asked, { type: "show", card: "chat" });
     expect(shownCard(updatePanel(back, cards("request", "chat"))).id).toBe(
       "chat",
+    );
+  });
+
+  it("shows a reminder that fires while its countdown is being read", () => {
+    const reading = run(
+      cards("countdown", "chat"),
+      { type: "expand" },
+      { type: "show", card: "chat" },
+    );
+    expect(shownCard(updatePanel(reading, cards("due", "chat"))).id).toBe(
+      "due",
     );
   });
 

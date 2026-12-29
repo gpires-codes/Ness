@@ -9,6 +9,7 @@ import { isTauri } from "@/core/platform";
 import type { Field, NumberField, PathField } from "@/core/settings/types";
 import { optionsOf, validatorOf } from "@/core/settings/engine";
 import { SecretControl } from "./SecretControl";
+import { SoundControl } from "./SoundControl";
 
 import {
   Select,
@@ -68,6 +69,8 @@ export function Control({ field, id, value, onChange }: CtlProps<Field>) {
       );
     case "secret":
       return <SecretControl field={field} id={id} />;
+    case "sound":
+      return <SoundControl id={id} value={String(value)} onChange={onChange} />;
     case "number":
       return (
         <NumberInput field={field} id={id} value={value} onChange={onChange} />

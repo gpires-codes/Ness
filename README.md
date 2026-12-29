@@ -7,6 +7,7 @@ A desktop AI assistant for Windows, built with Tauri 2, React and Python. Chat w
 - **Chat** with OpenAI or Anthropic models, using your own API key
 - **Island**: shows the conversation, takes messages and reports what Ness is doing. It hides behind fullscreen apps
 - **Actions**: opens websites and downloads files, always asking for permission first, with progress and a stop button
+- **Reminders and timers**: "remind me in 20 minutes" shows a countdown in the island, then a notification. You choose the sound, which also plays while an app is in fullscreen
 - **Private keys**: API keys are stored in the system credential vault
 - Light, dark and system theme for the app, plus a glass theme for the island
 - English and Brazilian Portuguese

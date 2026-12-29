@@ -3,16 +3,24 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { ChatTurn } from "@/core/chat";
 import i18n from "@/core/i18n";
 
-import { chatCards } from "./cards";
+import type { Reminder } from "@/core/reminders";
+
+import { islandCards } from "./cards";
 
 beforeAll(() => i18n.changeLanguage("pt-BR"));
+
+const NOW = new Date(2026, 0, 30, 14, 0).getTime();
+const MINUTE = 60_000;
 
 const question: ChatTurn = { id: "user-1", role: "user", content: "Olá" };
 const answer: ChatTurn = { id: "ness-1", role: "assistant", content: "Oi" };
 const nextQuestion: ChatTurn = { ...question, id: "user-2" };
 
-const cardsOf = (conversation: Partial<Parameters<typeof chatCards>[0]>) =>
-  chatCards(
+const cardsOf = (
+  conversation: Partial<Parameters<typeof islandCards>[0]>,
+  reminders: Partial<Parameters<typeof islandCards>[1]> = {},
+) =>
+  islandCards(
     {
       messages: [],
       isLoading: false,
@@ -21,10 +29,17 @@ const cardsOf = (conversation: Partial<Parameters<typeof chatCards>[0]>) =>
       runningAction: null,
       ...conversation,
     },
+    { due: [], countdowns: [], now: NOW, ...reminders },
     i18n.t,
   );
 
-describe("chatCards", () => {
+const reminder = (
+  id: string,
+  minutes: number,
+  state: Reminder["state"] = "pending",
+): Reminder => ({ id, text: `Texto ${id}`, dueAt: NOW + minutes * MINUTE, state });
+
+describe("islandCards", () => {
   it("invites to talk before the first reply, then shows the last one", () => {
     expect(cardsOf({})).toMatchObject([
       { title: "Ness", text: "Envie uma mensagem para começar." },
@@ -81,6 +96,7 @@ describe("chatCards", () => {
     expect(request).toMatchObject({
       id: "confirmation:c1",
       icon: "question",
+      urgent: true,
       title: "Abrir site?",
       text: url,
     });
@@ -137,6 +153,81 @@ describe("chatCards", () => {
     );
   });
 
+  it("describes a countdown, which can be cancelled", () => {
+    const [card] = cardsOf({}, { countdowns: [reminder("a", 20)] });
+    expect(card).toMatchObject({
+      id: "countdown:a",
+      icon: "timer",
+      title: "Lembrete (14:20)",
+      summary: "Texto a",
+      text: "Texto a",
+      until: NOW + 20 * MINUTE,
+      actions: [{ id: "cancel", label: "Cancelar" }],
+    });
+    expect(card.urgent).toBeUndefined();
+  });
+
+  it("describes a due reminder, with the date if it is from another day", () => {
+    const due = [reminder("a", -1, "fired"), reminder("b", -24 * 60, "fired")];
+    const [today, yesterday] = cardsOf({}, { due });
+    expect(today).toMatchObject({
+      id: "due:a",
+      icon: "alarm",
+      urgent: true,
+      title: "Lembrete (13:59)",
+      actions: [
+        { id: "dismiss", label: "Ok" },
+        { id: "snooze", label: "Adiar 5 min" },
+      ],
+    });
+    expect(today.until).toBeUndefined();
+    expect(yesterday.title).toBe("Lembrete (29/01/2026, 14:00)");
+  });
+
+  it("orders everything by importance", () => {
+    const reminders = {
+      due: [reminder("a", -1, "fired")],
+      countdowns: [reminder("b", 1), reminder("c", 2)],
+    };
+    const ids = (conversation: Parameters<typeof cardsOf>[0]) =>
+      cardsOf(conversation, reminders).map((card) => card.id);
+    const confirmation = { id: "1", name: "x", parameters: {} };
+    const runningAction = { name: "x", parameters: {}, progress: null };
+
+    expect(ids({ isLoading: true, confirmation, runningAction })).toEqual([
+      "confirmation:1",
+      "due:a",
+      "running-action",
+      "chat",
+      "countdown:b",
+      "countdown:c",
+    ]);
+    const idle = ["due:a", "countdown:b", "countdown:c", "chat"];
+    expect(ids({})).toEqual(idle);
+    expect(ids({ error: "falhou" })).toEqual([
+      "due:a",
+      "chat",
+      "countdown:b",
+      "countdown:c",
+    ]);
+  });
+
+  it("shows at most three reminders, due ones first", () => {
+    const list = (state: Reminder["state"]) =>
+      ["1", "2", "3", "4"].map((id) => reminder(id, 1, state));
+    const ids = (due: Reminder[]) =>
+      cardsOf({}, { due, countdowns: list("pending") }).map(({ id }) => id);
+
+    expect(ids([])).toEqual(["countdown:1", "countdown:2", "countdown:3", "chat"]);
+    expect(ids(list("fired").slice(0, 2))).toEqual([
+      "due:1",
+      "due:2",
+      "countdown:1",
+      "chat",
+    ]);
+    expect(ids(list("fired"))).toEqual(["due:1", "due:2", "due:3", "chat"]);
+  });
+
   it("has its texts in every language", () => {
     for (const language of ["pt-BR", "en"]) {
       for (const key of [
@@ -152,6 +243,15 @@ describe("chatCards", () => {
         "confirmation.allow",
         "confirmation.deny",
         "actions.open_website",
+        "actions.create_reminder",
+        "actions.list_reminders",
+        "actions.cancel_reminder",
+        "reminder.title",
+        "reminder.many",
+        "reminder.ok",
+        "reminder.snooze",
+        "reminder.cancel",
+        "reminder.changeError",
       ]) {
         expect(i18n.exists(key, { lng: language, fallbackLng: [] })).toBe(true);
       }

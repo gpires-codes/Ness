@@ -1,10 +1,17 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { ShieldQuestionMark, TriangleAlert } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  AlarmClock,
+  ShieldQuestionMark,
+  Timer,
+  TriangleAlert,
+} from "lucide-react";
 
 import { ActionIcon } from "@/components/ActionIcon";
 import { Button } from "@/components/ui/button";
 import type { Card } from "@/core/island";
 import { cn } from "@/lib/utils";
+
+import { formatCountdown } from "./countdown";
 
 function CardIcon({ card }: { card: Card }) {
   if (card.icon === "error") {
@@ -14,6 +21,14 @@ function CardIcon({ card }: { card: Card }) {
     return (
       <ShieldQuestionMark className="size-4 shrink-0 text-amber-500 motion-safe:animate-pulse" />
     );
+  }
+  if (card.icon === "alarm") {
+    return (
+      <AlarmClock className="size-4 shrink-0 text-amber-500 motion-safe:animate-pulse" />
+    );
+  }
+  if (card.icon === "timer") {
+    return <Timer className="size-4 shrink-0 text-emerald-500" />;
   }
   if (card.icon !== "ness") return <ActionIcon name={card.icon} />;
   return (
@@ -47,6 +62,24 @@ function CardProgress({ value }: { value: number | "indeterminate" }) {
   );
 }
 
+/** Quanto falta. Troca no segundo exato, pelo relógio: nada se acumula. */
+function Countdown({ until }: { until: number }) {
+  const [text, setText] = useState(() => formatCountdown(until - Date.now()));
+
+  useEffect(() => {
+    let timer: number;
+    function update() {
+      const left = until - Date.now();
+      setText(formatCountdown(left));
+      if (left > 0) timer = window.setTimeout(update, left % 1000 || 1000);
+    }
+    update();
+    return () => window.clearTimeout(timer);
+  }, [until]);
+
+  return <span role="timer">{text}</span>;
+}
+
 /** Linha que aparece sempre; na ilha recolhida, é tudo o que se vê. */
 export function CardHeader({
   card,
@@ -66,10 +99,16 @@ export function CardHeader({
     >
       <CardIcon card={card} />
       {/*
-        O limite deixa espaço para os pontinhos. Uma margem no botão também
+        O limite deixa espaço para cinco pontinhos. Uma margem no botão também
         valeria no início da animação, cortando e empurrando o título.
       */}
-      <span className="max-w-58 truncate tabular-nums">
+      <span className="max-w-51 truncate tabular-nums">
+        {card.until !== undefined && (
+          <>
+            <Countdown until={card.until} />
+            {" · "}
+          </>
+        )}
         {(!expanded && card.summary) || card.title}
       </span>
       {card.progress !== undefined && <CardProgress value={card.progress} />}
@@ -81,6 +120,8 @@ const DOT_COLORS: Record<Card["icon"], string> = {
   ness: "bg-foreground",
   error: "bg-destructive",
   question: "bg-amber-500",
+  timer: "bg-emerald-500",
+  alarm: "bg-amber-500",
   download: "bg-emerald-500",
   website: "bg-emerald-500",
 };

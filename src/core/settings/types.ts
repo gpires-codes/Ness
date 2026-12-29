@@ -43,6 +43,8 @@ export type PathField = FieldBase & {
   default: string;
   directory?: boolean;
 };
+/** Um som do Windows ou um arquivo do usuário; ver `src/core/sounds.ts`. */
+export type SoundField = FieldBase & { type: "sound"; default: string };
 
 export type Field =
   | ToggleField
@@ -50,7 +52,8 @@ export type Field =
   | SecretField
   | NumberField
   | SelectField
-  | PathField;
+  | PathField
+  | SoundField;
 export type PersistentField = Exclude<Field, SecretField>;
 
 export interface Section {

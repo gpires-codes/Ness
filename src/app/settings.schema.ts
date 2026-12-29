@@ -1,4 +1,5 @@
 import {
+  AlarmClock,
   BrainCircuit,
   Monitor,
   RectangleEllipsis,
@@ -6,6 +7,7 @@ import {
 } from "lucide-react";
 
 import { defineSettings, type SettingsSchema } from "@/core/settings/types";
+import { WINDOWS_SOUND } from "@/core/sounds";
 
 /**
  * ÚNICO arquivo de settings que muda de app pra app.
@@ -70,6 +72,21 @@ export const settingsSchema: SettingsSchema = defineSettings({
           ],
           platforms: ["desktop"],
           visibleIf: (values) => values.islandEnabled === true,
+        },
+      ],
+    },
+    {
+      id: "reminders",
+      title: "settings.sections.reminders",
+      icon: AlarmClock,
+      fields: [
+        {
+          key: "reminderSound",
+          type: "sound",
+          label: "settings.reminderSound.label",
+          description: "settings.reminderSound.description",
+          default: WINDOWS_SOUND,
+          platforms: ["desktop"],
         },
       ],
     },
