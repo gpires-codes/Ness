@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** o usuário testar a abertura mais rápida, na branch `perf/faster-startup`. Depois, planejar com ele a etapa 11. A etapa 10 já está na `main`.
+- **Próximo passo:** planejar com o usuário a etapa 11 (extensões, agentes e automações). Ainda não há código nem branch dela.
 
 ## Continuar em outro computador
 
@@ -352,14 +352,14 @@ Decidido durante a etapa:
 - [x] Com o aviso de resposta ligado e outra janela na frente: resposta longa, download e resposta que falha
 - [x] `npm run installer` e repetir no app instalado: no `tauri dev`, a notificação pode sair com o nome de outro programa
 
-### Abertura mais rápida: falta testar no app
+### Abertura mais rápida: concluída
 
 A API levava uns 7 s para abrir, quase tudo carregando as bibliotecas da OpenAI e da Anthropic, mesmo sem usá-las.
 
 - [x] Cada biblioteca só carrega quando precisa (`_load_brain` em `brain/factory.py`)
 - [x] Logo depois de abrir, a API carrega em segundo plano as dos provedores com chave, para a primeira mensagem não esperar. Salvar uma chave também carrega a dela
 - [x] Uma mensagem enviada antes disso espera sem parar o resto da API, como os lembretes
-- [ ] Testar no app
+- [x] Testado no app pelo usuário
 
 Cuidados:
 - Um import de `openai` ou `anthropic` no topo de qualquer arquivo carregado ao abrir desfaz tudo; um teste confere.
