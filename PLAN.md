@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, e lembretes e timers concluídos.
-- **Próximo passo:** salvar a conversa (etapa 9). O comportamento proposto ainda precisa da aprovação do usuário.
+- **Próximo passo:** salvar a conversa (etapa 9), a partir da etapa C: lista de conversas. Falta o usuário testar a etapa B no app.
 
 ## Continuar em outro computador
 
@@ -32,7 +32,7 @@ A ilha só existe no Windows. No macOS e no Linux o código a deixa de fora, e o
 - Rodar todas as verificações da seção "Comandos" antes de cada commit.
 - Não usar as chaves reais em testes automáticos: trocar o brain por um falso.
 
-**Para começar no Claude Code:** "Lê o PLAN.md e começa a etapa 9, salvar a conversa".
+**Para começar no Claude Code:** "Lê o PLAN.md e continua a etapa 9, salvar a conversa".
 
 ## Etapas
 
@@ -191,11 +191,11 @@ As configurações guardam só o caminho do arquivo. Se ele sumir, toca o padrã
 - [x] Suspender o computador durante um timer
 - [x] `npm run installer` e repetir no app instalado
 
-### 9. Salvar a conversa: a fazer
+### 9. Salvar a conversa: em andamento
 
-Hoje, fechar o app apaga tudo: a conversa só existe na memória da janela principal. Fazer na branch `feat/conversations`, a partir da `main` atualizada. **Antes, conferir se o PR da etapa 8 (`feat/reminders`) já entrou na `main`.**
+Antes, fechar o app apagava tudo: a conversa só existia na memória da janela principal. Feita na branch `feat/conversations`.
 
-**Comportamento proposto: confirmar com o usuário antes de começar**
+**Comportamento aprovado pelo usuário**
 - A Ness abre na **última conversa**, no ponto em que parou.
 - Botão **Nova conversa** e uma **lista** com as anteriores, da mais recente para a mais antiga. O título é o começo da primeira mensagem, sem gastar uma chamada ao modelo.
 - Apagar uma conversa pede confirmação e é definitivo. Nada é apagado sozinho por tempo.
@@ -205,40 +205,49 @@ Hoje, fechar o app apaga tudo: a conversa só existe na memória da janela princ
 - A ilha continua na mesma conversa da janela principal, sem lista própria. Ao abrir o app, recolhida, mostra "Ness", e não a resposta antiga.
 - As conversas ficam só neste computador, em **texto comum, sem senha**. Dizer isso nas configurações.
 
-Decisões que mudam o tamanho da etapa:
-1. Lista de conversas (recomendado) ou só a última? Só a última dispensa a etapa C.
-2. Ter nas configurações uma opção de não salvar conversas? Recomendado: sim, ligada por padrão, e desligar não apaga o que já foi salvo.
+- Uma opção nas configurações permite não salvar as conversas. Salvar vem ligado, e desligar não apaga o que já foi salvo.
 
 **Como fazer**
 - **Dona dos arquivos: a API**, como nos lembretes. Um arquivo por conversa em `NESS_DATA_DIR/conversations/<id>.json`, assim salvar uma não regrava as outras e um arquivo estragado não leva o resto. O `tauri dev` já fica separado pela subpasta `dev`.
 - **Quem manda salvar: o front.** Só ele tem as mensagens no formato da tela, com as ações. A API guarda as mensagens como vieram e só lê o necessário para a lista.
-- **Usar o `persistence` do `useChat`** (`@tanstack/ai-client` 1.1), com um adaptador próprio: `getItem`, `setItem` e `removeItem`, que podem ser assíncronos. Não usar `persistence: true`, que exige uma conexão com `hydrate`, nem os adaptadores prontos de `localStorage` e IndexedDB, que deixariam a conversa fora da pasta de dados.
+- **Sem o `persistence` do `useChat`**, que era o plano inicial. A conversa é lida antes e entra por `initialMessages`, e um efeito em `ChatSession.tsx` a salva. Assim os erros não são engolidos, abrir não regrava, enviar durante a carga não apaga o que estava salvo e dá para saber quando a resposta termina.
 - O modelo continua recebendo só as últimas 50 mensagens com texto (`_recent_history`). Uma conversa longa aparece inteira na tela, mas a Ness não lembra do começo.
 
-**Cuidados já encontrados no código da biblioteca**
-- `setItem` é chamado a **cada pedaço** da resposta, com a conversa inteira. Juntar as gravações (cerca de 1 por segundo) e gravar logo quando a resposta termina.
-- Erros do adaptador são **engolidos em silêncio**. O adaptador precisa avisar a tela por conta própria.
-- O registro traz também `resume`, para continuar uma resposta em aberto. A API não sabe continuar: não salvar esse campo.
-- O `threadId` precisa ser o id da conversa. Hoje é sorteado a cada abertura em `ChatSession.tsx`. Trocar o `threadId` recria o cliente do chat.
-- Enviar enquanto a conversa ainda carrega faz a mensagem nova **substituir** o que estava salvo. `sendMessage`, usado também pela ilha, deve esperar `isHydrating` terminar.
+**Cuidados**
+- As mensagens mudam a **cada pedaço** da resposta, e cada gravação leva a conversa inteira. As gravações são juntadas (1 por segundo), e a última sai logo quando a resposta termina.
+- O `threadId` é o id da conversa. Trocar o `threadId` recria o cliente do chat, o que interromperia uma resposta.
 - O app encerra a API à força: no máximo o último segundo da resposta pode se perder, nunca o arquivo.
 - Se a leitura falhar, não gravar por cima: mostrar o erro e começar outra conversa.
 
-#### Etapa A: API
-- [ ] Tirar de `core/reminders.py` a gravação atômica e a cópia do arquivo ilegível para um módulo comum, sem mudar o comportamento dos lembretes
-- [ ] `core/conversations.py`: listar, ler, salvar e apagar. Cada arquivo tem versão do formato, `id`, título, `created_at`, `updated_at` em UTC e as mensagens
-- [ ] O `id` só pode ser um UUID: ele vira nome de arquivo e não pode apontar para fora da pasta
-- [ ] Rotas: `GET /conversations` (sem as mensagens), `GET`, `PUT` e `DELETE /conversations/{id}`. 404 quando não existe, 503 quando não dá para salvar, e um limite de tamanho
-- [ ] Um `PUT` atrasado não pode recriar uma conversa que acabou de ser apagada
-- [ ] Testes: salvar e reler, ordem da lista, título, arquivo ilegível no meio dos outros, id inválido, apagar, disco sem permissão
+#### Etapa A: API: concluída
+- [x] Tirar de `core/reminders.py` a gravação atômica e a cópia do arquivo ilegível para um módulo comum, sem mudar o comportamento dos lembretes
+- [x] `core/conversations.py`: listar, ler, salvar e apagar. Cada arquivo tem versão do formato, `id`, título, `created_at`, `updated_at` em UTC e as mensagens
+- [x] O `id` só pode ser um UUID: ele vira nome de arquivo e não pode apontar para fora da pasta
+- [x] Rotas: `GET /conversations` (sem as mensagens), `GET`, `PUT` e `DELETE /conversations/{id}`. 404 quando não existe, 503 quando não dá para salvar, e um limite de tamanho
+- [x] Um `PUT` atrasado não pode recriar uma conversa que acabou de ser apagada
+- [x] Testes: salvar e reler, ordem da lista, título, arquivo ilegível no meio dos outros, id inválido, apagar, disco sem permissão
 
-#### Etapa B: abrir na última conversa
-- [ ] `src/core/conversations.ts`: schemas zod, chamadas à API e o adaptador, com as gravações agrupadas e em ordem
-- [ ] `ChatSession.tsx`: `threadId` vindo da última conversa, espera ao carregar, aviso de erro e `newConversation()`
-- [ ] Botão "Nova conversa" na janela principal
-- [ ] Marcar a resposta que ficou interrompida, e uma ação sem resultado não pode parecer em andamento
-- [ ] Ilha: não tratar a conversa carregada como novidade, e mostrar a conversa vazia depois de "Nova conversa"
-- [ ] Textos em pt-BR e en, e testes do adaptador: agrupar, gravar no fim, falha ao salvar, falha ao ler, enviar durante a carga
+Para a etapa B:
+- `GET /conversations` devolve `[{"id", "title", "created_at", "updated_at"}]`, da mais recente para a mais antiga. `PUT` recebe `{"messages": [...]}`, com pelo menos uma, e devolve esse mesmo resumo. `GET /conversations/{id}` traz também `messages`.
+- Erros: 404 não existe ou já foi apagada, 413 passou de 20 MB, 422 id inválido, 500 arquivo danificado (uma cópia fica na pasta), 503 não deu para ler ou gravar.
+- O título pode vir vazio, se a primeira mensagem não tiver texto: a tela precisa de um nome para esse caso.
+- Todo `PUT` muda `updated_at`. Por isso só é salva a conversa que mudou: se abrir também gravasse, ela iria para o topo da lista.
+- Sem `NESS_DATA_DIR` (API aberta à mão), nada é salvo e a lista fica vazia.
+
+#### Etapa B: abrir na última conversa: feita, falta o usuário testar
+- [x] `src/core/conversations.ts`: schemas zod, chamadas à API e as gravações agrupadas e em ordem, tentando de novo a cada 5 s se falhar
+- [x] `ChatSession.tsx`: `threadId` vindo da última conversa, espera ao carregar, aviso de erro e `newConversation()`
+- [x] Botão "Nova conversa" na janela principal, ao lado do modelo
+- [x] Marcar a resposta que ficou interrompida. Uma ação só entra na conversa quando termina, então nunca reabre como em andamento
+- [x] Ilha: não trata a conversa carregada como novidade, e mostra a conversa vazia depois de "Nova conversa"
+- [x] Textos em pt-BR e en, e testes das gravações: agrupar, gravar no fim, falhas, ordem entre conversas
+- [x] Testado em um navegador, com a API de verdade e um modelo falso: reabrir, fechar no meio da resposta, enviar pela ilha durante a carga, falha ao salvar e arquivo danificado
+- [ ] Testar no app (`npm run tauri dev`), pelo usuário
+
+Decidido durante a etapa:
+- Enquanto a resposta chega, a última mensagem é salva com `metadata.interrupted`. A gravação do fim sai sem a marca, então ela só sobra se o app fechar no meio.
+- Uma mensagem enviada antes de a conversa abrir aparece na hora e espera a vez.
+- Falha ao abrir ou salvar aparece só na janela principal.
 
 #### Etapa C: lista de conversas
 - [ ] Lista na janela principal: abrir, apagar com confirmação e indicar a atual. Decidir o lugar com o usuário
@@ -330,6 +339,15 @@ Lembretes:
 | `src-tauri/src/alert.rs` | Toca o som do lembrete, respeitando o "Não incomodar" |
 | `src/core/sounds.ts`, `src/core/settings/ui/SoundControl.tsx` | Sons disponíveis e o campo das configurações |
 
+Conversas salvas:
+
+| Arquivo | Papel |
+|---|---|
+| `ness-api/src/ness_api/core/conversations.py` | Lista, lê, salva e apaga, um arquivo por conversa |
+| `ness-api/src/ness_api/core/storage.py` | Gravação atômica e cópia do arquivo ilegível; usado também pelos lembretes |
+| `ness-api/src/ness_api/routes/conversations.py` | Rotas das conversas |
+| `src/core/conversations.ts` | Lê e salva pela API, e marca a resposta interrompida |
+
 Atenção: os eventos do Tauri podem chegar fora de ordem. Por isso o estado vai um envio por vez (`createPublisher`).
 
 ## Comandos
@@ -343,11 +361,11 @@ cd src-tauri && cargo test --lib -- --ignored     # toca um som de verdade
 cd ness-api && .venv/Scripts/python -m pytest -q
 ```
 
-Com o `tauri dev` aberto, salvar um arquivo Rust reinicia o app e apaga a conversa.
+Com o `tauri dev` aberto, salvar um arquivo Rust reinicia o app.
 
 ## Pendências
 - **Download bloqueia a conversa:** não dá para mandar outra mensagem até ele terminar.
 - **API não volta sozinha:** se ela cair com o app aberto, é preciso reabrir a Ness.
-- **Conversa não é salva:** fechar o app apaga tudo. É a etapa 9.
+- **Só a última conversa abre:** as anteriores ficam salvas, mas ainda sem lista. É a etapa C da 9.
 - **Instalador:** sem assinatura digital e sem atualização automática.
 - **Falta testar:** troca do monitor principal, jogos em tela cheia exclusiva, Windows 10, outro computador e iniciar com o Windows.
