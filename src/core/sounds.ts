@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 
 /**
- * Som dos lembretes, como fica nas configurações: um destes nomes ou o caminho
- * de um arquivo do usuário.
+ * Som de um tipo de aviso, como fica nas configurações: um destes nomes ou o
+ * caminho de um arquivo do usuário.
  */
 export const WINDOWS_SOUND = "windows";
 export const NO_SOUND = "none";
@@ -11,6 +11,12 @@ export const ALARM_SOUNDS = Array.from(
   { length: 10 },
   (_, index) => `Alarm${String(index + 1).padStart(2, "0")}`,
 );
+
+/**
+ * O quanto um aviso insiste. Decide qual é o som padrão do Windows e por
+ * quanto tempo um arquivo toca.
+ */
+export type Tone = "reminder" | "notification";
 
 const SOUND_NAMES = new Set([WINDOWS_SOUND, NO_SOUND, ...ALARM_SOUNDS]);
 /** Formatos que o Windows toca sem instalar nada. */
@@ -35,13 +41,12 @@ export async function pickSoundFile(filterName: string): Promise<string | null> 
 }
 
 /**
- * Toca o som de um lembrete. Devolve false se a notificação é que precisa ser
- * ouvida: a Ness só sabe tocar sons no Windows.
+ * Toca o som de um aviso no lugar do atual. Devolve false se a notificação é
+ * que precisa ser ouvida: a Ness só sabe tocar sons no Windows.
  */
-export async function playReminderSound(sound: string): Promise<boolean> {
-  if (sound === NO_SOUND) return true;
+export async function playSound(sound: string, tone: Tone): Promise<boolean> {
   try {
-    return await invoke<boolean>("play_reminder_sound", { sound });
+    return await invoke<boolean>("play_sound", { sound, tone });
   } catch (error) {
     console.error(error);
     return false;
@@ -49,19 +54,32 @@ export async function playReminderSound(sound: string): Promise<boolean> {
 }
 
 /** Toca só o começo. Devolve false se o arquivo não puder ser tocado. */
-export async function previewSound(sound: string): Promise<boolean> {
+export async function previewSound(
+  sound: string,
+  tone: Tone,
+): Promise<boolean> {
   if (sound === NO_SOUND) {
-    stopSound();
+    await stopSound();
     return true;
   }
   try {
-    return await invoke<boolean>("preview_reminder_sound", { sound });
+    return await invoke<boolean>("preview_sound", { sound, tone });
   } catch (error) {
     console.error(error);
     return false;
   }
 }
 
-export function stopSound(): void {
-  invoke("stop_reminder_sound").catch(console.error);
+export async function stopSound(): Promise<void> {
+  await invoke("stop_sound").catch(console.error);
+}
+
+/** Se o último som ainda não terminou. */
+export async function isSoundPlaying(): Promise<boolean> {
+  try {
+    return await invoke<boolean>("is_sound_playing");
+  } catch (error) {
+    console.error(error);
+    return false;
+  }
 }

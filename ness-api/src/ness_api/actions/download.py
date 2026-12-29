@@ -3,13 +3,17 @@
 import asyncio
 import os
 import re
+import socket
 import sys
 import tempfile
 import threading
+import time
+from http.client import HTTPConnection, HTTPResponse, HTTPSConnection
+from itertools import chain, zip_longest
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import unquote, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPHandler, HTTPSHandler, Request, build_opener
 
 from pydantic import Field
 
@@ -18,11 +22,17 @@ from .registry import ActionResult
 
 CHUNK_SIZE = 64 * 1024
 TIMEOUT_SECONDS = 30
+# Para cada endereço do site: um que não responde não pode segurar os outros.
+CONNECT_TIMEOUT_SECONDS = 5
 MAX_NAME_LENGTH = 150
 
 
 class DownloadCancelled(Exception):
     pass
+
+
+class NotAFile(Exception):
+    """O endereço é de uma página, e não de um arquivo."""
 
 
 def is_web_address(url: str) -> bool:
@@ -36,7 +46,9 @@ async def download_file(
     ],
 ) -> ActionResult:
     """Baixa um arquivo para a pasta Downloads do usuário, sem abri-lo. A permissão é
-    pedida automaticamente."""
+    pedida automaticamente. Serve para qualquer arquivo, inclusive vídeo e música. Não
+    recuse pelo endereço: tente. Se for uma página, e não um arquivo, nada é salvo e o
+    resultado avisa."""
     if not is_web_address(url):
         return ActionResult(
             type="requires_response",
@@ -47,6 +59,13 @@ async def download_file(
     cancelled = threading.Event()
     try:
         path = await asyncio.to_thread(_download, url, downloads_folder(), cancelled)
+    except NotAFile:
+        return ActionResult(
+            type="requires_response",
+            status=False,
+            content="This address is a web page, not a file, so nothing was saved. "
+            "Videos and music inside a page cannot be downloaded.",
+        )
     finally:
         # Cancelar a tarefa não para a thread; ela mesma confere este sinal.
         cancelled.set()
@@ -76,13 +95,78 @@ def downloads_folder() -> Path:
     return Path.home() / "Downloads"
 
 
+def _connect(
+    address: tuple[str, int], timeout: float, source_address: Any = None
+) -> socket.socket:
+    """Alterna IPv4 e IPv6. O Python tentaria todos os IPv6 antes, e em uma rede em
+    que eles não respondem a espera seria de minutos."""
+    found = socket.getaddrinfo(*address, type=socket.SOCK_STREAM)
+    ipv4 = [item for item in found if item[0] == socket.AF_INET]
+    others = [item for item in found if item[0] != socket.AF_INET]
+    options = [item for item in chain(*zip_longest(ipv4, others)) if item]
+
+    deadline = time.monotonic() + timeout
+    failure: OSError = TimeoutError("The site did not answer")
+    for family, kind, protocol, _, target in options:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        connection = socket.socket(family, kind, protocol)
+        try:
+            connection.settimeout(min(CONNECT_TIMEOUT_SECONDS, remaining))
+            if source_address:
+                connection.bind(source_address)
+            connection.connect(target)
+            connection.settimeout(timeout)
+            return connection
+        except OSError as error:
+            connection.close()
+            failure = error
+    raise failure
+
+
+class _Http(HTTPHandler):
+    def http_open(self, request: Request) -> HTTPResponse:
+        return self.do_open(_connection_of(HTTPConnection), request)
+
+
+class _Https(HTTPSHandler):
+    def https_open(self, request: Request) -> HTTPResponse:
+        return self.do_open(_connection_of(HTTPSConnection), request)
+
+
+def _connection_of(kind: type[HTTPConnection]) -> Any:
+    def create(host: str, **options: Any) -> HTTPConnection:
+        connection = kind(host, **options)
+        # O `http.client` não tem uma forma pública de trocar isto.
+        connection._create_connection = _connect  # type: ignore[attr-defined]
+        return connection
+
+    return create
+
+
+_opener = build_opener(_Http, _Https)
+
+
+def _is_page(response: HTTPResponse) -> bool:
+    """Um .html pedido pelo nome, ou que o site manda salvar, é um arquivo."""
+    if response.headers.get_content_type() not in ("text/html", "application/xhtml+xml"):
+        return False
+    if response.headers.get_content_disposition() == "attachment":
+        return False
+    path = urlsplit(response.url).path.lower()
+    return not path.endswith((".html", ".htm", ".xhtml"))
+
+
 def _download(url: str, folder: Path, cancelled: threading.Event) -> Path:
     # Vários sites recusam o agente padrão do Python.
     request = Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+    with _opener.open(request, timeout=TIMEOUT_SECONDS) as response:
         # Um redirecionamento do urllib também pode levar a ftp:.
         if not is_web_address(response.url):
             raise ValueError("The address redirects to something that is not a website")
+        if _is_page(response):
+            raise NotAFile
         name = safe_name(
             response.headers.get_filename() or unquote(urlsplit(response.url).path)
         )

@@ -1,5 +1,5 @@
 import {
-  AlarmClock,
+  Bell,
   BrainCircuit,
   Monitor,
   RectangleEllipsis,
@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 
 import { defineSettings, type SettingsSchema } from "@/core/settings/types";
-import { WINDOWS_SOUND } from "@/core/sounds";
+import { NO_SOUND, WINDOWS_SOUND } from "@/core/sounds";
 
 /**
  * ÚNICO arquivo de settings que muda de app pra app.
@@ -76,16 +76,58 @@ export const settingsSchema: SettingsSchema = defineSettings({
       ],
     },
     {
-      id: "reminders",
-      title: "settings.sections.reminders",
-      icon: AlarmClock,
+      id: "notifications",
+      title: "settings.sections.notifications",
+      description: "settings.notificationsDescription",
+      icon: Bell,
       fields: [
         {
           key: "reminderSound",
           type: "sound",
           label: "settings.reminderSound.label",
           description: "settings.reminderSound.description",
+          tone: "reminder",
           default: WINDOWS_SOUND,
+          platforms: ["desktop"],
+        },
+        {
+          key: "reminderNotification",
+          type: "toggle",
+          label: "settings.reminderNotification.label",
+          default: true,
+          platforms: ["desktop"],
+        },
+        {
+          key: "permissionSound",
+          type: "sound",
+          label: "settings.permissionSound.label",
+          description: "settings.permissionSound.description",
+          tone: "notification",
+          default: WINDOWS_SOUND,
+          platforms: ["desktop"],
+        },
+        {
+          key: "permissionNotification",
+          type: "toggle",
+          label: "settings.permissionNotification.label",
+          default: true,
+          platforms: ["desktop"],
+        },
+        // Desligado: a ilha já mostra a resposta, e um som a cada uma cansa.
+        {
+          key: "replySound",
+          type: "sound",
+          label: "settings.replySound.label",
+          description: "settings.replySound.description",
+          tone: "notification",
+          default: NO_SOUND,
+          platforms: ["desktop"],
+        },
+        {
+          key: "replyNotification",
+          type: "toggle",
+          label: "settings.replyNotification.label",
+          default: false,
           platforms: ["desktop"],
         },
       ],

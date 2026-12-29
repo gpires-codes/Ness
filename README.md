@@ -8,7 +8,8 @@ A desktop AI assistant for Windows, built with Tauri 2, React and Python. Chat w
 - **Saved conversations**: Ness opens where you stopped, with the earlier conversations in a sidebar. They stay only on your computer, as plain text in `%APPDATA%\com.pires.ness\conversations`. An anonymous conversation is never saved
 - **Island**: shows the conversation, takes messages and reports what Ness is doing. It hides behind fullscreen apps
 - **Actions**: opens websites and downloads files, always asking for permission first, with progress and a stop button
-- **Reminders and timers**: "remind me in 20 minutes" shows a countdown in the island, then a notification. You choose the sound, which also plays while an app is in fullscreen
+- **Reminders and timers**: "remind me in 20 minutes" shows a countdown in the island, then alerts you
+- **Notifications**: reminders always alert you, and requests for permission do when you are not looking at Ness. Finished replies and downloads can too. For each one, you choose the sound, which also plays while an app is in fullscreen, and whether Windows shows a notification
 - **Private keys**: API keys are stored in the system credential vault
 - Light, dark and system theme for the app, plus a glass theme for the island
 - English and Brazilian Portuguese

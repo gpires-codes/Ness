@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, e conversas salvas.
-- **Próximo passo:** a central de notificações (etapa 10), já aprovada pelo usuário. Antes, conferir se o PR da etapa 9 (`feat/conversations`) já entrou na `main`.
+- **Próximo passo:** a conferência final da central de notificações (etapa 10), com o instalador, na branch `feat/notifications`. Falta testar no app o aviso de resposta que falhou.
 
 ## Continuar em outro computador
 
@@ -23,7 +23,7 @@ Tudo o que é preciso está no GitHub. Antes de viajar, conferir se não ficou n
 
 A ilha só existe no Windows. No macOS e no Linux o código a deixa de fora, e o resto não foi testado.
 
-**O que não vai junto:** chaves de API, configurações do app, a conversa da Ness e as conversas com o Claude. Este arquivo substitui essas últimas, então **atualizá-lo ao fim de cada etapa**.
+**O que não vai junto:** chaves de API, configurações do app, as conversas e os lembretes da Ness, e as conversas com o Claude. Este arquivo substitui essas últimas, então **atualizá-lo ao fim de cada etapa**.
 
 **Forma de trabalho**
 - Uma branch por fase, a partir da `main` atualizada. Cada etapa vira um ou mais commits (em inglês, `feat(island): ...`), e o usuário testa no app antes da próxima.
@@ -270,9 +270,9 @@ Decidido durante a etapa:
 - [x] Trocar de conversa e conferir que a ilha acompanha
 - [x] `npm run installer` e repetir no app instalado, instalando por cima sem perder conversas nem lembretes
 
-### 10. Central de notificações: a fazer
+### 10. Central de notificações: em andamento
 
-Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois ou nada. Lembretes e pedidos de permissão passam a usá-la, e as extensões também, quando existirem. Ideia do usuário. Fazer na branch `feat/notifications`, a partir da `main` atualizada.
+Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois ou nada. Lembretes e pedidos de permissão passam a usá-la, e as extensões também, quando existirem. Ideia do usuário. Feita na branch `feat/notifications`.
 
 **Por que:** hoje cada aviso tem a sua regra em `Notifications.tsx`. O lembrete toca o som da Ness. O pedido de permissão só notifica com a janela escondida **e** a ilha desligada, e nunca toca o som da Ness: com a ilha ligada, dá para não perceber que ela está esperando.
 
@@ -282,45 +282,74 @@ Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois
 - **Em foco** quer dizer que a pessoa já vê o pedido: a janela principal em foco na página do chat, ou a ilha aberta. Nas Configurações o pedido não aparece, então ele avisa.
 - Fora de foco, o pedido toca um som curto e mostra uma notificação do Windows, também com a ilha ligada. Responder ao pedido para o som.
 - O lembrete continua como hoje: avisa sempre, com ou sem foco.
-- A seção "Lembretes" das configurações vira **"Notificações"**, com o som e um botão de ligar a notificação do Windows para cada tipo: lembrete, permissão, download e resposta. Os sons já escolhidos não se perdem.
+- A seção "Lembretes" das configurações vira **"Notificações"**, com o som e um botão de ligar a notificação do Windows para cada tipo: lembrete, permissão e resposta (o download usa a da resposta). Os sons já escolhidos não se perdem.
 - Em tela cheia e com o "Não incomodar", vale para todos a regra atual dos lembretes.
 - Um som por vez. O de um lembrete não é cortado por um pedido de permissão, que nesse caso só mostra a notificação.
-- **Download que termina ou falha** com a Ness fora de foco: avisa. Interromper pelo botão Parar não avisa.
+- **Download que termina ou falha** com a Ness fora de foco: avisa junto com a resposta, se o aviso dela estiver ligado. Interromper pelo botão Parar não avisa.
 - **Resposta pronta** com a Ness fora de foco: a pessoa escolhe nas configurações, e vem **desligado**. A ilha já mostra a resposta, e um som a cada uma cansa.
 
 **Como fazer**
 - **A central fica na janela principal**, que já recebe os lembretes e os pedidos, conhece as configurações e continua viva na bandeja. O Rust só toca o som e a API não muda.
-- **Quem avisa manda só dados:** `id`, `source` (de quem veio), `kind` (`permission`, `reminder`, `download` ou `reply`; as extensões ganham o delas na etapa 11), `title` e `text`. Quem avisa não escolhe som nem se notifica: isso é da central e das configurações. É a mesma ideia dos cartões da ilha.
-- **O estado é a lista dos avisos ativos**, e não uma chamada "toque agora". A central compara com a lista anterior: um `id` novo avisa uma vez, e um que saiu para o som que ele mesmo começou. É o que `Notifications.tsx` já faz com os lembretes.
+- **Quem avisa manda só dados:** `id`, `source` (de quem veio), `kind` (`permission`, `reminder` ou `reply`; as extensões ganham o delas na etapa 11), `title` e `text`. Quem avisa não escolhe som nem se notifica: isso é da central e das configurações. É a mesma ideia dos cartões da ilha.
+- **O estado é a lista dos avisos ativos**, e não uma chamada "toque agora". A central compara com a lista anterior: um `id` novo avisa uma vez, e um que saiu para o som que ele mesmo começou. É o que `Notifications.tsx` já faz com os lembretes. Download e resposta são momentos, e não algo ativo: decidir na etapa C por quanto tempo ficam na lista.
 - **A decisão é uma função pura** (aviso, foco, configurações, som em uso), para testar sem janela.
 - Um aviso `permission` só pode vir da própria Ness. Uma extensão nunca poderá criar um, ou imitaria um pedido de verdade.
 
 **Fica para quando houver extensões:** mostrar o nome da origem no aviso, silenciar uma origem e limitar quantos avisos ela pode mandar. O campo `source` já nasce agora para isso.
 
-#### Etapa A: central, com lembretes e permissões
-- [ ] `src/core/notices.ts`: tipos e a função que decide som e notificação
-- [ ] Trocar as regras de `Notifications.tsx` pela central, juntando os avisos de lembretes e de permissão
-- [ ] Saber se a janela principal ou a ilha estão em foco, e se a página é a do chat. Conferir se `core:default` já permite `is-focused`
-- [ ] `alert.rs`, `sounds.ts` e os comandos deixam de dizer "reminder". O "Padrão do Windows" passa a ser o som de cada tipo: o de lembrete ou o de notificação comum
-- [ ] Limite de tempo por tipo: 30 s no lembrete, como hoje, e poucos segundos na permissão, porque o arquivo pode ser uma música
-- [ ] Vários lembretes de uma vez continuam em uma notificação só
-- [ ] Testes: em foco, fora de foco, nas Configurações, ilha aberta, responder para o som, um aviso não corta o outro, não repetir
+#### Etapa A: central, com lembretes e permissões: concluída
+- [x] `src/core/notices.ts`: tipos e a função que decide som e notificação
+- [x] Trocar as regras de `Notifications.tsx` pela central, juntando os avisos de lembretes e de permissão
+- [x] Saber se a janela principal ou a ilha estão em foco, e se a página é a do chat
+- [x] `alert.rs`, `sounds.ts` e os comandos deixam de dizer "reminder". O "Padrão do Windows" passa a ser o som de cada tipo: o de lembrete ou o de notificação comum
+- [x] Limite de tempo por tipo: 30 s no lembrete, como hoje, e 5 s na permissão, porque o arquivo pode ser uma música
+- [x] Vários lembretes de uma vez continuam em uma notificação só
+- [x] Testes: em foco, fora de foco, nas Configurações, ilha aberta, responder para o som, um aviso não corta o outro, não repetir
+- [x] Testado em um navegador, com a API de verdade, um modelo falso e o Tauri imitado
+- [x] Testado no app pelo usuário
 
-#### Etapa B: configurações
-- [ ] Seção "Notificações", com som e notificação do Windows por tipo. Manter a chave `reminderSound`
-- [ ] Textos em pt-BR e en, e README
+Decidido durante a etapa:
+- O foco da janela principal vem de `document.hasFocus()`. O `isFocused` do Tauri não serve no Windows: a janela nativa perde o foco quando a página o recebe, e ele daria falso com a pessoa digitando.
+- Se a ilha está aberta, quem responde é o Rust (`is_island_open`), na hora de decidir. Um evento atrasado poderia deixar a janela principal achando que ela segue aberta, e calar os pedidos.
+- Um pedido visto em foco não avisa depois, se a pessoa sair sem responder.
+- O pedido só fica sem som enquanto o do lembrete toca de verdade. O Windows não informa quando o som padrão dele termina, então conta como 3 s.
+- Clicar na notificação leva também à página do chat: nas Configurações o pedido não aparece.
 
-#### Etapa C: downloads e respostas
-- [ ] Aviso ao terminar ou falhar um download, só fora de foco. Interromper pelo botão Parar não avisa
-- [ ] Aviso de resposta pronta, só fora de foco, com o começo do texto. Desligado por padrão
-- [ ] Um download e a resposta que vem logo depois dele não podem avisar duas vezes: com os dois ligados, vale o da resposta
-- [ ] Uma conversa anônima não mostra o texto na notificação, porque o Windows a guarda na central dele
+#### Etapa B: configurações: concluída
+- [x] Seção "Notificações", com som e notificação do Windows para lembrete e permissão. A chave `reminderSound` continua a mesma, e o som já escolhido não se perde
+- [x] Textos em pt-BR e en, e README
+- [x] Testado em um navegador: salvar, ouvir cada som, avisar conforme a escolha e restaurar os padrões
+- [x] Testado no app pelo usuário
+
+Decidido durante a etapa:
+- Os campos de download e resposta entram na etapa C, junto com os avisos deles: antes disso, não fariam nada.
+- Cada campo de som tem um `tone`: a prévia do "Padrão do Windows" toca o som daquele tipo.
+- Com a notificação de permissão desligada, um pedido que chega enquanto o som de um lembrete toca não avisa. É o preço de não cortar o lembrete.
+
+#### Etapa C: downloads e respostas: concluída
+- [x] Som e notificação de download e de resposta na seção "Notificações"
+- [x] Aviso ao terminar ou falhar um download, só fora de foco. Interromper pelo botão Parar não avisa
+- [x] Aviso de resposta pronta, só fora de foco, com o começo do texto. Desligado por padrão
+- [x] Um download e a resposta que vem logo depois dele não avisam duas vezes: com os dois ligados, vale o da resposta
+- [x] Uma conversa anônima não mostra o texto na notificação, porque o Windows a guarda na central dele
+- [x] Testado em um navegador, com downloads de verdade de um servidor local
+- [x] Testado no app pelo usuário
+- [x] Aviso quando a resposta falha, com o motivo. Pedido pelo usuário depois do teste; usa o som e a notificação da resposta pronta
+- [ ] Testar no app o aviso de falha
+
+Decidido durante a etapa:
+- **O download não tem opção nem aviso próprios.** Pedido pelo usuário depois de testar: ele usa o som e a notificação da resposta, que vem desligada. As linhas acima que falam dos dois separados descrevem a primeira versão.
+- Cada mensagem enviada gera no máximo um aviso, no fim: o texto da resposta, o erro, ou como foi o download, se a Ness não disser mais nada depois dele. Um erro depois de um download diz também como ele foi.
+- O aviso fica na lista até a próxima mensagem, a troca de conversa ou o Parar. Abrir uma conversa salva não avisa.
+- Só conta como resposta o texto depois da última ação: antes dela é "vou baixar".
+- Na conversa anônima, o endereço do pedido de permissão e o do download também não aparecem na notificação.
+- O fim da resposta vem da promessa do `sendMessage`, e não do `isLoading`: no começo de um envio, ele ainda está desligado e com o erro da resposta anterior, o que viraria um aviso falso.
 
 #### Conferência final
 - [ ] Pedido de permissão: com o chat em foco, nas Configurações, com outra janela na frente, minimizada e na bandeja
 - [ ] O mesmo com a ilha ligada e desligada, em tela cheia e com o "Não incomodar"
 - [ ] Um pedido de permissão enquanto um lembrete toca
-- [ ] Download e resposta longa, com outra janela na frente
+- [ ] Com o aviso de resposta ligado e outra janela na frente: resposta longa, download e resposta que falha
 - [ ] `npm run installer` e repetir no app instalado: no `tauri dev`, a notificação pode sair com o nome de outro programa
 
 ### 11. Extensões, agentes e automações: a planejar
@@ -357,6 +386,8 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 - Em `set_island_appearance` **a ordem importa**: ativar o desfoque e só depois desligar a moldura, o que mantém os 8px com a sombra leve.
 - No glass, a página não pinta fundo com borda dura: apareceria um contorno durante a animação.
 - A ilha usa `overflow-clip`, não `overflow-hidden`: com `hidden`, focar o campo rola o conteúdo e o "Ness" some e desce durante a animação.
+- Em `ChatMessageScroller.tsx`, só a última pergunta tem `scrollAnchor`. Com todas, a `@shadcn/react` 0.3.1 rolava ao topo da conversa quando a resposta tomava o lugar do "pensando", em uma conversa salva ou ao voltar das Configurações.
+- Downloads usam `_connect` (`actions/download.py`), que alterna IPv4 e IPv6. O padrão do Python tenta antes todos os IPv6, 30 s cada: em uma rede sem IPv6, o YouTube travava por minutos.
 - Para mostrar a ilha pelo Rust, usar `ShowWindow` com `SW_SHOWNOACTIVATE`; o `show()` do Tauri rouba o foco.
 - `check_screen` roda a cada 500 ms na thread principal: corrige posição e tamanho e procura tela cheia. Precisa continuar leve.
 - Tela cheia é a primeira janela comum, de frente para trás, que cobre o monitor inteiro. Janela maximizada com barra de título não conta (com a barra de tarefas oculta ela também cobre tudo), nem overlays, a área de trabalho ou janelas pequenas sempre no topo.
@@ -366,7 +397,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 
 | Arquivo | Papel |
 |---|---|
-| `src-tauri/src/island.rs` | Janelas, posição, animação, recorte, desfoque, tela cheia; comandos `set_island_expanded` e `set_island_appearance` |
+| `src-tauri/src/island.rs` | Janelas, posição, animação, recorte, desfoque, tela cheia; comandos `set_island_expanded`, `set_island_appearance` e `is_island_open` |
 | `src-tauri/src/lib.rs` | Cria a ilha, registra os comandos, encerra o app com a janela principal |
 | `src-tauri/Cargo.toml` | Crate `windows` |
 | `island.html`, `vite.config.ts` | Segunda página do build |
@@ -403,9 +434,16 @@ Lembretes:
 | `src/components/reminders/RemindersProvider.tsx` | Cópia dos lembretes na janela principal |
 | `src/components/reminders/DueReminders.tsx` | Vencidos acima do campo de mensagem |
 | `src/island/countdown.ts` | Formato da contagem |
-| `src/components/Notifications.tsx` | Decide quando notificar pelo Windows |
+
+Central de notificações:
+
+| Arquivo | Papel |
+|---|---|
+| `src/core/notices.ts` | A central: compara os avisos ativos e decide som e notificação |
+| `src/core/runNotice.ts` | Aviso da resposta à última mensagem: pronta, com erro ou só com um download |
+| `src/components/Notifications.tsx` | Junta todos os avisos, com as configurações e o foco |
 | `src/core/notifications.ts` | Envia a notificação e escuta o clique |
-| `src-tauri/src/alert.rs` | Toca o som do lembrete, respeitando o "Não incomodar" |
+| `src-tauri/src/alert.rs` | Toca o som dos avisos, respeitando o "Não incomodar" |
 | `src/core/sounds.ts`, `src/core/settings/ui/SoundControl.tsx` | Sons disponíveis e o campo das configurações |
 
 Conversas salvas:
@@ -435,6 +473,7 @@ Com o `tauri dev` aberto, salvar um arquivo Rust reinicia o app.
 
 ## Pendências
 - **Download bloqueia a conversa:** não dá para mandar outra mensagem até ele terminar.
+- **Vídeos do YouTube:** `download_file` só baixa arquivos; uma página é recusada, e a Ness explica. Quem decide é a ação, pela resposta do site, e não o modelo: com a recusa na descrição da ação, ele negava também links diretos de vídeo. Baixar vídeos pediria outra ação e uma ferramenta própria, a decidir com o usuário.
 - **API não volta sozinha:** se ela cair com o app aberto, é preciso reabrir a Ness.
 - **Instalador:** sem assinatura digital e sem atualização automática.
 - **Falta testar:** troca do monitor principal, jogos em tela cheia exclusiva, Windows 10, outro computador e iniciar com o Windows.

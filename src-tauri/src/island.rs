@@ -145,6 +145,13 @@ pub fn set_island_appearance(
     show(&window, &island, look)
 }
 
+/// Whether the user has the island open, with its contents in view.
+#[tauri::command]
+pub fn is_island_open(island: State<'_, Island>) -> bool {
+    let look = *lock(&island.look);
+    look.enabled && !look.fullscreen && *lock(&island.size) != COLLAPSED
+}
+
 fn show(window: &WebviewWindow, island: &Island, look: Look) -> tauri::Result<()> {
     let pane = HWND(island.pane as _);
     let page = window.hwnd()?;
@@ -286,10 +293,15 @@ fn animate(window: &WebviewWindow, island: &Island, id: u64, target: (f64, f64))
         }
         let progress = (started.elapsed().as_secs_f64() / ANIMATION.as_secs_f64()).min(1.0);
         let eased = 1.0 - (1.0 - progress).powi(5);
-        let size = (
-            from.0 + (target.0 - from.0) * eased,
-            from.1 + (target.1 - from.1) * eased,
-        );
+        // Rounding could leave the last size slightly off the target.
+        let size = if progress >= 1.0 {
+            target
+        } else {
+            (
+                from.0 + (target.0 - from.0) * eased,
+                from.1 + (target.1 - from.1) * eased,
+            )
+        };
         *lock(&island.size) = size;
         match screen_rect(window, size) {
             Ok(Some(rect)) => move_pane(HWND(island.pane as _), rect),

@@ -17,6 +17,7 @@ import {
   pickSoundFile,
   previewSound,
   soundFileName,
+  type Tone,
   WINDOWS_SOUND,
 } from "@/core/sounds";
 
@@ -28,10 +29,12 @@ const CHOOSE_FILE = "choose-file";
 export function SoundControl({
   id,
   value,
+  tone,
   onChange,
 }: {
   id: string;
   value: string;
+  tone: Tone;
   onChange: (sound: string) => void;
 }) {
   const { t } = useTranslation();
@@ -54,7 +57,7 @@ export function SoundControl({
 
   async function preview(sound: string): Promise<boolean> {
     setFailed(false);
-    const played = await previewSound(sound);
+    const played = await previewSound(sound, tone);
     setFailed(!played);
     return played;
   }

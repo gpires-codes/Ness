@@ -43,6 +43,7 @@ import {
 } from "@/core/conversations";
 import i18n from "@/core/i18n";
 import { openKV, type KV } from "@/core/platform";
+import type { Run } from "@/core/runNotice";
 
 const chatConnection = createChatConnection(`${API_BASE_URL}chat`, () =>
   i18n.t("chat.unknownError"),
@@ -80,6 +81,8 @@ interface ChatSession {
   confirmation: Confirmation | null;
   confirm: (id: string, approved: boolean) => Promise<void>;
   runningAction: RunningAction | null;
+  /** A última resposta pedida desde que a conversa abriu, se não foi parada. */
+  run: Run | null;
   /** Interrompe a resposta e a ação em andamento. */
   stop: () => void;
   models: ChatModel[];
@@ -136,6 +139,14 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
         setSaveError(storageMessage(i18n.t("chat.saveError"), error));
       },
     }),
+  );
+  /**
+   * A última mensagem enviada: quantas havia antes dela e se a resposta já
+   * acabou. O `isLoading` não serve: no começo de um envio ele ainda está
+   * desligado, com o erro da resposta anterior.
+   */
+  const [sent, setSent] = useState<{ start: number; isOver: boolean } | null>(
+    null,
   );
   const [models, setModels] = useState<ChatModel[]>([]);
   const [model, setModel] = useState("");
@@ -243,6 +254,16 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     saver.save(conversation.id, chat.messages, chat.isLoading);
   }, [conversation, chat.messages, chat.isLoading, saver]);
 
+  const run = useMemo<Run | null>(
+    () =>
+      sent && {
+        messages: chat.messages.slice(sent.start),
+        isOver: sent.isOver,
+        error: chat.error?.message,
+      },
+    [sent, chat.messages, chat.error],
+  );
+
   const chatTurns = useMemo<ChatTurn[]>(
     () =>
       chat.messages.flatMap((message) => {
@@ -299,7 +320,16 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     setRunningAction(null);
     setListError(null);
     changedRef.current = true;
-    await chat.sendMessage(content, { body: { model: selectedModel } });
+    const current = { start: chat.messages.length, isOver: false };
+    setSent(current);
+    try {
+      await chat.sendMessage(content, { body: { model: selectedModel } });
+    } finally {
+      // Se foi parada ou a conversa é outra, não há mais o que avisar.
+      setSent((latest) =>
+        latest === current ? { ...current, isOver: true } : latest,
+      );
+    }
   }
 
   useEffect(() => {
@@ -316,7 +346,13 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
 
   function showConversation(next: Conversation) {
     changedRef.current = false;
+    setSent(null);
     setConversation(next);
+  }
+
+  function stop() {
+    setSent(null);
+    chat.stop();
   }
 
   function newConversation({ anonymous } = { anonymous: false }) {
@@ -411,7 +447,8 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
         confirmation: pendingConfirmation,
         confirm,
         runningAction: currentAction,
-        stop: chat.stop,
+        run,
+        stop,
         models,
         model,
         draft,

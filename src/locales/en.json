@@ -52,6 +52,12 @@
     "cancel": "Cancel",
     "changeError": "Could not change the reminder."
   },
+  "notice": {
+    "downloadDone": "Download finished",
+    "downloadFailed": "The download failed",
+    "reply": "Ness replied",
+    "replyFailed": "The reply failed"
+  },
   "island": {
     "thinking": "Thinking…",
     "acting": "Working on it",
@@ -73,7 +79,7 @@
     "sections": {
       "general": "General",
       "island": "Island",
-      "reminders": "Reminders",
+      "notifications": "Notifications",
       "system": "System",
       "brain": "AI Providers"
     },
@@ -101,8 +107,21 @@
     },
     "reminderSound": {
       "label": "Reminder sound",
-      "description": "Also plays while an app is in fullscreen. A long file plays for up to 30 seconds."
+      "description": "A long file plays for up to 30 seconds."
     },
+    "reminderNotification": { "label": "Windows notification for reminders" },
+    "permissionSound": {
+      "label": "Permission request sound",
+      "description": "A long file plays for up to 5 seconds."
+    },
+    "permissionNotification": {
+      "label": "Windows notification for permission requests"
+    },
+    "replySound": {
+      "label": "Finished reply sound",
+      "description": "When a reply or a download finishes or fails."
+    },
+    "replyNotification": { "label": "Windows notification for replies" },
     "sound": {
       "windows": "Windows default",
       "alarm": "Alarm {{number}}",
@@ -112,6 +131,7 @@
       "play": "Listen",
       "error": "Could not play this sound."
     },
+    "notificationsDescription": "Reminders always alert you; everything else, only when you are not in the chat and the island is closed. The sounds also play while an app is in fullscreen.",
     "islandDescription": "A small window at the top of the screen that shows the conversation and takes messages.",
     "islandEnabled": { "label": "Show the island" },
     "islandTheme": { "app": "Same as the app", "glass": "Glass" },

@@ -52,6 +52,12 @@
     "cancel": "Cancelar",
     "changeError": "Não foi possível alterar o lembrete."
   },
+  "notice": {
+    "downloadDone": "Download concluído",
+    "downloadFailed": "O download falhou",
+    "reply": "A Ness respondeu",
+    "replyFailed": "A resposta falhou"
+  },
   "island": {
     "thinking": "Pensando…",
     "acting": "Executando uma ação",
@@ -73,7 +79,7 @@
     "sections": {
       "general": "Geral",
       "island": "Ilha",
-      "reminders": "Lembretes",
+      "notifications": "Notificações",
       "system": "Sistema",
       "brain": "Provedores de IA"
     },
@@ -101,8 +107,21 @@
     },
     "reminderSound": {
       "label": "Som do lembrete",
-      "description": "Toca também quando há algo em tela cheia. Um arquivo comprido toca por até 30 segundos."
+      "description": "Um arquivo comprido toca por até 30 segundos."
     },
+    "reminderNotification": { "label": "Notificação do Windows para lembretes" },
+    "permissionSound": {
+      "label": "Som do pedido de permissão",
+      "description": "Um arquivo comprido toca por até 5 segundos."
+    },
+    "permissionNotification": {
+      "label": "Notificação do Windows para pedidos de permissão"
+    },
+    "replySound": {
+      "label": "Som da resposta pronta",
+      "description": "Quando uma resposta ou um download termina ou falha."
+    },
+    "replyNotification": { "label": "Notificação do Windows para respostas" },
     "sound": {
       "windows": "Padrão do Windows",
       "alarm": "Alarme {{number}}",
@@ -112,6 +131,7 @@
       "play": "Ouvir",
       "error": "Não foi possível tocar este som."
     },
+    "notificationsDescription": "Os lembretes avisam sempre; o resto, só quando você não está no chat nem com a ilha aberta. Os sons tocam também quando há algo em tela cheia.",
     "islandDescription": "Janela pequena no topo da tela que mostra a conversa e recebe mensagens.",
     "islandEnabled": { "label": "Mostrar a ilha" },
     "islandTheme": { "app": "Igual ao app", "glass": "Vidro" },

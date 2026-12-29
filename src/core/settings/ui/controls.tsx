@@ -70,7 +70,14 @@ export function Control({ field, id, value, onChange }: CtlProps<Field>) {
     case "secret":
       return <SecretControl field={field} id={id} />;
     case "sound":
-      return <SoundControl id={id} value={String(value)} onChange={onChange} />;
+      return (
+        <SoundControl
+          id={id}
+          value={String(value)}
+          tone={field.tone}
+          onChange={onChange}
+        />
+      );
     case "number":
       return (
         <NumberInput field={field} id={id} value={value} onChange={onChange} />

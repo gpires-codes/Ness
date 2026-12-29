@@ -1,5 +1,7 @@
 import { LucideIcon } from "lucide-react";
 
+import type { Tone } from "@/core/sounds";
+
 export type PlatformKind = "desktop" | "mobile";
 export type Values = Record<string, unknown>;
 export type Option = { value: string; label: string };
@@ -44,7 +46,11 @@ export type PathField = FieldBase & {
   directory?: boolean;
 };
 /** Um som do Windows ou um arquivo do usuário; ver `src/core/sounds.ts`. */
-export type SoundField = FieldBase & { type: "sound"; default: string };
+export type SoundField = FieldBase & {
+  type: "sound";
+  default: string;
+  tone: Tone;
+};
 
 export type Field =
   | ToggleField
