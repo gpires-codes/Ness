@@ -54,11 +54,13 @@ export function ChatMessageScroller({
             className={cn("app-scrollbar scroll-fade-8")}
           >
             <MessageScrollerContent>
-              {messages.map((message) => (
+              {messages.map((message, index) => (
                 <MessageScrollerItem
                   key={message.id}
                   messageId={message.id}
-                  scrollAnchor={message.role === "user"}
+                  // Só a última: a biblioteca rola até a primeira que ainda não
+                  // conhece, e em uma conversa salva seria a do topo.
+                  scrollAnchor={index === lastUserIndex}
                 >
                   {message.content ? (
                     <Message
