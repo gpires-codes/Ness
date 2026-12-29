@@ -5,7 +5,6 @@ Tudo aqui roda na thread do servidor, sem travas: chamar só de código async.
 
 import asyncio
 import logging
-import os
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
@@ -14,6 +13,8 @@ from typing import Literal
 from uuid import uuid4
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, TypeAdapter
+
+from ness_api.core.storage import set_aside, write_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -62,18 +63,9 @@ class Reminders:
             return
         except (OSError, ValueError):
             logger.exception("Could not read the reminders")
-            self._set_aside(path)
+            self._file_is_safe = set_aside(path, self.now())
             return
         self._items = {reminder.id: reminder for reminder in saved}
-
-    def _set_aside(self, path: Path) -> None:
-        copy = path.with_name(f"{path.stem}.corrupt-{self.now():%Y%m%d-%H%M%S}.json")
-        try:
-            os.replace(path, copy)
-        except OSError:
-            # O arquivo continua lá: salvar por cima apagaria os lembretes dele.
-            logger.exception("Could not set the unreadable reminders aside")
-            self._file_is_safe = False
 
     def all(self) -> list[Reminder]:
         return sorted(self._items.values(), key=lambda reminder: reminder.due_at)
@@ -174,13 +166,9 @@ class Reminders:
             return
         if not self._file_is_safe:
             raise OSError("The saved reminders could not be read")
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self._path.with_suffix(".tmp")
-        with temporary.open("wb") as file:
-            file.write(_reminder_list.dump_json(list(items.values()), indent=2))
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(temporary, self._path)
+        write_atomic(
+            self._path, _reminder_list.dump_json(list(items.values()), indent=2)
+        )
 
 
 reminders = Reminders()
