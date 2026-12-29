@@ -2,8 +2,8 @@
 
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
-- **Situação:** ilha, ações com permissão e progresso, instalador para Windows, e lembretes e timers concluídos.
-- **Próximo passo:** salvar a conversa (etapa 9), só falta a conferência final da etapa 9, no app. Depois, push e PR.
+- **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, e conversas salvas.
+- **Próximo passo:** a conferência final da etapa 9 no app instalado, push e PR. Depois, a central de notificações (etapa 10), cujo comportamento ainda precisa da aprovação do usuário.
 
 ## Continuar em outro computador
 
@@ -32,7 +32,7 @@ A ilha só existe no Windows. No macOS e no Linux o código a deixa de fora, e o
 - Rodar todas as verificações da seção "Comandos" antes de cada commit.
 - Não usar as chaves reais em testes automáticos: trocar o brain por um falso.
 
-**Para começar no Claude Code:** "Lê o PLAN.md e continua a etapa 9, salvar a conversa".
+**Para começar no Claude Code:** "Lê o PLAN.md e continua do próximo passo".
 
 ## Etapas
 
@@ -249,12 +249,12 @@ Decidido durante a etapa:
 - Uma mensagem enviada antes de a conversa abrir aparece na hora e espera a vez.
 - Falha ao abrir ou salvar aparece só na janela principal.
 
-#### Etapa C: lista de conversas: feita, falta o usuário testar
+#### Etapa C: lista de conversas: concluída
 - [x] Barra lateral recolhível na página do chat, escolha do usuário: abrir, apagar com confirmação e indicar a atual
 - [x] Apagar a conversa aberta leva para uma nova
 - [x] Conversa anônima, e o texto sobre onde as salvas ficam, no rodapé da barra
 - [x] Atualizar o README
-- [x] Testado em um navegador, com a API de verdade e um modelo falso
+- [x] Testado em um navegador, com a API de verdade e um modelo falso, e no `tauri dev` pelo usuário
 
 Decidido durante a etapa:
 - A barra lembra se estava aberta (`localStorage`). Com menos de 768 px de largura, começa fechada e cobre o chat; escolher uma conversa a fecha.
@@ -265,10 +265,71 @@ Decidido durante a etapa:
 
 #### Conferência final
 - [ ] Conversar, sair pela bandeja, abrir e continuar a conversa
-- [ ] Matar a Ness no meio de uma resposta e abrir de novo
-- [ ] Mandar mensagem pela ilha logo depois de abrir o app
-- [ ] Trocar de conversa e conferir que a ilha acompanha
+- [x] Matar a Ness no meio de uma resposta e abrir de novo
+- [x] Mandar mensagem pela ilha logo depois de abrir o app
+- [x] Trocar de conversa e conferir que a ilha acompanha
 - [ ] `npm run installer` e repetir no app instalado, instalando por cima sem perder conversas nem lembretes
+
+### 10. Central de notificações: a fazer
+
+Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois ou nada. Lembretes e pedidos de permissão passam a usá-la, e as extensões também, quando existirem. Ideia do usuário. Fazer na branch `feat/notifications`, a partir da `main` atualizada.
+
+**Por que:** hoje cada aviso tem a sua regra em `Notifications.tsx`. O lembrete toca o som da Ness. O pedido de permissão só notifica com a janela escondida **e** a ilha desligada, e nunca toca o som da Ness: com a ilha ligada, dá para não perceber que ela está esperando.
+
+**Já decidido com o usuário**
+- A central é parte do **núcleo**, e não uma extensão: desligar ou quebrar uma extensão não pode deixar a pessoa sem lembretes nem pedidos de permissão.
+- Um pedido de permissão faz barulho **só quando a Ness não está em foco**.
+
+**Comportamento proposto: confirmar com o usuário antes de começar**
+- **Em foco** quer dizer que a pessoa já vê o pedido: a janela principal em foco na página do chat, ou a ilha aberta. Nas Configurações o pedido não aparece, então ele avisa.
+- Fora de foco, o pedido toca um som curto e mostra uma notificação do Windows, também com a ilha ligada. Responder ao pedido para o som.
+- O lembrete continua como hoje: avisa sempre, com ou sem foco.
+- A seção "Lembretes" das configurações vira **"Notificações"**, com o som e um botão de ligar a notificação do Windows para cada tipo. Os sons já escolhidos não se perdem.
+- Em tela cheia e com o "Não incomodar", vale para todos a regra atual dos lembretes.
+- Um som por vez. O de um lembrete não é cortado por um pedido de permissão, que nesse caso só mostra a notificação.
+
+Decisões que faltam:
+1. Avisar também quando um **download termina** ou falha com a Ness fora de foco? Recomendado: sim, porque ele pode demorar e a pessoa vai fazer outra coisa.
+2. Avisar quando uma **resposta fica pronta** fora de foco? Recomendado: não nesta versão. A ilha já mostra, e tocar a cada resposta cansa.
+
+**Como fazer**
+- **A central fica na janela principal**, que já recebe os lembretes e os pedidos, conhece as configurações e continua viva na bandeja. O Rust só toca o som e a API não muda.
+- **Quem avisa manda só dados:** `id`, `source` (de quem veio), `kind` (`permission`, `reminder` ou `info`), `title` e `text`. Quem avisa não escolhe som nem se notifica: isso é da central e das configurações. É a mesma ideia dos cartões da ilha.
+- **O estado é a lista dos avisos ativos**, e não uma chamada "toque agora". A central compara com a lista anterior: um `id` novo avisa uma vez, e um que saiu para o som que ele mesmo começou. É o que `Notifications.tsx` já faz com os lembretes.
+- **A decisão é uma função pura** (aviso, foco, configurações, som em uso), para testar sem janela.
+- Um aviso `permission` só pode vir da própria Ness. Uma extensão nunca poderá criar um, ou imitaria um pedido de verdade.
+
+**Fica para quando houver extensões:** mostrar o nome da origem no aviso, silenciar uma origem e limitar quantos avisos ela pode mandar. O campo `source` já nasce agora para isso.
+
+#### Etapa A: central, com lembretes e permissões
+- [ ] `src/core/notices.ts`: tipos e a função que decide som e notificação
+- [ ] Trocar as regras de `Notifications.tsx` pela central, juntando os avisos de lembretes e de permissão
+- [ ] Saber se a janela principal ou a ilha estão em foco, e se a página é a do chat. Conferir se `core:default` já permite `is-focused`
+- [ ] `alert.rs`, `sounds.ts` e os comandos deixam de dizer "reminder". O "Padrão do Windows" passa a ser o som de cada tipo: o de lembrete ou o de notificação comum
+- [ ] Limite de tempo por tipo: 30 s no lembrete, como hoje, e poucos segundos na permissão, porque o arquivo pode ser uma música
+- [ ] Vários lembretes de uma vez continuam em uma notificação só
+- [ ] Testes: em foco, fora de foco, nas Configurações, ilha aberta, responder para o som, um aviso não corta o outro, não repetir
+
+#### Etapa B: configurações
+- [ ] Seção "Notificações", com som e notificação do Windows por tipo. Manter a chave `reminderSound`
+- [ ] Textos em pt-BR e en, e README
+
+#### Etapa C: fim de um download, se aprovada
+- [ ] Aviso `info` ao terminar ou falhar, só fora de foco. Interromper pelo botão Parar não avisa
+
+#### Conferência final
+- [ ] Pedido de permissão: com o chat em foco, nas Configurações, com outra janela na frente, minimizada e na bandeja
+- [ ] O mesmo com a ilha ligada e desligada, em tela cheia e com o "Não incomodar"
+- [ ] Um pedido de permissão enquanto um lembrete toca
+- [ ] `npm run installer` e repetir no app instalado: no `tauri dev`, a notificação pode sair com o nome de outro programa
+
+### 11. Extensões, agentes e automações: a planejar
+
+Poder acrescentar à Ness ações, agentes, automações e personalizações. Precisa de um plano próprio, a discutir com o usuário depois da etapa 10.
+
+O que já existe para isso: o registro de ações (`actions/sdk.py`), a confirmação, os cartões da ilha só com dados e, depois da etapa 10, a central de notificações.
+
+O que decidir primeiro: o que uma extensão pode fazer, se o código dela roda isolado, que permissões ela pede ao instalar e de onde ela vem. Hoje uma ação roda dentro da API, com acesso a tudo que a pessoa tem no computador.
 
 ### Fora desta versão
 Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
@@ -280,7 +341,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 - Usa a **mesma conversa** da janela principal.
 - Cantos de **8px iguais em todos os temas**, sem borda no dark e no light, sombra leve no glass.
 - Windows primeiro.
-- Ordem geral: ilha, depois ações da Ness (ligar o Orchestrator ao chat), depois extensões.
+- Ordem geral: ilha, ações da Ness (ligar o Orchestrator ao chat), lembretes, conversas salvas, central de notificações, e só então extensões.
 
 **Técnica**
 - **A janela principal é a dona do chat** (`ChatSessionProvider`). A ilha é só uma visão remota, sem segundo `useChat` nem token da API.
