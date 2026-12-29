@@ -2,8 +2,8 @@
 
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
-- **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, e conversas salvas.
-- **Próximo passo:** a conferência final da central de notificações (etapa 10), com o instalador, na branch `feat/notifications`. Falta testar no app o aviso de resposta que falhou.
+- **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
+- **Próximo passo:** planejar com o usuário a etapa 11 (extensões, agentes e automações). Ainda não há código nem branch dela.
 
 ## Continuar em outro computador
 
@@ -270,7 +270,7 @@ Decidido durante a etapa:
 - [x] Trocar de conversa e conferir que a ilha acompanha
 - [x] `npm run installer` e repetir no app instalado, instalando por cima sem perder conversas nem lembretes
 
-### 10. Central de notificações: em andamento
+### 10. Central de notificações: concluída
 
 Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois ou nada. Lembretes e pedidos de permissão passam a usá-la, e as extensões também, quando existirem. Ideia do usuário. Feita na branch `feat/notifications`.
 
@@ -335,7 +335,7 @@ Decidido durante a etapa:
 - [x] Testado em um navegador, com downloads de verdade de um servidor local
 - [x] Testado no app pelo usuário
 - [x] Aviso quando a resposta falha, com o motivo. Pedido pelo usuário depois do teste; usa o som e a notificação da resposta pronta
-- [ ] Testar no app o aviso de falha
+- [x] Testado no app o aviso de falha
 
 Decidido durante a etapa:
 - **O download não tem opção nem aviso próprios.** Pedido pelo usuário depois de testar: ele usa o som e a notificação da resposta, que vem desligada. As linhas acima que falam dos dois separados descrevem a primeira versão.
@@ -346,11 +346,25 @@ Decidido durante a etapa:
 - O fim da resposta vem da promessa do `sendMessage`, e não do `isLoading`: no começo de um envio, ele ainda está desligado e com o erro da resposta anterior, o que viraria um aviso falso.
 
 #### Conferência final
-- [ ] Pedido de permissão: com o chat em foco, nas Configurações, com outra janela na frente, minimizada e na bandeja
-- [ ] O mesmo com a ilha ligada e desligada, em tela cheia e com o "Não incomodar"
-- [ ] Um pedido de permissão enquanto um lembrete toca
-- [ ] Com o aviso de resposta ligado e outra janela na frente: resposta longa, download e resposta que falha
-- [ ] `npm run installer` e repetir no app instalado: no `tauri dev`, a notificação pode sair com o nome de outro programa
+- [x] Pedido de permissão: com o chat em foco, nas Configurações, com outra janela na frente, minimizada e na bandeja
+- [x] O mesmo com a ilha ligada e desligada, em tela cheia e com o "Não incomodar"
+- [x] Um pedido de permissão enquanto um lembrete toca
+- [x] Com o aviso de resposta ligado e outra janela na frente: resposta longa, download e resposta que falha
+- [x] `npm run installer` e repetir no app instalado: no `tauri dev`, a notificação pode sair com o nome de outro programa
+
+### Abertura mais rápida: concluída
+
+A API levava uns 7 s para abrir, quase tudo carregando as bibliotecas da OpenAI e da Anthropic, mesmo sem usá-las.
+
+- [x] Cada biblioteca só carrega quando precisa (`_load_brain` em `brain/factory.py`)
+- [x] Logo depois de abrir, a API carrega em segundo plano as dos provedores com chave, para a primeira mensagem não esperar. Salvar uma chave também carrega a dela
+- [x] Uma mensagem enviada antes disso espera sem parar o resto da API, como os lembretes
+- [x] Testado no app pelo usuário
+
+Cuidados:
+- Um import de `openai` ou `anthropic` no topo de qualquer arquivo carregado ao abrir desfaz tudo; um teste confere.
+- As duas carregam uma por vez, porque dividem módulos.
+- Medido em 29/12/2026 com a API empacotada: de 7,3 s para menos de 2 s até abrir. A biblioteca da Anthropic é a mais lenta, uns 8 s no modo de desenvolvimento.
 
 ### 11. Extensões, agentes e automações: a planejar
 

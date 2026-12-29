@@ -15,6 +15,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import JSONResponse, Response
 
 from ness_api.actions.builtin import register_builtin_actions
+from ness_api.brain.factory import preload_configured_brains
 from ness_api.core.conversations import conversations
 from ness_api.core.reminders import reminders
 from ness_api.routes import router as api_router
@@ -124,6 +125,7 @@ def start():
     # porta já é nossa ao ser anunciada: nenhum programa pode ocupá-la antes.
     listener = socket.create_server((host, port))
     print(f"NESS_PORT={listener.getsockname()[1]}", flush=True)
+    preload_configured_brains()
     uvicorn.Server(uvicorn.Config(app)).run(sockets=[listener])
 
 
