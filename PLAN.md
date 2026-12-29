@@ -386,6 +386,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 - Em `set_island_appearance` **a ordem importa**: ativar o desfoque e só depois desligar a moldura, o que mantém os 8px com a sombra leve.
 - No glass, a página não pinta fundo com borda dura: apareceria um contorno durante a animação.
 - A ilha usa `overflow-clip`, não `overflow-hidden`: com `hidden`, focar o campo rola o conteúdo e o "Ness" some e desce durante a animação.
+- Em `ChatMessageScroller.tsx`, só a última pergunta tem `scrollAnchor`. Com todas, a `@shadcn/react` 0.3.1 rolava ao topo da conversa quando a resposta tomava o lugar do "pensando", em uma conversa salva ou ao voltar das Configurações.
 - Downloads usam `_connect` (`actions/download.py`), que alterna IPv4 e IPv6. O padrão do Python tenta antes todos os IPv6, 30 s cada: em uma rede sem IPv6, o YouTube travava por minutos.
 - Para mostrar a ilha pelo Rust, usar `ShowWindow` com `SW_SHOWNOACTIVATE`; o `show()` do Tauri rouba o foco.
 - `check_screen` roda a cada 500 ms na thread principal: corrige posição e tamanho e procura tela cheia. Precisa continuar leve.
@@ -472,7 +473,7 @@ Com o `tauri dev` aberto, salvar um arquivo Rust reinicia o app.
 
 ## Pendências
 - **Download bloqueia a conversa:** não dá para mandar outra mensagem até ele terminar.
-- **Vídeos do YouTube:** `download_file` só baixa arquivos; uma página é recusada, e a Ness explica. Baixar vídeos pediria outra ação e uma ferramenta própria, a decidir com o usuário.
+- **Vídeos do YouTube:** `download_file` só baixa arquivos; uma página é recusada, e a Ness explica. Quem decide é a ação, pela resposta do site, e não o modelo: com a recusa na descrição da ação, ele negava também links diretos de vídeo. Baixar vídeos pediria outra ação e uma ferramenta própria, a decidir com o usuário.
 - **API não volta sozinha:** se ela cair com o app aberto, é preciso reabrir a Ness.
 - **Instalador:** sem assinatura digital e sem atualização automática.
 - **Falta testar:** troca do monitor principal, jogos em tela cheia exclusiva, Windows 10, outro computador e iniciar com o Windows.
