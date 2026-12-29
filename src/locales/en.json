@@ -5,6 +5,10 @@
     "model": "Model",
     "placeholder": "Type your message…",
     "stop": "Stop",
+    "new": "New conversation",
+    "interrupted": "Reply interrupted: Ness was closed before it finished.",
+    "openError": "Could not open the last conversation.",
+    "saveError": "The conversation is not being saved.",
     "action": {
       "done": "{{action}}: done.",
       "denied": "{{action}}: not allowed.",

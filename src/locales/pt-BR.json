@@ -5,6 +5,10 @@
     "model": "Modelo",
     "placeholder": "Digite sua mensagem…",
     "stop": "Parar",
+    "new": "Nova conversa",
+    "interrupted": "Resposta interrompida: a Ness foi fechada antes do fim.",
+    "openError": "Não foi possível abrir a última conversa.",
+    "saveError": "A conversa não está sendo salva.",
     "action": {
       "done": "{{action}}: feito.",
       "denied": "{{action}}: não autorizado.",

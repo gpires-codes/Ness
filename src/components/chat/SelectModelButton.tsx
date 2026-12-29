@@ -24,7 +24,7 @@ export function SelectModelButton({
   const tr = useTr();
 
   return (
-    <div className="mb-2 flex justify-end">
+    <div className="w-full min-w-0 sm:w-64">
       <Select
         value={model}
         onValueChange={(value) => {
@@ -34,7 +34,7 @@ export function SelectModelButton({
         }}
         disabled={disabled}
       >
-        <SelectTrigger className="w-full sm:w-64" aria-label={tr("chat.model")}>
+        <SelectTrigger className="w-full" aria-label={tr("chat.model")}>
           {models.find((option) => option.id === model)?.label ?? model}
         </SelectTrigger>
         <SelectContent>
