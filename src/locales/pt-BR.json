@@ -7,7 +7,7 @@
     "stop": "Parar",
     "new": "Nova conversa",
     "interrupted": "Resposta interrompida: a Ness foi fechada antes do fim.",
-    "openError": "Não foi possível abrir a última conversa.",
+    "openError": "Não foi possível abrir a conversa.",
     "saveError": "A conversa não está sendo salva.",
     "action": {
       "done": "{{action}}: feito.",
@@ -16,6 +16,17 @@
       "unavailable": "{{action}}: ainda não disponível."
     },
     "unknownError": "Não foi possível enviar a mensagem."
+  },
+  "conversations": {
+    "title": "Conversas",
+    "show": "Mostrar conversas",
+    "hide": "Esconder conversas",
+    "empty": "Nenhuma conversa salva.",
+    "notSaving": "As conversas não estão sendo salvas.",
+    "untitled": "Sem título",
+    "remove": "Apagar",
+    "confirmRemove": "Apagar?",
+    "removeError": "Não foi possível apagar a conversa."
   },
   "confirmation": {
     "title": "{{action}}?",
@@ -96,6 +107,11 @@
       "files": "Sons",
       "play": "Ouvir",
       "error": "Não foi possível tocar este som."
+    },
+    "conversationsDescription": "As conversas ficam só neste computador, em texto comum e sem senha: quem usa sua conta do Windows consegue ler.",
+    "saveConversations": {
+      "label": "Salvar conversas",
+      "description": "Desligar não apaga as que já foram salvas. Uma conversa que teve mensagens com a opção desligada continua sem salvar, mesmo ao religar."
     },
     "islandDescription": "Janela pequena no topo da tela que mostra a conversa e recebe mensagens.",
     "islandEnabled": { "label": "Mostrar a ilha" },

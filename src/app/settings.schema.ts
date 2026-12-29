@@ -1,6 +1,7 @@
 import {
   AlarmClock,
   BrainCircuit,
+  MessagesSquare,
   Monitor,
   RectangleEllipsis,
   SlidersHorizontal,
@@ -43,6 +44,21 @@ export const settingsSchema: SettingsSchema = defineSettings({
             { value: "pt-BR", label: "Português (Brasil)" },
             { value: "en", label: "English" },
           ],
+        },
+      ],
+    },
+    {
+      id: "conversations",
+      title: "conversations.title",
+      description: "settings.conversationsDescription",
+      icon: MessagesSquare,
+      fields: [
+        {
+          key: "saveConversations",
+          type: "toggle",
+          label: "settings.saveConversations.label",
+          description: "settings.saveConversations.description",
+          default: true,
         },
       ],
     },

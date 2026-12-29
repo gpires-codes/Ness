@@ -7,7 +7,7 @@
     "stop": "Stop",
     "new": "New conversation",
     "interrupted": "Reply interrupted: Ness was closed before it finished.",
-    "openError": "Could not open the last conversation.",
+    "openError": "Could not open the conversation.",
     "saveError": "The conversation is not being saved.",
     "action": {
       "done": "{{action}}: done.",
@@ -16,6 +16,17 @@
       "unavailable": "{{action}}: not available yet."
     },
     "unknownError": "Could not send the message."
+  },
+  "conversations": {
+    "title": "Conversations",
+    "show": "Show conversations",
+    "hide": "Hide conversations",
+    "empty": "No saved conversations.",
+    "notSaving": "Conversations are not being saved.",
+    "untitled": "Untitled",
+    "remove": "Delete",
+    "confirmRemove": "Delete?",
+    "removeError": "Could not delete the conversation."
   },
   "confirmation": {
     "title": "{{action}}?",
@@ -96,6 +107,11 @@
       "files": "Sounds",
       "play": "Listen",
       "error": "Could not play this sound."
+    },
+    "conversationsDescription": "Conversations stay only on this computer, as plain text and without a password: anyone using your Windows account can read them.",
+    "saveConversations": {
+      "label": "Save conversations",
+      "description": "Turning this off does not delete the ones already saved. A conversation that had messages while it was off stays unsaved, even after turning it back on."
     },
     "islandDescription": "A small window at the top of the screen that shows the conversation and takes messages.",
     "islandEnabled": { "label": "Show the island" },

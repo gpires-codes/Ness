@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "./api";
 import {
-  createConversationSaver,
+  createConversationSaver as createSaver,
+  deleteConversation,
   listConversations,
   readConversation,
   wasInterrupted,
@@ -20,7 +21,7 @@ const said = (text: string, role: UIMessage["role"] = "user"): UIMessage => ({
   role,
   parts: [{ type: "text", content: text }],
 });
-const ok = () => new Response("{}");
+const ok = () => Response.json({ id: ID, title: "Oi" });
 const failure = (status: number, detail = "sem espaço") =>
   new Response(JSON.stringify({ detail }), { status });
 
@@ -30,6 +31,11 @@ const saves = () =>
     const last = JSON.parse(String(init?.body)).messages.at(-1);
     return [path, last.id, wasInterrupted(last)];
   });
+/** Só o `save`, para os testes que não olham o resto. */
+const createConversationSaver = (
+  onError: (error: unknown) => void,
+  onSaved = vi.fn(),
+) => createSaver({ onSaved, onError }).save;
 const wait = (time: number) => vi.advanceTimersByTimeAsync(time);
 
 beforeEach(() => {
@@ -82,6 +88,17 @@ describe("reading", () => {
     );
 
     await expect(readConversation(ID)).rejects.toThrow();
+  });
+});
+
+describe("deleteConversation", () => {
+  it("accepts one that is already gone, but not a failure", async () => {
+    mockedApiFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await deleteConversation(ID);
+    mockedApiFetch.mockResolvedValueOnce(failure(404));
+    await deleteConversation(ID);
+    mockedApiFetch.mockResolvedValueOnce(failure(503, "em uso"));
+    await expect(deleteConversation(ID)).rejects.toThrow("em uso");
   });
 });
 
@@ -169,20 +186,65 @@ describe("createConversationSaver", () => {
   });
 
   it("reports a failure and tries again until it works", async () => {
-    const onResult = vi.fn();
+    const onError = vi.fn();
+    const onSaved = vi.fn();
     mockedApiFetch.mockImplementationOnce(async () => failure(503));
     mockedApiFetch.mockRejectedValueOnce(new Error("offline"));
-    createConversationSaver(onResult)(ID, [said("a")], false);
+    createConversationSaver(onError, onSaved)(ID, [said("a")], false);
     await wait(0);
-    expect(onResult.mock.lastCall?.[0].message).toBe("sem espaço");
+    expect(onError.mock.lastCall?.[0].reason).toBe("sem espaço");
 
     await wait(5_000);
-    expect(onResult.mock.lastCall?.[0].message).toBe("offline");
+    expect(onError.mock.lastCall?.[0].message).toBe("offline");
+    expect(onSaved).not.toHaveBeenCalled();
 
     await wait(5_000);
-    expect(onResult.mock.lastCall).toEqual([null]);
+    expect(onSaved.mock.calls).toEqual([[{ id: ID, title: "Oi" }]]);
     await wait(60_000);
     expect(saves()).toHaveLength(3);
+  });
+
+  it("knows what has not reached the file yet", async () => {
+    mockedApiFetch.mockImplementationOnce(async () => failure(503));
+    const saver = createSaver({ onSaved: vi.fn(), onError: vi.fn() });
+    saver.save(ID, [said("a")], false);
+    expect(saver.unsaved(ID)).toEqual([said("a")]);
+
+    await wait(0);
+    expect(saver.unsaved(ID)).toEqual([said("a")]);
+    expect(saver.unsaved(OTHER)).toBeUndefined();
+
+    await wait(5_000);
+    expect(saver.unsaved(ID)).toBeUndefined();
+  });
+
+  it("stops at once when the conversation is removed", async () => {
+    let finish!: (response: Response) => void;
+    mockedApiFetch.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    const onSaved = vi.fn();
+    const onError = vi.fn();
+    const saver = createSaver({ onSaved, onError });
+    saver.save(ID, [said("a")], false);
+    saver.save(ID, [said("ab")], false);
+    saver.forget(ID);
+    finish(ok());
+    await wait(60_000);
+
+    expect(saves()).toHaveLength(1);
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("does not complain about a conversation removed during the save", async () => {
+    const onError = vi.fn();
+    mockedApiFetch.mockImplementation(async () => failure(404));
+    createConversationSaver(onError)(ID, [said("a")], false);
+    await wait(60_000);
+
+    expect(saves()).toHaveLength(1);
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it("keeps the newest version when an older one fails", async () => {
