@@ -107,6 +107,10 @@ class Conversations:
                 return self._read(self._path(self._folder, conversation_id))
             except FileNotFoundError:
                 return None
+            except UnreadableConversation:
+                if self._summaries is not None:
+                    self._summaries.pop(conversation_id, None)
+                raise
 
     def save(
         self, conversation_id: UUID, messages: list[Message]

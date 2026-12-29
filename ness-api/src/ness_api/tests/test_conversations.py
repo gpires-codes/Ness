@@ -197,6 +197,18 @@ def test_reading_an_unreadable_file_says_so(store, folder):
     assert len(list(folder.glob(f"{broken}.corrupt-*.json"))) == 1
 
 
+def test_a_file_that_broke_with_the_app_open_leaves_the_list(store, folder):
+    broken = uuid4()
+    store.save(broken, [said("bolo")])
+    store.save(uuid4(), [said("chá")])
+    (folder / f"{broken}.json").write_bytes(b"[{")
+
+    with pytest.raises(UnreadableConversation):
+        store.get(broken)
+
+    assert titles(store) == ["chá"]
+
+
 def test_never_overwrites_an_unreadable_file_it_could_not_move(
     store, folder, monkeypatch
 ):
