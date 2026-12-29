@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, e lembretes e timers concluídos.
-- **Próximo passo:** salvar a conversa (etapa 9), a partir da etapa C: lista de conversas. Falta o usuário testar a etapa B no app.
+- **Próximo passo:** salvar a conversa (etapa 9), só falta a conferência final da etapa 9, no app. Depois, push e PR.
 
 ## Continuar em outro computador
 
@@ -234,7 +234,7 @@ Para a etapa B:
 - Todo `PUT` muda `updated_at`. Por isso só é salva a conversa que mudou: se abrir também gravasse, ela iria para o topo da lista.
 - Sem `NESS_DATA_DIR` (API aberta à mão), nada é salvo e a lista fica vazia.
 
-#### Etapa B: abrir na última conversa: feita, falta o usuário testar
+#### Etapa B: abrir na última conversa: concluída
 - [x] `src/core/conversations.ts`: schemas zod, chamadas à API e as gravações agrupadas e em ordem, tentando de novo a cada 5 s se falhar
 - [x] `ChatSession.tsx`: `threadId` vindo da última conversa, espera ao carregar, aviso de erro e `newConversation()`
 - [x] Botão "Nova conversa" na janela principal, ao lado do modelo
@@ -242,18 +242,26 @@ Para a etapa B:
 - [x] Ilha: não trata a conversa carregada como novidade, e mostra a conversa vazia depois de "Nova conversa"
 - [x] Textos em pt-BR e en, e testes das gravações: agrupar, gravar no fim, falhas, ordem entre conversas
 - [x] Testado em um navegador, com a API de verdade e um modelo falso: reabrir, fechar no meio da resposta, enviar pela ilha durante a carga, falha ao salvar e arquivo danificado
-- [ ] Testar no app (`npm run tauri dev`), pelo usuário
+- [x] Testado no app pelo usuário
 
 Decidido durante a etapa:
 - Enquanto a resposta chega, a última mensagem é salva com `metadata.interrupted`. A gravação do fim sai sem a marca, então ela só sobra se o app fechar no meio.
 - Uma mensagem enviada antes de a conversa abrir aparece na hora e espera a vez.
 - Falha ao abrir ou salvar aparece só na janela principal.
 
-#### Etapa C: lista de conversas
-- [ ] Lista na janela principal: abrir, apagar com confirmação e indicar a atual. Decidir o lugar com o usuário
-- [ ] Apagar a conversa aberta leva para uma nova
-- [ ] Opção de não salvar, se aprovada, e o texto sobre onde as conversas ficam
-- [ ] Atualizar o README
+#### Etapa C: lista de conversas: feita, falta o usuário testar
+- [x] Barra lateral recolhível na página do chat, escolha do usuário: abrir, apagar com confirmação e indicar a atual
+- [x] Apagar a conversa aberta leva para uma nova
+- [x] Seção "Conversas" nas configurações: a opção de não salvar e o texto sobre onde elas ficam
+- [x] Atualizar o README
+- [x] Testado em um navegador, com a API de verdade e um modelo falso
+
+Decidido durante a etapa:
+- A barra lembra se estava aberta (`localStorage`). Com menos de 768 px de largura, começa fechada e cobre o chat; escolher uma conversa a fecha.
+- Trocar de conversa quando a última gravação falhou usa a versão que ainda está na memória, e não a do arquivo.
+- A opção de salvar vale a partir da próxima mensagem. Uma conversa que teve mensagens com ela desligada não é mais salva, mesmo ao religar: senão, o que era para não ficar guardado iria para o arquivo.
+- Com a opção desligada, a Ness abre em uma conversa vazia, e a lista continua disponível.
+- Um arquivo danificado sai da lista ao tentar abri-lo; a cópia fica na pasta.
 
 #### Conferência final
 - [ ] Conversar, sair pela bandeja, abrir e continuar a conversa
@@ -346,7 +354,8 @@ Conversas salvas:
 | `ness-api/src/ness_api/core/conversations.py` | Lista, lê, salva e apaga, um arquivo por conversa |
 | `ness-api/src/ness_api/core/storage.py` | Gravação atômica e cópia do arquivo ilegível; usado também pelos lembretes |
 | `ness-api/src/ness_api/routes/conversations.py` | Rotas das conversas |
-| `src/core/conversations.ts` | Lê e salva pela API, e marca a resposta interrompida |
+| `src/core/conversations.ts` | Lê, salva e apaga pela API, e marca a resposta interrompida |
+| `src/components/chat/ConversationSidebar.tsx` | Barra lateral com a lista |
 
 Atenção: os eventos do Tauri podem chegar fora de ordem. Por isso o estado vai um envio por vez (`createPublisher`).
 
@@ -366,6 +375,5 @@ Com o `tauri dev` aberto, salvar um arquivo Rust reinicia o app.
 ## Pendências
 - **Download bloqueia a conversa:** não dá para mandar outra mensagem até ele terminar.
 - **API não volta sozinha:** se ela cair com o app aberto, é preciso reabrir a Ness.
-- **Só a última conversa abre:** as anteriores ficam salvas, mas ainda sem lista. É a etapa C da 9.
 - **Instalador:** sem assinatura digital e sem atualização automática.
 - **Falta testar:** troca do monitor principal, jogos em tela cheia exclusiva, Windows 10, outro computador e iniciar com o Windows.
