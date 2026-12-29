@@ -15,22 +15,28 @@ import { notify, onNotificationClick } from "@/core/notifications";
 import { reminderNotice } from "@/core/reminders";
 import { useSetting } from "@/core/settings/SettingsProvider";
 import { showCurrentWindow } from "@/core/shell/showCurrentWindow";
-import {
-  isSoundPlaying,
-  playSound,
-  stopSound,
-  WINDOWS_SOUND,
-} from "@/core/sounds";
+import { isSoundPlaying, playSound, stopSound } from "@/core/sounds";
 
-/** Como avisar cada tipo; só o som do lembrete já pode ser escolhido. */
+/** Como a pessoa quer ser avisada de cada tipo. */
 function useAlertSettings(): Record<NoticeKind, AlertSettings> {
   const reminderSound = useSetting<string>("reminderSound");
+  const reminderNotification = useSetting<boolean>("reminderNotification");
+  const permissionSound = useSetting<string>("permissionSound");
+  const permissionNotification = useSetting<boolean>("permissionNotification");
   return useMemo(
     () => ({
-      reminder: { sound: reminderSound, notification: true },
-      permission: { sound: WINDOWS_SOUND, notification: true },
+      reminder: { sound: reminderSound, notification: reminderNotification },
+      permission: {
+        sound: permissionSound,
+        notification: permissionNotification,
+      },
     }),
-    [reminderSound],
+    [
+      reminderSound,
+      reminderNotification,
+      permissionSound,
+      permissionNotification,
+    ],
   );
 }
 

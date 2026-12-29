@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, e conversas salvas.
-- **Próximo passo:** o usuário testar no app a etapa A da central de notificações (etapa 10), na branch `feat/notifications`. Depois, a etapa B.
+- **Próximo passo:** o usuário testar no app a etapa B da central de notificações (etapa 10), na branch `feat/notifications`. Depois, a etapa C.
 
 ## Continuar em outro computador
 
@@ -297,7 +297,7 @@ Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois
 
 **Fica para quando houver extensões:** mostrar o nome da origem no aviso, silenciar uma origem e limitar quantos avisos ela pode mandar. O campo `source` já nasce agora para isso.
 
-#### Etapa A: central, com lembretes e permissões: falta testar no app
+#### Etapa A: central, com lembretes e permissões: concluída
 - [x] `src/core/notices.ts`: tipos e a função que decide som e notificação
 - [x] Trocar as regras de `Notifications.tsx` pela central, juntando os avisos de lembretes e de permissão
 - [x] Saber se a janela principal ou a ilha estão em foco, e se a página é a do chat
@@ -306,7 +306,7 @@ Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois
 - [x] Vários lembretes de uma vez continuam em uma notificação só
 - [x] Testes: em foco, fora de foco, nas Configurações, ilha aberta, responder para o som, um aviso não corta o outro, não repetir
 - [x] Testado em um navegador, com a API de verdade, um modelo falso e o Tauri imitado
-- [ ] Testar no app: som, foco e notificação de verdade só existem nele
+- [x] Testado no app pelo usuário
 
 Decidido durante a etapa:
 - O foco da janela principal vem de `document.hasFocus()`. O `isFocused` do Tauri não serve no Windows: a janela nativa perde o foco quando a página o recebe, e ele daria falso com a pessoa digitando.
@@ -314,13 +314,21 @@ Decidido durante a etapa:
 - Um pedido visto em foco não avisa depois, se a pessoa sair sem responder.
 - O pedido só fica sem som enquanto o do lembrete toca de verdade. O Windows não informa quando o som padrão dele termina, então conta como 3 s.
 - Clicar na notificação leva também à página do chat: nas Configurações o pedido não aparece.
-- `kind` por enquanto só tem `permission` e `reminder`; os outros entram com as etapas B e C. Em `SoundControl.tsx`, a prévia usa sempre o som de lembrete: na etapa B, cada campo passa o seu.
+- `kind` por enquanto só tem `permission` e `reminder`; os outros entram com a etapa C.
 
-#### Etapa B: configurações
-- [ ] Seção "Notificações", com som e notificação do Windows por tipo. Manter a chave `reminderSound`
-- [ ] Textos em pt-BR e en, e README
+#### Etapa B: configurações: falta testar no app
+- [x] Seção "Notificações", com som e notificação do Windows para lembrete e permissão. A chave `reminderSound` continua a mesma, e o som já escolhido não se perde
+- [x] Textos em pt-BR e en, e README
+- [x] Testado em um navegador: salvar, ouvir cada som, avisar conforme a escolha e restaurar os padrões
+- [ ] Testar no app
+
+Decidido durante a etapa:
+- Os campos de download e resposta entram na etapa C, junto com os avisos deles: antes disso, não fariam nada.
+- Cada campo de som tem um `tone`: a prévia do "Padrão do Windows" toca o som daquele tipo.
+- Com a notificação de permissão desligada, um pedido que chega enquanto o som de um lembrete toca não avisa. É o preço de não cortar o lembrete.
 
 #### Etapa C: downloads e respostas
+- [ ] Som e notificação de download e de resposta na seção "Notificações"
 - [ ] Aviso ao terminar ou falhar um download, só fora de foco. Interromper pelo botão Parar não avisa
 - [ ] Aviso de resposta pronta, só fora de foco, com o começo do texto. Desligado por padrão
 - [ ] Um download e a resposta que vem logo depois dele não podem avisar duas vezes: com os dois ligados, vale o da resposta
