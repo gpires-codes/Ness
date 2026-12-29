@@ -203,9 +203,9 @@ Antes, fechar o app apagava tudo: a conversa só existia na memória da janela p
 - Com uma resposta em andamento, trocar de conversa ou criar outra fica desligado: a troca interromperia a resposta.
 - Resposta interrompida ao fechar o app: fica o texto que já chegou, com um aviso de que foi interrompida. Ela **não** continua sozinha, e nenhuma ação é refeita. Um pedido de permissão aberto é descartado, como hoje.
 - A ilha continua na mesma conversa da janela principal, sem lista própria. Ao abrir o app, recolhida, mostra "Ness", e não a resposta antiga.
-- As conversas ficam só neste computador, em **texto comum, sem senha**. Dizer isso nas configurações.
+- As conversas ficam só neste computador, em **texto comum, sem senha**. A barra lateral diz isso.
 
-- Uma opção nas configurações permite não salvar as conversas. Salvar vem ligado, e desligar não apaga o que já foi salvo.
+- Uma **conversa anônima**, em um botão ao lado de "Nova conversa", nunca é salva. O usuário a preferiu no lugar da opção de não salvar nas configurações.
 
 **Como fazer**
 - **Dona dos arquivos: a API**, como nos lembretes. Um arquivo por conversa em `NESS_DATA_DIR/conversations/<id>.json`, assim salvar uma não regrava as outras e um arquivo estragado não leva o resto. O `tauri dev` já fica separado pela subpasta `dev`.
@@ -252,15 +252,15 @@ Decidido durante a etapa:
 #### Etapa C: lista de conversas: feita, falta o usuário testar
 - [x] Barra lateral recolhível na página do chat, escolha do usuário: abrir, apagar com confirmação e indicar a atual
 - [x] Apagar a conversa aberta leva para uma nova
-- [x] Seção "Conversas" nas configurações: a opção de não salvar e o texto sobre onde elas ficam
+- [x] Conversa anônima, e o texto sobre onde as salvas ficam, no rodapé da barra
 - [x] Atualizar o README
 - [x] Testado em um navegador, com a API de verdade e um modelo falso
 
 Decidido durante a etapa:
 - A barra lembra se estava aberta (`localStorage`). Com menos de 768 px de largura, começa fechada e cobre o chat; escolher uma conversa a fecha.
 - Trocar de conversa quando a última gravação falhou usa a versão que ainda está na memória, e não a do arquivo.
-- A opção de salvar vale a partir da próxima mensagem. Uma conversa que teve mensagens com ela desligada não é mais salva, mesmo ao religar: senão, o que era para não ficar guardado iria para o arquivo.
-- Com a opção desligada, a Ness abre em uma conversa vazia, e a lista continua disponível.
+- A conversa nasce anônima e continua assim até o fim: não dá para salvá-la depois nem para tornar anônima uma que já tem mensagens. Ela some ao trocar de conversa ou sair, sem pedir confirmação.
+- Anônima vale para o que fica guardado: o modelo recebe as mensagens como sempre, e os lembretes e downloads feitos nela continuam.
 - Um arquivo danificado sai da lista ao tentar abri-lo; a cópia fica na pasta.
 
 #### Conferência final

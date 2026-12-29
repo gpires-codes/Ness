@@ -35,7 +35,9 @@ export function SelectModelButton({
         disabled={disabled}
       >
         <SelectTrigger className="w-full" aria-label={tr("chat.model")}>
-          {models.find((option) => option.id === model)?.label ?? model}
+          <span className="min-w-0 truncate">
+            {models.find((option) => option.id === model)?.label ?? model}
+          </span>
         </SelectTrigger>
         <SelectContent>
           {models.map((option) => (

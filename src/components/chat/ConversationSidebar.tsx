@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import type { ConversationSummary } from "@/core/conversations";
-import { useSetting } from "@/core/settings/SettingsProvider";
 import { cn } from "@/lib/utils";
 
 import { useChatSession } from "./ChatSession";
@@ -28,7 +27,6 @@ export function ConversationSidebar({
     openConversation,
     removeConversation,
   } = useChatSession();
-  const saving = useSetting<boolean>("saveConversations");
   const busy = isLoading || isOpening;
 
   return (
@@ -55,11 +53,6 @@ export function ConversationSidebar({
           </Button>
         </header>
 
-        {!saving && (
-          <p className="px-4 pb-2 text-xs text-muted-foreground">
-            {t("conversations.notSaving")}
-          </p>
-        )}
         {conversations.length === 0 && !isOpening && (
           <p className="px-4 pb-2 text-xs text-muted-foreground">
             {t("conversations.empty")}
@@ -86,6 +79,10 @@ export function ConversationSidebar({
             );
           })}
         </ul>
+
+        <p className="border-t px-4 py-2 text-xs text-muted-foreground">
+          {t("conversations.privacy")}
+        </p>
       </nav>
     </>
   );

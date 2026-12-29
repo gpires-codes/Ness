@@ -6,6 +6,10 @@
     "placeholder": "Digite sua mensagem…",
     "stop": "Parar",
     "new": "Nova conversa",
+    "anonymous": "Conversa anônima",
+    "anonymousShort": "Anônima",
+    "anonymousLeave": "Sair da conversa anônima",
+    "anonymousEmpty": "Conversa anônima: ela não é salva e some ao trocar de conversa ou sair da Ness. Os lembretes e downloads feitos nela continuam.",
     "interrupted": "Resposta interrompida: a Ness foi fechada antes do fim.",
     "openError": "Não foi possível abrir a conversa.",
     "saveError": "A conversa não está sendo salva.",
@@ -22,7 +26,7 @@
     "show": "Mostrar conversas",
     "hide": "Esconder conversas",
     "empty": "Nenhuma conversa salva.",
-    "notSaving": "As conversas não estão sendo salvas.",
+    "privacy": "Ficam só neste computador, em texto comum e sem senha.",
     "untitled": "Sem título",
     "remove": "Apagar",
     "confirmRemove": "Apagar?",
@@ -107,11 +111,6 @@
       "files": "Sons",
       "play": "Ouvir",
       "error": "Não foi possível tocar este som."
-    },
-    "conversationsDescription": "As conversas ficam só neste computador, em texto comum e sem senha: quem usa sua conta do Windows consegue ler.",
-    "saveConversations": {
-      "label": "Salvar conversas",
-      "description": "Desligar não apaga as que já foram salvas. Uma conversa que teve mensagens com a opção desligada continua sem salvar, mesmo ao religar."
     },
     "islandDescription": "Janela pequena no topo da tela que mostra a conversa e recebe mensagens.",
     "islandEnabled": { "label": "Mostrar a ilha" },

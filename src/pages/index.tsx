@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { PanelLeft, SquarePen } from "lucide-react";
+import { HatGlasses, PanelLeft, SquarePen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { createFileRoute } from "@tanstack/react-router";
@@ -15,6 +15,7 @@ import { useChatSession } from "@/components/chat/ChatSession";
 import { ConversationSidebar } from "@/components/chat/ConversationSidebar";
 import { DueReminders } from "@/components/reminders/DueReminders";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -44,6 +45,8 @@ function Index() {
   const { confirmation, loadModels } = chat;
   const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
   const busy = chat.isLoading || chat.isOpening;
+  const { isAnonymous } = chat;
+  const isEmpty = chat.messages.length === 0;
   const disabled = busy || chat.models.length === 0;
 
   useEffect(() => {
@@ -63,7 +66,11 @@ function Index() {
         <ChatMessageScroller
           key={chat.conversationId}
           messages={chat.messages}
-          emptyMessage={chat.isOpening ? "" : t("chat.empty")}
+          emptyMessage={
+            chat.isOpening
+              ? ""
+              : t(isAnonymous ? "chat.anonymousEmpty" : "chat.empty")
+          }
           isLoading={chat.isLoading}
         />
 
@@ -107,11 +114,24 @@ function Index() {
             )}
             <Button
               variant="ghost"
-              disabled={busy || chat.messages.length === 0}
-              onClick={chat.newConversation}
+              disabled={busy || (isEmpty && !isAnonymous)}
+              onClick={() => chat.newConversation()}
             >
               <SquarePen />
               {t("chat.new")}
+            </Button>
+            <Button
+              variant="ghost"
+              size={isAnonymous ? "default" : "icon"}
+              className={cn(isAnonymous && "bg-muted")}
+              aria-label={t("chat.anonymous")}
+              aria-pressed={isAnonymous}
+              title={t(isAnonymous ? "chat.anonymousLeave" : "chat.anonymous")}
+              disabled={busy}
+              onClick={() => chat.newConversation({ anonymous: !isAnonymous })}
+            >
+              <HatGlasses />
+              {isAnonymous && t("chat.anonymousShort")}
             </Button>
           </div>
           <SelectModelButton

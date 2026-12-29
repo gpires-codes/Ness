@@ -6,6 +6,10 @@
     "placeholder": "Type your message…",
     "stop": "Stop",
     "new": "New conversation",
+    "anonymous": "Anonymous conversation",
+    "anonymousShort": "Anonymous",
+    "anonymousLeave": "Leave the anonymous conversation",
+    "anonymousEmpty": "Anonymous conversation: it is not saved and disappears when you change conversation or quit Ness. Reminders and downloads made in it stay.",
     "interrupted": "Reply interrupted: Ness was closed before it finished.",
     "openError": "Could not open the conversation.",
     "saveError": "The conversation is not being saved.",
@@ -22,7 +26,7 @@
     "show": "Show conversations",
     "hide": "Hide conversations",
     "empty": "No saved conversations.",
-    "notSaving": "Conversations are not being saved.",
+    "privacy": "Kept only on this computer, as plain text and without a password.",
     "untitled": "Untitled",
     "remove": "Delete",
     "confirmRemove": "Delete?",
@@ -107,11 +111,6 @@
       "files": "Sounds",
       "play": "Listen",
       "error": "Could not play this sound."
-    },
-    "conversationsDescription": "Conversations stay only on this computer, as plain text and without a password: anyone using your Windows account can read them.",
-    "saveConversations": {
-      "label": "Save conversations",
-      "description": "Turning this off does not delete the ones already saved. A conversation that had messages while it was off stays unsaved, even after turning it back on."
     },
     "islandDescription": "A small window at the top of the screen that shows the conversation and takes messages.",
     "islandEnabled": { "label": "Show the island" },
