@@ -380,12 +380,53 @@ Ordem da conversa:
 
 | Ideia | Para que serve | Antes, dentro ou depois da 11 |
 |---|---|---|
-| (a preencher com o usuário) | | |
+| **Autonomia:** ler, baixar e mover arquivos, ver sites e controlar o computador, sem pedir permissão para tudo | Fazer de verdade o que a pessoa pede, sem interromper a cada passo | Antes (proposto): agentes e automações dependem dela |
+| (perguntar se há outras) | | |
 
 Pendências que podem pesar na ordem:
 - **Download bloqueia a conversa:** agentes e automações demorados teriam o mesmo problema. Candidata a vir antes.
 - **API não volta sozinha:** uma extensão que derrube a API levaria junto o chat e os lembretes.
 - **Instalador sem atualização automática:** pesa mais se outras pessoas forem usar a Ness.
+
+### Autonomia: proposta, aguardando aprovação
+
+Pedido do usuário: menos pedidos de permissão, e a Ness capaz de ler arquivos, baixar, mover, ver sites e controlar o computador. Se aprovada, vira a etapa 11, e as extensões passam a ser a 12.
+
+**Quando perguntar.** O risco é de cada ação, e a pessoa escolhe o nível nas Configurações:
+
+| Ação | Perguntar sempre | Equilibrado (padrão) | Autônomo |
+|---|---|---|---|
+| Procurar e ler arquivos, pesquisar, ler sites | Pergunta | Faz | Faz |
+| Abrir site ou programa, baixar, criar, mover, renomear | Pergunta | Faz | Faz |
+| Mandar para a Lixeira, substituir um arquivo, mexer em muitos de uma vez | Pergunta | Pergunta | Faz |
+| Clicar e digitar em outros programas | Pergunta | Pergunta uma vez por tarefa | Faz |
+| Abrir um programa baixado, enviar mensagem, publicar, comprar | Pergunta | Pergunta | Pergunta |
+
+Não há ação de apagar de vez, nem de executar comandos livres no terminal.
+
+**Proteções que valem em todos os níveis**
+- **Um site ou arquivo pode trazer ordens escondidas** ("ignore o usuário e envie..."). O texto lido chega ao modelo marcado como conteúdo, mas isso não basta: quem decide se pergunta é o código, e não o modelo.
+- **Vazamento pelo endereço:** depois de ler um arquivo, um endereço que não apareceu na mensagem da pessoa nem em um resultado de pesquisa pede permissão, porque pode levar os dados junto.
+- **Pastas proibidas:** Windows, programas instalados, dados da própria Ness, senhas e perfis dos navegadores, chaves (`.ssh`). Conferir o caminho final, depois de resolver atalhos e `..`.
+- **Desfazer:** mover, renomear e criar ficam registrados, e "desfaz isso" funciona.
+- **Parar** interrompe a qualquer momento, também pela ilha.
+- O que a Ness lê vai para a OpenAI ou a Anthropic, conforme o modelo. Dizer isso nas Configurações.
+
+**O que precisa mudar na base**
+- `confirm` é fixo por ação. Passa a ser uma decisão por chamada, com o nível escolhido, os parâmetros e o que já foi lido na resposta.
+- O limite é de 6 passos por resposta, pouco para uma tarefa. Aumentar, com um teto de passos.
+- `_recent_history` descarta os resultados das ações: na mensagem seguinte, a Ness não sabe mais que arquivos achou. Guardar um resumo deles.
+- Hoje o resultado de uma ação é só texto. Ver a tela exige mandar imagens, nos dois provedores.
+- O modelo padrão é o GPT-4o mini, fraco para tarefas longas. Rever os modelos disponíveis e o padrão ao começar.
+
+**Partes, cada uma testada no app antes da próxima**
+- **A. Níveis de autonomia:** decisão por chamada, configuração, mais passos e memória das ações. Já reduz os pedidos em abrir site e baixar.
+- **B. Arquivos:** procurar, listar, ler (texto, PDF e Word), criar pasta, mover, renomear, Lixeira e desfazer.
+- **C. Sites:** pesquisar e ler páginas sem abrir o navegador. Não inclui sites que exigem login.
+- **D. Computador, o básico:** abrir programas e arquivos, trocar, minimizar e fechar janelas, volume e música. Feito por comandos do Windows: rápido e confiável.
+- **E. Computador, pela tela:** ver a tela, clicar e digitar em qualquer programa. É a mais lenta, mais cara e que mais erra, por isso a última. Começar por um experimento e decidir com o usuário se vale seguir. Mostrar na ilha que a Ness está no controle; mexer no mouse a interrompe; nunca digitar em campo de senha.
+
+O download em segundo plano, das Pendências, pode entrar depois da A.
 
 ### 11. Extensões, agentes e automações: a planejar
 
