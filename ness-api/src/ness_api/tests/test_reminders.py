@@ -66,7 +66,7 @@ def fail_to_save(monkeypatch):
     def replace(*_):
         raise PermissionError("in use")
 
-    monkeypatch.setattr(core.os, "replace", replace)
+    monkeypatch.setattr("os.replace", replace)
 
 
 # Vencer, adiar e cancelar

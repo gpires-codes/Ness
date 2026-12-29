@@ -2,8 +2,8 @@
 
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
-- **Situação:** ilha, ações com permissão e progresso, instalador para Windows, e lembretes e timers concluídos.
-- **Próximo passo:** salvar a conversa (etapa 9). O comportamento proposto ainda precisa da aprovação do usuário.
+- **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, e conversas salvas.
+- **Próximo passo:** a central de notificações (etapa 10), já aprovada pelo usuário. Antes, conferir se o PR da etapa 9 (`feat/conversations`) já entrou na `main`.
 
 ## Continuar em outro computador
 
@@ -32,7 +32,7 @@ A ilha só existe no Windows. No macOS e no Linux o código a deixa de fora, e o
 - Rodar todas as verificações da seção "Comandos" antes de cada commit.
 - Não usar as chaves reais em testes automáticos: trocar o brain por um falso.
 
-**Para começar no Claude Code:** "Lê o PLAN.md e começa a etapa 9, salvar a conversa".
+**Para começar no Claude Code:** "Lê o PLAN.md e continua do próximo passo".
 
 ## Etapas
 
@@ -191,11 +191,11 @@ As configurações guardam só o caminho do arquivo. Se ele sumir, toca o padrã
 - [x] Suspender o computador durante um timer
 - [x] `npm run installer` e repetir no app instalado
 
-### 9. Salvar a conversa: a fazer
+### 9. Salvar a conversa: concluída
 
-Hoje, fechar o app apaga tudo: a conversa só existe na memória da janela principal. Fazer na branch `feat/conversations`, a partir da `main` atualizada. **Antes, conferir se o PR da etapa 8 (`feat/reminders`) já entrou na `main`.**
+Antes, fechar o app apagava tudo: a conversa só existia na memória da janela principal. Feita na branch `feat/conversations`.
 
-**Comportamento proposto: confirmar com o usuário antes de começar**
+**Comportamento aprovado pelo usuário**
 - A Ness abre na **última conversa**, no ponto em que parou.
 - Botão **Nova conversa** e uma **lista** com as anteriores, da mais recente para a mais antiga. O título é o começo da primeira mensagem, sem gastar uma chamada ao modelo.
 - Apagar uma conversa pede confirmação e é definitivo. Nada é apagado sozinho por tempo.
@@ -203,55 +203,133 @@ Hoje, fechar o app apaga tudo: a conversa só existe na memória da janela princ
 - Com uma resposta em andamento, trocar de conversa ou criar outra fica desligado: a troca interromperia a resposta.
 - Resposta interrompida ao fechar o app: fica o texto que já chegou, com um aviso de que foi interrompida. Ela **não** continua sozinha, e nenhuma ação é refeita. Um pedido de permissão aberto é descartado, como hoje.
 - A ilha continua na mesma conversa da janela principal, sem lista própria. Ao abrir o app, recolhida, mostra "Ness", e não a resposta antiga.
-- As conversas ficam só neste computador, em **texto comum, sem senha**. Dizer isso nas configurações.
+- As conversas ficam só neste computador, em **texto comum, sem senha**. A barra lateral diz isso.
 
-Decisões que mudam o tamanho da etapa:
-1. Lista de conversas (recomendado) ou só a última? Só a última dispensa a etapa C.
-2. Ter nas configurações uma opção de não salvar conversas? Recomendado: sim, ligada por padrão, e desligar não apaga o que já foi salvo.
+- Uma **conversa anônima**, em um botão ao lado de "Nova conversa", nunca é salva. O usuário a preferiu no lugar da opção de não salvar nas configurações.
 
 **Como fazer**
 - **Dona dos arquivos: a API**, como nos lembretes. Um arquivo por conversa em `NESS_DATA_DIR/conversations/<id>.json`, assim salvar uma não regrava as outras e um arquivo estragado não leva o resto. O `tauri dev` já fica separado pela subpasta `dev`.
 - **Quem manda salvar: o front.** Só ele tem as mensagens no formato da tela, com as ações. A API guarda as mensagens como vieram e só lê o necessário para a lista.
-- **Usar o `persistence` do `useChat`** (`@tanstack/ai-client` 1.1), com um adaptador próprio: `getItem`, `setItem` e `removeItem`, que podem ser assíncronos. Não usar `persistence: true`, que exige uma conexão com `hydrate`, nem os adaptadores prontos de `localStorage` e IndexedDB, que deixariam a conversa fora da pasta de dados.
+- **Sem o `persistence` do `useChat`**, que era o plano inicial. A conversa é lida antes e entra por `initialMessages`, e um efeito em `ChatSession.tsx` a salva. Assim os erros não são engolidos, abrir não regrava, enviar durante a carga não apaga o que estava salvo e dá para saber quando a resposta termina.
 - O modelo continua recebendo só as últimas 50 mensagens com texto (`_recent_history`). Uma conversa longa aparece inteira na tela, mas a Ness não lembra do começo.
 
-**Cuidados já encontrados no código da biblioteca**
-- `setItem` é chamado a **cada pedaço** da resposta, com a conversa inteira. Juntar as gravações (cerca de 1 por segundo) e gravar logo quando a resposta termina.
-- Erros do adaptador são **engolidos em silêncio**. O adaptador precisa avisar a tela por conta própria.
-- O registro traz também `resume`, para continuar uma resposta em aberto. A API não sabe continuar: não salvar esse campo.
-- O `threadId` precisa ser o id da conversa. Hoje é sorteado a cada abertura em `ChatSession.tsx`. Trocar o `threadId` recria o cliente do chat.
-- Enviar enquanto a conversa ainda carrega faz a mensagem nova **substituir** o que estava salvo. `sendMessage`, usado também pela ilha, deve esperar `isHydrating` terminar.
+**Cuidados**
+- As mensagens mudam a **cada pedaço** da resposta, e cada gravação leva a conversa inteira. As gravações são juntadas (1 por segundo), e a última sai logo quando a resposta termina.
+- O `threadId` é o id da conversa. Trocar o `threadId` recria o cliente do chat, o que interromperia uma resposta.
 - O app encerra a API à força: no máximo o último segundo da resposta pode se perder, nunca o arquivo.
 - Se a leitura falhar, não gravar por cima: mostrar o erro e começar outra conversa.
 
-#### Etapa A: API
-- [ ] Tirar de `core/reminders.py` a gravação atômica e a cópia do arquivo ilegível para um módulo comum, sem mudar o comportamento dos lembretes
-- [ ] `core/conversations.py`: listar, ler, salvar e apagar. Cada arquivo tem versão do formato, `id`, título, `created_at`, `updated_at` em UTC e as mensagens
-- [ ] O `id` só pode ser um UUID: ele vira nome de arquivo e não pode apontar para fora da pasta
-- [ ] Rotas: `GET /conversations` (sem as mensagens), `GET`, `PUT` e `DELETE /conversations/{id}`. 404 quando não existe, 503 quando não dá para salvar, e um limite de tamanho
-- [ ] Um `PUT` atrasado não pode recriar uma conversa que acabou de ser apagada
-- [ ] Testes: salvar e reler, ordem da lista, título, arquivo ilegível no meio dos outros, id inválido, apagar, disco sem permissão
+#### Etapa A: API: concluída
+- [x] Tirar de `core/reminders.py` a gravação atômica e a cópia do arquivo ilegível para um módulo comum, sem mudar o comportamento dos lembretes
+- [x] `core/conversations.py`: listar, ler, salvar e apagar. Cada arquivo tem versão do formato, `id`, título, `created_at`, `updated_at` em UTC e as mensagens
+- [x] O `id` só pode ser um UUID: ele vira nome de arquivo e não pode apontar para fora da pasta
+- [x] Rotas: `GET /conversations` (sem as mensagens), `GET`, `PUT` e `DELETE /conversations/{id}`. 404 quando não existe, 503 quando não dá para salvar, e um limite de tamanho
+- [x] Um `PUT` atrasado não pode recriar uma conversa que acabou de ser apagada
+- [x] Testes: salvar e reler, ordem da lista, título, arquivo ilegível no meio dos outros, id inválido, apagar, disco sem permissão
 
-#### Etapa B: abrir na última conversa
-- [ ] `src/core/conversations.ts`: schemas zod, chamadas à API e o adaptador, com as gravações agrupadas e em ordem
-- [ ] `ChatSession.tsx`: `threadId` vindo da última conversa, espera ao carregar, aviso de erro e `newConversation()`
-- [ ] Botão "Nova conversa" na janela principal
-- [ ] Marcar a resposta que ficou interrompida, e uma ação sem resultado não pode parecer em andamento
-- [ ] Ilha: não tratar a conversa carregada como novidade, e mostrar a conversa vazia depois de "Nova conversa"
-- [ ] Textos em pt-BR e en, e testes do adaptador: agrupar, gravar no fim, falha ao salvar, falha ao ler, enviar durante a carga
+Para a etapa B:
+- `GET /conversations` devolve `[{"id", "title", "created_at", "updated_at"}]`, da mais recente para a mais antiga. `PUT` recebe `{"messages": [...]}`, com pelo menos uma, e devolve esse mesmo resumo. `GET /conversations/{id}` traz também `messages`.
+- Erros: 404 não existe ou já foi apagada, 413 passou de 20 MB, 422 id inválido, 500 arquivo danificado (uma cópia fica na pasta), 503 não deu para ler ou gravar.
+- O título pode vir vazio, se a primeira mensagem não tiver texto: a tela precisa de um nome para esse caso.
+- Todo `PUT` muda `updated_at`. Por isso só é salva a conversa que mudou: se abrir também gravasse, ela iria para o topo da lista.
+- Sem `NESS_DATA_DIR` (API aberta à mão), nada é salvo e a lista fica vazia.
 
-#### Etapa C: lista de conversas
-- [ ] Lista na janela principal: abrir, apagar com confirmação e indicar a atual. Decidir o lugar com o usuário
-- [ ] Apagar a conversa aberta leva para uma nova
-- [ ] Opção de não salvar, se aprovada, e o texto sobre onde as conversas ficam
-- [ ] Atualizar o README
+#### Etapa B: abrir na última conversa: concluída
+- [x] `src/core/conversations.ts`: schemas zod, chamadas à API e as gravações agrupadas e em ordem, tentando de novo a cada 5 s se falhar
+- [x] `ChatSession.tsx`: `threadId` vindo da última conversa, espera ao carregar, aviso de erro e `newConversation()`
+- [x] Botão "Nova conversa" na janela principal, ao lado do modelo
+- [x] Marcar a resposta que ficou interrompida. Uma ação só entra na conversa quando termina, então nunca reabre como em andamento
+- [x] Ilha: não trata a conversa carregada como novidade, e mostra a conversa vazia depois de "Nova conversa"
+- [x] Textos em pt-BR e en, e testes das gravações: agrupar, gravar no fim, falhas, ordem entre conversas
+- [x] Testado em um navegador, com a API de verdade e um modelo falso: reabrir, fechar no meio da resposta, enviar pela ilha durante a carga, falha ao salvar e arquivo danificado
+- [x] Testado no app pelo usuário
+
+Decidido durante a etapa:
+- Enquanto a resposta chega, a última mensagem é salva com `metadata.interrupted`. A gravação do fim sai sem a marca, então ela só sobra se o app fechar no meio.
+- Uma mensagem enviada antes de a conversa abrir aparece na hora e espera a vez.
+- Falha ao abrir ou salvar aparece só na janela principal.
+
+#### Etapa C: lista de conversas: concluída
+- [x] Barra lateral recolhível na página do chat, escolha do usuário: abrir, apagar com confirmação e indicar a atual
+- [x] Apagar a conversa aberta leva para uma nova
+- [x] Conversa anônima, e o texto sobre onde as salvas ficam, no rodapé da barra
+- [x] Atualizar o README
+- [x] Testado em um navegador, com a API de verdade e um modelo falso, e no `tauri dev` pelo usuário
+
+Decidido durante a etapa:
+- A barra lembra se estava aberta (`localStorage`). Com menos de 768 px de largura, começa fechada e cobre o chat; escolher uma conversa a fecha.
+- Trocar de conversa quando a última gravação falhou usa a versão que ainda está na memória, e não a do arquivo.
+- A conversa nasce anônima e continua assim até o fim: não dá para salvá-la depois nem para tornar anônima uma que já tem mensagens. Ela some ao trocar de conversa ou sair, sem pedir confirmação.
+- Anônima vale para o que fica guardado: o modelo recebe as mensagens como sempre, e os lembretes e downloads feitos nela continuam.
+- Um arquivo danificado sai da lista ao tentar abri-lo; a cópia fica na pasta.
 
 #### Conferência final
-- [ ] Conversar, sair pela bandeja, abrir e continuar a conversa
-- [ ] Matar a Ness no meio de uma resposta e abrir de novo
-- [ ] Mandar mensagem pela ilha logo depois de abrir o app
-- [ ] Trocar de conversa e conferir que a ilha acompanha
-- [ ] `npm run installer` e repetir no app instalado, instalando por cima sem perder conversas nem lembretes
+- [x] Conversar, sair pela bandeja, abrir e continuar a conversa
+- [x] Matar a Ness no meio de uma resposta e abrir de novo
+- [x] Mandar mensagem pela ilha logo depois de abrir o app
+- [x] Trocar de conversa e conferir que a ilha acompanha
+- [x] `npm run installer` e repetir no app instalado, instalando por cima sem perder conversas nem lembretes
+
+### 10. Central de notificações: a fazer
+
+Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois ou nada. Lembretes e pedidos de permissão passam a usá-la, e as extensões também, quando existirem. Ideia do usuário. Fazer na branch `feat/notifications`, a partir da `main` atualizada.
+
+**Por que:** hoje cada aviso tem a sua regra em `Notifications.tsx`. O lembrete toca o som da Ness. O pedido de permissão só notifica com a janela escondida **e** a ilha desligada, e nunca toca o som da Ness: com a ilha ligada, dá para não perceber que ela está esperando.
+
+**Comportamento aprovado pelo usuário**
+- A central é parte do **núcleo**, e não uma extensão: desligar ou quebrar uma extensão não pode deixar a pessoa sem lembretes nem pedidos de permissão.
+- Um pedido de permissão faz barulho **só quando a Ness não está em foco**.
+- **Em foco** quer dizer que a pessoa já vê o pedido: a janela principal em foco na página do chat, ou a ilha aberta. Nas Configurações o pedido não aparece, então ele avisa.
+- Fora de foco, o pedido toca um som curto e mostra uma notificação do Windows, também com a ilha ligada. Responder ao pedido para o som.
+- O lembrete continua como hoje: avisa sempre, com ou sem foco.
+- A seção "Lembretes" das configurações vira **"Notificações"**, com o som e um botão de ligar a notificação do Windows para cada tipo: lembrete, permissão, download e resposta. Os sons já escolhidos não se perdem.
+- Em tela cheia e com o "Não incomodar", vale para todos a regra atual dos lembretes.
+- Um som por vez. O de um lembrete não é cortado por um pedido de permissão, que nesse caso só mostra a notificação.
+- **Download que termina ou falha** com a Ness fora de foco: avisa. Interromper pelo botão Parar não avisa.
+- **Resposta pronta** com a Ness fora de foco: a pessoa escolhe nas configurações, e vem **desligado**. A ilha já mostra a resposta, e um som a cada uma cansa.
+
+**Como fazer**
+- **A central fica na janela principal**, que já recebe os lembretes e os pedidos, conhece as configurações e continua viva na bandeja. O Rust só toca o som e a API não muda.
+- **Quem avisa manda só dados:** `id`, `source` (de quem veio), `kind` (`permission`, `reminder`, `download` ou `reply`; as extensões ganham o delas na etapa 11), `title` e `text`. Quem avisa não escolhe som nem se notifica: isso é da central e das configurações. É a mesma ideia dos cartões da ilha.
+- **O estado é a lista dos avisos ativos**, e não uma chamada "toque agora". A central compara com a lista anterior: um `id` novo avisa uma vez, e um que saiu para o som que ele mesmo começou. É o que `Notifications.tsx` já faz com os lembretes.
+- **A decisão é uma função pura** (aviso, foco, configurações, som em uso), para testar sem janela.
+- Um aviso `permission` só pode vir da própria Ness. Uma extensão nunca poderá criar um, ou imitaria um pedido de verdade.
+
+**Fica para quando houver extensões:** mostrar o nome da origem no aviso, silenciar uma origem e limitar quantos avisos ela pode mandar. O campo `source` já nasce agora para isso.
+
+#### Etapa A: central, com lembretes e permissões
+- [ ] `src/core/notices.ts`: tipos e a função que decide som e notificação
+- [ ] Trocar as regras de `Notifications.tsx` pela central, juntando os avisos de lembretes e de permissão
+- [ ] Saber se a janela principal ou a ilha estão em foco, e se a página é a do chat. Conferir se `core:default` já permite `is-focused`
+- [ ] `alert.rs`, `sounds.ts` e os comandos deixam de dizer "reminder". O "Padrão do Windows" passa a ser o som de cada tipo: o de lembrete ou o de notificação comum
+- [ ] Limite de tempo por tipo: 30 s no lembrete, como hoje, e poucos segundos na permissão, porque o arquivo pode ser uma música
+- [ ] Vários lembretes de uma vez continuam em uma notificação só
+- [ ] Testes: em foco, fora de foco, nas Configurações, ilha aberta, responder para o som, um aviso não corta o outro, não repetir
+
+#### Etapa B: configurações
+- [ ] Seção "Notificações", com som e notificação do Windows por tipo. Manter a chave `reminderSound`
+- [ ] Textos em pt-BR e en, e README
+
+#### Etapa C: downloads e respostas
+- [ ] Aviso ao terminar ou falhar um download, só fora de foco. Interromper pelo botão Parar não avisa
+- [ ] Aviso de resposta pronta, só fora de foco, com o começo do texto. Desligado por padrão
+- [ ] Um download e a resposta que vem logo depois dele não podem avisar duas vezes: com os dois ligados, vale o da resposta
+- [ ] Uma conversa anônima não mostra o texto na notificação, porque o Windows a guarda na central dele
+
+#### Conferência final
+- [ ] Pedido de permissão: com o chat em foco, nas Configurações, com outra janela na frente, minimizada e na bandeja
+- [ ] O mesmo com a ilha ligada e desligada, em tela cheia e com o "Não incomodar"
+- [ ] Um pedido de permissão enquanto um lembrete toca
+- [ ] Download e resposta longa, com outra janela na frente
+- [ ] `npm run installer` e repetir no app instalado: no `tauri dev`, a notificação pode sair com o nome de outro programa
+
+### 11. Extensões, agentes e automações: a planejar
+
+Poder acrescentar à Ness ações, agentes, automações e personalizações. Precisa de um plano próprio, a discutir com o usuário depois da etapa 10.
+
+O que já existe para isso: o registro de ações (`actions/sdk.py`), a confirmação, os cartões da ilha só com dados e, depois da etapa 10, a central de notificações.
+
+O que decidir primeiro: o que uma extensão pode fazer, se o código dela roda isolado, que permissões ela pede ao instalar e de onde ela vem. Hoje uma ação roda dentro da API, com acesso a tudo que a pessoa tem no computador.
 
 ### Fora desta versão
 Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
@@ -263,7 +341,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 - Usa a **mesma conversa** da janela principal.
 - Cantos de **8px iguais em todos os temas**, sem borda no dark e no light, sombra leve no glass.
 - Windows primeiro.
-- Ordem geral: ilha, depois ações da Ness (ligar o Orchestrator ao chat), depois extensões.
+- Ordem geral: ilha, ações da Ness (ligar o Orchestrator ao chat), lembretes, conversas salvas, central de notificações, e só então extensões.
 
 **Técnica**
 - **A janela principal é a dona do chat** (`ChatSessionProvider`). A ilha é só uma visão remota, sem segundo `useChat` nem token da API.
@@ -330,6 +408,16 @@ Lembretes:
 | `src-tauri/src/alert.rs` | Toca o som do lembrete, respeitando o "Não incomodar" |
 | `src/core/sounds.ts`, `src/core/settings/ui/SoundControl.tsx` | Sons disponíveis e o campo das configurações |
 
+Conversas salvas:
+
+| Arquivo | Papel |
+|---|---|
+| `ness-api/src/ness_api/core/conversations.py` | Lista, lê, salva e apaga, um arquivo por conversa |
+| `ness-api/src/ness_api/core/storage.py` | Gravação atômica e cópia do arquivo ilegível; usado também pelos lembretes |
+| `ness-api/src/ness_api/routes/conversations.py` | Rotas das conversas |
+| `src/core/conversations.ts` | Lê, salva e apaga pela API, e marca a resposta interrompida |
+| `src/components/chat/ConversationSidebar.tsx` | Barra lateral com a lista |
+
 Atenção: os eventos do Tauri podem chegar fora de ordem. Por isso o estado vai um envio por vez (`createPublisher`).
 
 ## Comandos
@@ -343,11 +431,10 @@ cd src-tauri && cargo test --lib -- --ignored     # toca um som de verdade
 cd ness-api && .venv/Scripts/python -m pytest -q
 ```
 
-Com o `tauri dev` aberto, salvar um arquivo Rust reinicia o app e apaga a conversa.
+Com o `tauri dev` aberto, salvar um arquivo Rust reinicia o app.
 
 ## Pendências
 - **Download bloqueia a conversa:** não dá para mandar outra mensagem até ele terminar.
 - **API não volta sozinha:** se ela cair com o app aberto, é preciso reabrir a Ness.
-- **Conversa não é salva:** fechar o app apaga tudo. É a etapa 9.
 - **Instalador:** sem assinatura digital e sem atualização automática.
 - **Falta testar:** troca do monitor principal, jogos em tela cheia exclusiva, Windows 10, outro computador e iniciar com o Windows.

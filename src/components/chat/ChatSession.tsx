@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -9,6 +10,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { UIMessage } from "@tanstack/ai-client";
 import { useChat } from "@tanstack/ai-react";
 
 import { API_BASE_URL } from "@/core/api";
@@ -30,6 +32,15 @@ import {
   type Confirmation,
   type RunningAction,
 } from "@/core/actions";
+import {
+  ConversationsError,
+  createConversationSaver,
+  deleteConversation,
+  listConversations,
+  readConversation,
+  wasInterrupted,
+  type ConversationSummary,
+} from "@/core/conversations";
 import i18n from "@/core/i18n";
 import { openKV, type KV } from "@/core/platform";
 
@@ -39,10 +50,32 @@ const chatConnection = createChatConnection(`${API_BASE_URL}chat`, () =>
 const CHAT_PREFERENCES_FILE = "chat.json";
 const SELECTED_MODEL_KEY = "selectedModel";
 
+interface Conversation {
+  id: string;
+  /** Como foi salva; as mensagens novas ficam no `useChat`. */
+  saved: UIMessage[];
+  /** Nunca vai para o arquivo: some ao trocar de conversa ou sair. */
+  anonymous: boolean;
+}
+
 interface ChatSession {
+  /** As salvas, da mais recente para a mais antiga. */
+  conversations: ConversationSummary[];
+  conversationId: string;
+  isAnonymous: boolean;
   messages: ChatTurn[];
   isLoading: boolean;
   error: string | undefined;
+  /** Ainda carregando a lista ou uma conversa. */
+  isOpening: boolean;
+  /** Não deu para abrir, salvar ou apagar uma conversa. */
+  storageError: string | undefined;
+  /** Não faz nada durante uma resposta: a troca a interromperia. */
+  newConversation: (options?: { anonymous: boolean }) => void;
+  /** Também não faz nada durante uma resposta. */
+  openConversation: (id: string) => void;
+  /** Apaga de vez. Se for a aberta, começa outra. */
+  removeConversation: (id: string) => void;
   /** Ação esperando a permissão do usuário. */
   confirmation: Confirmation | null;
   confirm: (id: string, approved: boolean) => Promise<void>;
@@ -55,7 +88,7 @@ interface ChatSession {
   setDraft: (draft: string) => void;
   loadModels: () => Promise<string>;
   selectModel: (model: string) => void;
-  sendMessage: (text: string) => Promise<void>;
+  sendMessage: (text: string) => void;
 }
 
 const ChatSessionCtx = createContext<ChatSession | null>(null);
@@ -64,10 +97,46 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : i18n.t("chat.unknownError");
 }
 
+/** O que aconteceu e, se a API souber, por quê. */
+function storageMessage(summary: string, error: unknown): string {
+  const reason = error instanceof ConversationsError ? error.reason : null;
+  return reason ? `${summary} ${reason}` : summary;
+}
+
+function emptyConversation(anonymous = false): Conversation {
+  return { id: crypto.randomUUID(), saved: [], anonymous };
+}
+
 /** Fica acima das rotas para a conversa sobreviver à navegação. */
 export function ChatSessionProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const [threadId] = useState(() => crypto.randomUUID());
+  const [conversation, setConversation] = useState(() => emptyConversation());
+  const [isOpening, setIsOpening] = useState(true);
+  const [conversations, setConversations] = useState<ConversationSummary[]>(
+    [],
+  );
+  /** Ao abrir ou apagar; some na próxima ação. */
+  const [listError, setListError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  /** Mensagem que ainda não foi para o chat. */
+  const [outgoing, setOutgoing] = useState<string | null>(null);
+  /** Mudou desde que foi aberta: abrir não pode regravar o arquivo. */
+  const changedRef = useRef(false);
+  const [saver] = useState(() =>
+    createConversationSaver({
+      onSaved: (summary) => {
+        setSaveError(null);
+        setConversations((current) => [
+          summary,
+          ...current.filter(({ id }) => id !== summary.id),
+        ]);
+      },
+      onError: (error) => {
+        console.error(error);
+        setSaveError(storageMessage(i18n.t("chat.saveError"), error));
+      },
+    }),
+  );
   const [models, setModels] = useState<ChatModel[]>([]);
   const [model, setModel] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
@@ -83,7 +152,8 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
 
   const chat = useChat({
     connection: chatConnection,
-    threadId,
+    threadId: conversation.id,
+    initialMessages: conversation.saved,
     forwardedProps: { model },
     onCustomEvent: (type, data) => {
       if (type === CONFIRMATION_EVENT) {
@@ -101,6 +171,7 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
       if (chunk.type === "TOOL_CALL_RESULT") setRunningAction(null);
     },
   });
+  const isLoading = chat.isLoading || outgoing !== null;
   // Os dois só existem enquanto a resposta que os criou está aberta.
   const pendingConfirmation = chat.isLoading ? confirmation : null;
   const currentAction = chat.isLoading ? runningAction : null;
@@ -142,7 +213,37 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     return modelsRequestRef.current;
   }, []);
 
-  const messages = useMemo<ChatTurn[]>(
+  useEffect(() => {
+    let active = true;
+    async function openLast() {
+      try {
+        const list = await listConversations();
+        if (!active) return;
+        setConversations(list);
+        if (list.length === 0) return;
+        const [{ id }] = list;
+        const saved = await readConversation(id);
+        if (active) setConversation({ id, saved, anonymous: false });
+      } catch (error: unknown) {
+        // Fica a conversa vazia, com outro id: nada é gravado por cima.
+        if (active) reportOpenError(error);
+      } finally {
+        if (active) setIsOpening(false);
+      }
+    }
+    void openLast();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (conversation.anonymous || !changedRef.current) return;
+    if (chat.messages.length === 0) return;
+    saver.save(conversation.id, chat.messages, chat.isLoading);
+  }, [conversation, chat.messages, chat.isLoading, saver]);
+
+  const chatTurns = useMemo<ChatTurn[]>(
     () =>
       chat.messages.flatMap((message) => {
         if (message.role !== "user" && message.role !== "assistant") return [];
@@ -150,6 +251,7 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
           {
             id: message.id,
             role: message.role,
+            interrupted: wasInterrupted(message),
             content: message.parts
               .map((part) => {
                 if (part.type === "text") return part.content;
@@ -169,12 +271,25 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
       }),
     [chat.messages, t],
   );
+  // Aparece na hora, mesmo que a última conversa ainda esteja abrindo.
+  const messages = useMemo<ChatTurn[]>(
+    () =>
+      outgoing === null
+        ? chatTurns
+        : [...chatTurns, { id: "outgoing", role: "user", content: outgoing }],
+    [chatTurns, outgoing],
+  );
 
-  async function sendMessage(text: string) {
+  function sendMessage(text: string) {
     const content = text.trim();
-    if (!content || chat.isLoading) return;
+    if (!content || isLoading) return;
+    setOutgoing((current) => current ?? content);
+  }
+
+  async function deliver(content: string) {
     // A ilha pode enviar antes de a página do chat carregar os modelos.
     const selectedModel = model || (await loadModels());
+    setOutgoing(null);
     if (!selectedModel) {
       // Sem modelo não há envio; o texto fica no app, junto do erro.
       setDraft((current) => current || content);
@@ -182,7 +297,68 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     }
     setConfirmation(null);
     setRunningAction(null);
+    setListError(null);
+    changedRef.current = true;
     await chat.sendMessage(content, { body: { model: selectedModel } });
+  }
+
+  useEffect(() => {
+    // Enviar antes de a conversa abrir começaria outra, sem a anterior.
+    if (isOpening || outgoing === null) return;
+    deliver(outgoing).catch(console.error);
+    // `deliver` é a desta renderização, já com a conversa aberta.
+  }, [isOpening, outgoing]);
+
+  function reportOpenError(error: unknown) {
+    console.error(error);
+    setListError(storageMessage(i18n.t("chat.openError"), error));
+  }
+
+  function showConversation(next: Conversation) {
+    changedRef.current = false;
+    setConversation(next);
+  }
+
+  function newConversation({ anonymous } = { anonymous: false }) {
+    if (isLoading || isOpening) return;
+    // Já está em uma vazia do mesmo tipo.
+    const isEmpty = chat.messages.length === 0;
+    if (isEmpty && anonymous === conversation.anonymous) return;
+    setListError(null);
+    showConversation(emptyConversation(anonymous));
+  }
+
+  async function openConversation(id: string) {
+    if (isLoading || isOpening || id === conversation.id) return;
+    setListError(null);
+    setIsOpening(true);
+    try {
+      // Se a última gravação falhou, o arquivo está atrasado.
+      const saved = saver.unsaved(id) ?? (await readConversation(id));
+      showConversation({ id, saved, anonymous: false });
+    } catch (error: unknown) {
+      reportOpenError(error);
+      // Um arquivo danificado sai da lista.
+      await listConversations().then(setConversations).catch(console.error);
+    } finally {
+      setIsOpening(false);
+    }
+  }
+
+  async function removeConversation(id: string) {
+    const isCurrent = id === conversation.id;
+    if (isCurrent && (isLoading || isOpening)) return;
+    setListError(null);
+    // Antes de apagar: uma mensagem enviada nesse meio-tempo já é da nova.
+    if (isCurrent) showConversation(emptyConversation());
+    try {
+      await deleteConversation(id);
+      saver.forget(id);
+      setConversations((current) => current.filter((item) => item.id !== id));
+    } catch (error: unknown) {
+      console.error(error);
+      setListError(storageMessage(i18n.t("conversations.removeError"), error));
+    }
   }
 
   async function confirm(id: string, approved: boolean) {
@@ -217,8 +393,16 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
   return (
     <ChatSessionCtx.Provider
       value={{
+        conversations,
+        conversationId: conversation.id,
+        isAnonymous: conversation.anonymous,
         messages,
-        isLoading: chat.isLoading,
+        isLoading,
+        isOpening,
+        storageError: saveError ?? listError ?? undefined,
+        newConversation,
+        openConversation: (id) => void openConversation(id),
+        removeConversation: (id) => void removeConversation(id),
         error:
           modelError ??
           preferenceError ??

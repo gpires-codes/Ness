@@ -18,6 +18,8 @@ export type ChatTurn = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  /** O app fechou antes de a resposta terminar. */
+  interrupted?: boolean;
 };
 
 export function shouldShowThinkingLoader(
@@ -72,7 +74,8 @@ export function resolveSelectedModel(
 /** Erro HTTP cuja mensagem veio da API e pode ser mostrada ao usuário. */
 class ChatApiError extends Error {}
 
-async function readErrorDetail(response: Response): Promise<string | null> {
+/** O motivo que a API deu para um erro, já pronto para mostrar. */
+export async function readErrorDetail(response: Response): Promise<string | null> {
   try {
     const error = errorSchema.safeParse(await response.json());
     return error.success ? error.data.detail : null;

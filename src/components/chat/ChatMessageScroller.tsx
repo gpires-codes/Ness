@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { Copy, Loader } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { shouldShowThinkingLoader, type ChatTurn } from "@/core/chat";
 
@@ -30,6 +31,7 @@ export function ChatMessageScroller({
   emptyMessage,
   isLoading,
 }: Props) {
+  const { t } = useTranslation();
   const showThinkingLoader = shouldShowThinkingLoader(messages, isLoading);
   let lastUserIndex = -1;
   for (let index = 0; index < messages.length; index += 1) {
@@ -95,6 +97,11 @@ export function ChatMessageScroller({
                     message.id === pendingAssistant?.id ? (
                     <Loader className="w-4 h-4 animate-spin shimmer text-muted-foreground" />
                   ) : null}
+                  {message.interrupted && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {t("chat.interrupted")}
+                    </p>
+                  )}
                 </MessageScrollerItem>
               ))}
               {showThinkingLoader && !pendingAssistant && (

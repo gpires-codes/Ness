@@ -5,6 +5,14 @@
     "model": "Model",
     "placeholder": "Type your message…",
     "stop": "Stop",
+    "new": "New conversation",
+    "anonymous": "Anonymous conversation",
+    "anonymousShort": "Anonymous",
+    "anonymousLeave": "Leave the anonymous conversation",
+    "anonymousEmpty": "Anonymous conversation: it is not saved and disappears when you change conversation or quit Ness. Reminders and downloads made in it stay.",
+    "interrupted": "Reply interrupted: Ness was closed before it finished.",
+    "openError": "Could not open the conversation.",
+    "saveError": "The conversation is not being saved.",
     "action": {
       "done": "{{action}}: done.",
       "denied": "{{action}}: not allowed.",
@@ -12,6 +20,17 @@
       "unavailable": "{{action}}: not available yet."
     },
     "unknownError": "Could not send the message."
+  },
+  "conversations": {
+    "title": "Conversations",
+    "show": "Show conversations",
+    "hide": "Hide conversations",
+    "empty": "No saved conversations.",
+    "privacy": "Kept only on this computer, as plain text and without a password.",
+    "untitled": "Untitled",
+    "remove": "Delete",
+    "confirmRemove": "Delete?",
+    "removeError": "Could not delete the conversation."
   },
   "confirmation": {
     "title": "{{action}}?",

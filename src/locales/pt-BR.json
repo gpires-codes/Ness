@@ -5,6 +5,14 @@
     "model": "Modelo",
     "placeholder": "Digite sua mensagem…",
     "stop": "Parar",
+    "new": "Nova conversa",
+    "anonymous": "Conversa anônima",
+    "anonymousShort": "Anônima",
+    "anonymousLeave": "Sair da conversa anônima",
+    "anonymousEmpty": "Conversa anônima: ela não é salva e some ao trocar de conversa ou sair da Ness. Os lembretes e downloads feitos nela continuam.",
+    "interrupted": "Resposta interrompida: a Ness foi fechada antes do fim.",
+    "openError": "Não foi possível abrir a conversa.",
+    "saveError": "A conversa não está sendo salva.",
     "action": {
       "done": "{{action}}: feito.",
       "denied": "{{action}}: não autorizado.",
@@ -12,6 +20,17 @@
       "unavailable": "{{action}}: ainda não disponível."
     },
     "unknownError": "Não foi possível enviar a mensagem."
+  },
+  "conversations": {
+    "title": "Conversas",
+    "show": "Mostrar conversas",
+    "hide": "Esconder conversas",
+    "empty": "Nenhuma conversa salva.",
+    "privacy": "Ficam só neste computador, em texto comum e sem senha.",
+    "untitled": "Sem título",
+    "remove": "Apagar",
+    "confirmRemove": "Apagar?",
+    "removeError": "Não foi possível apagar a conversa."
   },
   "confirmation": {
     "title": "{{action}}?",

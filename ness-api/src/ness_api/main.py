@@ -15,6 +15,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import JSONResponse, Response
 
 from ness_api.actions.builtin import register_builtin_actions
+from ness_api.core.conversations import conversations
 from ness_api.core.reminders import reminders
 from ness_api.routes import router as api_router
 
@@ -33,9 +34,11 @@ register_builtin_actions()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    # Sem a pasta (testes, API aberta à mão), os lembretes ficam só na memória.
+    # Sem a pasta (testes, API aberta à mão), os lembretes ficam só na memória e
+    # as conversas não são salvas.
     data_dir = os.environ.get("NESS_DATA_DIR")
     reminders.load(Path(data_dir) / "reminders.json" if data_dir else None)
+    conversations.open(Path(data_dir) / "conversations" if data_dir else None)
     # A variável segura a tarefa: o asyncio sozinho deixaria o Python apagá-la.
     scheduler = asyncio.create_task(reminders.run())
     try:
@@ -86,7 +89,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,  # usamos Bearer token, não cookie
-    allow_methods=["GET", "POST", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "X-Run-Id"],
 )
 

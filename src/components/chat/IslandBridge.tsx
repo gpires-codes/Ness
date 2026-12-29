@@ -141,7 +141,7 @@ export function IslandBridge() {
             void publishSettings(latest.current.settings);
             break;
           case "send":
-            latest.current.sendMessage(request.text).catch(console.error);
+            latest.current.sendMessage(request.text);
             break;
           case "action":
             latest.current.runAction(request.card, request.action);

@@ -5,6 +5,7 @@ A desktop AI assistant for Windows, built with Tauri 2, React and Python. Chat w
 ## Features
 
 - **Chat** with OpenAI or Anthropic models, using your own API key
+- **Saved conversations**: Ness opens where you stopped, with the earlier conversations in a sidebar. They stay only on your computer, as plain text in `%APPDATA%\com.pires.ness\conversations`. An anonymous conversation is never saved
 - **Island**: shows the conversation, takes messages and reports what Ness is doing. It hides behind fullscreen apps
 - **Actions**: opens websites and downloads files, always asking for permission first, with progress and a stop button
 - **Reminders and timers**: "remind me in 20 minutes" shows a countdown in the island, then a notification. You choose the sound, which also plays while an app is in fullscreen
@@ -54,7 +55,7 @@ src/              React interface
 ├─ app/           settings schema
 └─ locales/       translations
 src-tauri/        Rust: windows, tray and the API process
-ness-api/         Python API: models, actions and permissions
+ness-api/         Python API: models, actions, permissions, reminders and saved conversations
 ```
 
 The main window owns the conversation. The island only shows cards it receives and sends clicks back. See [PLAN.md](PLAN.md) (in Portuguese) for the decisions behind it and what comes next.
