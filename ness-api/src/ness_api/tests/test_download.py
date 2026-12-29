@@ -1,6 +1,7 @@
 """Baixa de um servidor local de verdade, para uma pasta temporária."""
 
 import asyncio
+import socket
 import sys
 import threading
 import time
@@ -20,6 +21,10 @@ class Site(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         self.send_response(200)
+        if self.path.startswith("/page"):
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+        if self.path == "/page-to-save":
+            self.send_header("Content-Disposition", "attachment")
         if self.path == "/named":
             self.send_header(
                 "Content-Disposition", 'attachment; filename="..\\\\..\\\\evil.txt"'
@@ -122,6 +127,60 @@ def test_windows_knows_the_file_came_from_the_internet(site, tmp_path):
 
     with open(f"{tmp_path / 'a.exe'}:Zone.Identifier") as stream:
         assert "ZoneId=3" in stream.read()
+
+
+def test_does_not_save_a_page_as_if_it_were_the_file(site, tmp_path):
+    result, _ = get(f"{site}/page?v=1")
+
+    assert result.status is False
+    assert "web page" in result.content
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("path", ["page.html", "page-to-save"])
+def test_saves_a_page_that_is_a_file(site, tmp_path, path):
+    result, _ = get(f"{site}/{path}")
+
+    assert result.status is True
+    assert [file.name for file in tmp_path.iterdir()] == [path]
+
+
+def test_an_address_that_does_not_answer_does_not_hold_the_others(monkeypatch):
+    ipv4 = [(socket.AF_INET, 1, 6, "", (f"4.{n}", 443)) for n in range(2)]
+    ipv6 = [(socket.AF_INET6, 1, 6, "", (f"6.{n}", 443, 0, 0)) for n in range(3)]
+    tried = []
+
+    class FakeSocket:
+        def __init__(self, *_):
+            self.timeouts = []
+
+        def settimeout(self, seconds):
+            self.timeouts.append(seconds)
+
+        def connect(self, target):
+            tried.append(target[0])
+            if target[0] != "4.1":
+                raise TimeoutError
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(download.socket, "getaddrinfo", lambda *_, **__: ipv6 + ipv4)
+    monkeypatch.setattr(download.socket, "socket", FakeSocket)
+    connection = download._connect(("example.com", 443), 30)
+
+    assert tried == ["4.0", "6.0", "4.1"]
+    # Curto para conectar; depois vale o prazo da leitura.
+    assert connection.timeouts == [download.CONNECT_TIMEOUT_SECONDS, 30]
+
+
+def test_gives_up_when_no_address_answers(monkeypatch):
+    with socket.socket() as unused:
+        unused.bind(("127.0.0.1", 0))
+        port = unused.getsockname()[1]
+    monkeypatch.setattr(download, "CONNECT_TIMEOUT_SECONDS", 0.2)
+    with pytest.raises(OSError):
+        download._connect(("127.0.0.1", port), 1)
 
 
 def test_downloads_only_web_addresses(tmp_path):
