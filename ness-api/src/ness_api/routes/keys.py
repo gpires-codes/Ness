@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 from keyring.errors import KeyringError
 from pydantic import BaseModel, Field, SecretStr, field_validator
 
+from ness_api.brain.factory import preload_brain
 from ness_api.core.credentials import delete_api_key, get_api_key, save_api_key
 
 router = APIRouter(prefix="/keys", tags=["API Keys"])
@@ -38,6 +39,7 @@ def set_key(payload: ApiKeySchema):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="System credential vault is unavailable",
         ) from error
+    preload_brain(payload.provider)
 
     return {
         "provider": payload.provider,

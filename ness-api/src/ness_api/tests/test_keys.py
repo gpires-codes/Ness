@@ -22,7 +22,9 @@ def test_save_key_stores_secret_and_returns_no_key(monkeypatch):
         stored["provider"] = provider
         stored["api_key"] = api_key
 
+    preloaded = []
     monkeypatch.setattr(keys, "save_api_key", save)
+    monkeypatch.setattr(keys, "preload_brain", preloaded.append)
     payload = keys.ApiKeySchema(provider="openai", api_key="  sk-test-secret  ")
 
     result = keys.set_key(payload)
@@ -33,6 +35,7 @@ def test_save_key_stores_secret_and_returns_no_key(monkeypatch):
         "is_configured": True,
         "last_four": "cret",
     }
+    assert preloaded == ["openai"]
     assert "api_key" not in result
     assert "sk-test-secret" not in repr(payload)
     assert "sk-test-secret" not in repr(result)

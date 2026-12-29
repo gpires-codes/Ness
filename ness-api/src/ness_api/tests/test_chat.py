@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 
 import pytest
 from fastapi import HTTPException
@@ -176,6 +177,27 @@ def test_chat_reports_missing_provider_key(monkeypatch):
 
     assert error.value.status_code == 409
     assert "OpenAI" in error.value.detail
+
+
+def test_loading_the_provider_does_not_stop_the_api(monkeypatch):
+    use_brain(monkeypatch, [TextDelta("Oi")])
+    create = chat.create_brain
+    release = threading.Event()
+
+    def slow_create(model):
+        assert release.wait(5), "the API was blocked"
+        return create(model)
+
+    monkeypatch.setattr(chat, "create_brain", slow_create)
+
+    async def scenario():
+        reply = asyncio.create_task(chat.stream_chat(make_request()))
+        await asyncio.sleep(0)  # a resposta começa
+        await asyncio.sleep(0.01)
+        release.set()  # só chega aqui se o laço continuar livre
+        return await reply
+
+    assert "Oi" in collect_body(asyncio.run(scenario()))
 
 
 def test_streaming_provider_error_is_an_ag_ui_run_error(monkeypatch):

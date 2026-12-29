@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from typing import Any, Literal, Self
@@ -141,7 +142,9 @@ async def stream_chat(request: ChatRequest):
         )
 
     try:
-        brain = create_brain(model_id)
+        # Em outra thread: carregar o provedor leva segundos e pararia o resto da
+        # API, como os lembretes.
+        brain = await asyncio.to_thread(create_brain, model_id)
     except KeyringError as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
