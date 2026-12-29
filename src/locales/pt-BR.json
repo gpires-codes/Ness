@@ -55,7 +55,8 @@
   "notice": {
     "downloadDone": "Download concluído",
     "downloadFailed": "O download falhou",
-    "reply": "A Ness respondeu"
+    "reply": "A Ness respondeu",
+    "replyFailed": "A resposta falhou"
   },
   "island": {
     "thinking": "Pensando…",
@@ -123,7 +124,7 @@
     "downloadNotification": { "label": "Notificação do Windows para downloads" },
     "replySound": {
       "label": "Som da resposta pronta",
-      "description": "Se a resposta teve um download, só este aviso aparece."
+      "description": "Quando a resposta termina ou falha. Se ela teve um download, só este aviso aparece."
     },
     "replyNotification": { "label": "Notificação do Windows para respostas" },
     "sound": {

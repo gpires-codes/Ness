@@ -55,7 +55,8 @@
   "notice": {
     "downloadDone": "Download finished",
     "downloadFailed": "The download failed",
-    "reply": "Ness replied"
+    "reply": "Ness replied",
+    "replyFailed": "The reply failed"
   },
   "island": {
     "thinking": "Thinking…",
@@ -123,7 +124,7 @@
     "downloadNotification": { "label": "Windows notification for downloads" },
     "replySound": {
       "label": "Finished reply sound",
-      "description": "If the reply included a download, only this alert appears."
+      "description": "When a reply finishes or fails. If it included a download, only this alert appears."
     },
     "replyNotification": { "label": "Windows notification for replies" },
     "sound": {

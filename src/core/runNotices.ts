@@ -8,8 +8,9 @@ import { NESS_SOURCE, type Notice } from "./notices";
 /** Uma mensagem enviada e tudo o que veio depois dela. */
 export interface Run {
   messages: UIMessage[];
-  isLoading: boolean;
-  failed: boolean;
+  isOver: boolean;
+  /** Só vale depois que a resposta acaba. */
+  error: string | undefined;
 }
 
 /** O Windows corta o resto. */
@@ -23,11 +24,11 @@ function beginning(text: string): string {
 }
 
 /**
- * Downloads que terminaram e a resposta pronta. São momentos, e não algo que
+ * Downloads que terminaram e a resposta, pronta ou com erro. São momentos, e não algo que
  * dura: ficam na lista até a próxima mensagem ou a troca de conversa.
  */
 export function runNotices(
-  { messages, isLoading, failed }: Run,
+  { messages, isOver, error }: Run,
   /** O aviso da resposta está ligado, e os downloads esperam por ela. */
   replyAlerts: boolean,
   t: TFunction,
@@ -63,14 +64,26 @@ export function runNotices(
     }
   }
 
-  if (isLoading) return replyAlerts ? [] : downloads;
-  if (failed || !reply.trim()) return downloads;
+  if (!isOver) return replyAlerts ? [] : downloads;
+  const replyNotice = { source: NESS_SOURCE, kind: "reply" } as const;
+  if (error !== undefined) {
+    return [
+      ...downloads,
+      {
+        ...replyNotice,
+        id: `reply-error:${messages[0]?.id}`,
+        title: t("notice.replyFailed"),
+        // Este aviso toma o lugar dos downloads, e eles podem ter dado certo.
+        text: beginning([...downloads.map(({ title }) => title), error].join("\n")),
+      },
+    ];
+  }
+  if (!reply.trim()) return downloads;
   return [
     ...downloads,
     {
+      ...replyNotice,
       id: `reply:${replyId}`,
-      source: NESS_SOURCE,
-      kind: "reply",
       title: t("notice.reply"),
       text: beginning(reply),
     },

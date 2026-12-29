@@ -40,7 +40,7 @@ function notices(
   state: Partial<Run> = {},
   replyAlerts = false,
 ) {
-  const run = { isLoading: false, failed: false, ...state };
+  const run = { isOver: true, error: undefined, ...state };
   return runNotices(
     { ...run, messages: [question, ...messages] },
     replyAlerts,
@@ -67,10 +67,9 @@ it("skips what is running, was denied or is not a download", () => {
   ).toEqual([]);
 });
 
-it("tells the reply only when it ends well", () => {
+it("tells the reply only when it ends", () => {
   const messages = [text("a", "Oi")];
-  expect(ids(messages, { isLoading: true })).toEqual([]);
-  expect(ids(messages, { failed: true })).toEqual([]);
+  expect(ids(messages, { isOver: false })).toEqual([]);
   expect(ids([text("a", " ")])).toEqual([]);
   expect(ids(messages)).toEqual(["reply:a"]);
 });
@@ -84,11 +83,27 @@ it("ignores what was said before the action", () => {
 
 it("holds the download until the reply only if the reply alerts", () => {
   const messages = [action("1", "done"), text("b", "Bai")];
-  const loading = { isLoading: true };
+  const loading = { isOver: false };
   expect(ids(messages, loading, false)).toEqual(["download:1"]);
   expect(ids(messages, loading, true)).toEqual([]);
-  // Se a resposta falhar, o download ainda precisa avisar.
-  expect(ids(messages, { failed: true }, true)).toEqual(["download:1"]);
+});
+
+it("tells why the reply failed, even before it started", () => {
+  const error = "Sem internet.";
+  const failure = { id: "reply-error:question", title: "A resposta falhou" };
+  expect(notices([], { error })).toMatchObject([{ ...failure, text: error }]);
+  expect(notices([text("a", "Oi")], { error })).toMatchObject([failure]);
+  // O erro anterior ainda aparece no começo do envio seguinte.
+  expect(notices([], { error, isOver: false })).toEqual([]);
+});
+
+it("tells in the failure how the download before it went", () => {
+  const [download, failure] = notices([action("1", "done")], { error: "Caiu." });
+  expect(download.kind).toBe("download");
+  expect(failure).toMatchObject({
+    kind: "reply",
+    text: "Download concluído\nCaiu.",
+  });
 });
 
 it("shows only the beginning of a long reply, without splitting emojis", () => {

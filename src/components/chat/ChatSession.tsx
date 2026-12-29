@@ -8,7 +8,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import type { UIMessage } from "@tanstack/ai-client";
@@ -141,8 +140,14 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
       },
     }),
   );
-  /** Quantas mensagens havia antes da última enviada. */
-  const [runStart, setRunStart] = useState<number | null>(null);
+  /**
+   * A última mensagem enviada: quantas havia antes dela e se a resposta já
+   * acabou. O `isLoading` não serve: no começo de um envio ele ainda está
+   * desligado, com o erro da resposta anterior.
+   */
+  const [sent, setSent] = useState<{ start: number; isOver: boolean } | null>(
+    null,
+  );
   const [models, setModels] = useState<ChatModel[]>([]);
   const [model, setModel] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
@@ -251,14 +256,12 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
 
   const run = useMemo<Run | null>(
     () =>
-      runStart === null
-        ? null
-        : {
-            messages: chat.messages.slice(runStart),
-            isLoading: chat.isLoading,
-            failed: chat.error !== undefined,
-          },
-    [runStart, chat.messages, chat.isLoading, chat.error],
+      sent && {
+        messages: chat.messages.slice(sent.start),
+        isOver: sent.isOver,
+        error: chat.error?.message,
+      },
+    [sent, chat.messages, chat.error],
   );
 
   const chatTurns = useMemo<ChatTurn[]>(
@@ -317,8 +320,16 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     setRunningAction(null);
     setListError(null);
     changedRef.current = true;
-    setRunStart(chat.messages.length);
-    await chat.sendMessage(content, { body: { model: selectedModel } });
+    const current = { start: chat.messages.length, isOver: false };
+    setSent(current);
+    try {
+      await chat.sendMessage(content, { body: { model: selectedModel } });
+    } finally {
+      // Se foi parada ou a conversa é outra, não há mais o que avisar.
+      setSent((latest) =>
+        latest === current ? { ...current, isOver: true } : latest,
+      );
+    }
   }
 
   useEffect(() => {
@@ -335,13 +346,12 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
 
   function showConversation(next: Conversation) {
     changedRef.current = false;
-    setRunStart(null);
+    setSent(null);
     setConversation(next);
   }
 
   function stop() {
-    // Antes de parar: senão, por um instante, a resposta pareceria pronta.
-    flushSync(() => setRunStart(null));
+    setSent(null);
     chat.stop();
   }
 
