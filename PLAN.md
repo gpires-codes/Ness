@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, e conversas salvas.
-- **Próximo passo:** a central de notificações (etapa 10), já aprovada pelo usuário. Antes, conferir se o PR da etapa 9 (`feat/conversations`) já entrou na `main`.
+- **Próximo passo:** a etapa A da central de notificações (etapa 10), já aprovada pelo usuário. A etapa 9 já está na `main`, e a branch `feat/notifications` já foi criada; ainda não há código dela.
 
 ## Continuar em outro computador
 
@@ -23,7 +23,7 @@ Tudo o que é preciso está no GitHub. Antes de viajar, conferir se não ficou n
 
 A ilha só existe no Windows. No macOS e no Linux o código a deixa de fora, e o resto não foi testado.
 
-**O que não vai junto:** chaves de API, configurações do app, a conversa da Ness e as conversas com o Claude. Este arquivo substitui essas últimas, então **atualizá-lo ao fim de cada etapa**.
+**O que não vai junto:** chaves de API, configurações do app, as conversas e os lembretes da Ness, e as conversas com o Claude. Este arquivo substitui essas últimas, então **atualizá-lo ao fim de cada etapa**.
 
 **Forma de trabalho**
 - Uma branch por fase, a partir da `main` atualizada. Cada etapa vira um ou mais commits (em inglês, `feat(island): ...`), e o usuário testa no app antes da próxima.
@@ -272,7 +272,7 @@ Decidido durante a etapa:
 
 ### 10. Central de notificações: a fazer
 
-Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois ou nada. Lembretes e pedidos de permissão passam a usá-la, e as extensões também, quando existirem. Ideia do usuário. Fazer na branch `feat/notifications`, a partir da `main` atualizada.
+Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois ou nada. Lembretes e pedidos de permissão passam a usá-la, e as extensões também, quando existirem. Ideia do usuário. Feita na branch `feat/notifications`.
 
 **Por que:** hoje cada aviso tem a sua regra em `Notifications.tsx`. O lembrete toca o som da Ness. O pedido de permissão só notifica com a janela escondida **e** a ilha desligada, e nunca toca o som da Ness: com a ilha ligada, dá para não perceber que ela está esperando.
 
@@ -291,7 +291,7 @@ Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois
 **Como fazer**
 - **A central fica na janela principal**, que já recebe os lembretes e os pedidos, conhece as configurações e continua viva na bandeja. O Rust só toca o som e a API não muda.
 - **Quem avisa manda só dados:** `id`, `source` (de quem veio), `kind` (`permission`, `reminder`, `download` ou `reply`; as extensões ganham o delas na etapa 11), `title` e `text`. Quem avisa não escolhe som nem se notifica: isso é da central e das configurações. É a mesma ideia dos cartões da ilha.
-- **O estado é a lista dos avisos ativos**, e não uma chamada "toque agora". A central compara com a lista anterior: um `id` novo avisa uma vez, e um que saiu para o som que ele mesmo começou. É o que `Notifications.tsx` já faz com os lembretes.
+- **O estado é a lista dos avisos ativos**, e não uma chamada "toque agora". A central compara com a lista anterior: um `id` novo avisa uma vez, e um que saiu para o som que ele mesmo começou. É o que `Notifications.tsx` já faz com os lembretes. Download e resposta são momentos, e não algo ativo: decidir na etapa C por quanto tempo ficam na lista.
 - **A decisão é uma função pura** (aviso, foco, configurações, som em uso), para testar sem janela.
 - Um aviso `permission` só pode vir da própria Ness. Uma extensão nunca poderá criar um, ou imitaria um pedido de verdade.
 
@@ -300,7 +300,7 @@ Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois
 #### Etapa A: central, com lembretes e permissões
 - [ ] `src/core/notices.ts`: tipos e a função que decide som e notificação
 - [ ] Trocar as regras de `Notifications.tsx` pela central, juntando os avisos de lembretes e de permissão
-- [ ] Saber se a janela principal ou a ilha estão em foco, e se a página é a do chat. Conferir se `core:default` já permite `is-focused`
+- [ ] Saber se a janela principal ou a ilha estão em foco, e se a página é a do chat. O `core:default` da janela principal já permite `is-focused`
 - [ ] `alert.rs`, `sounds.ts` e os comandos deixam de dizer "reminder". O "Padrão do Windows" passa a ser o som de cada tipo: o de lembrete ou o de notificação comum
 - [ ] Limite de tempo por tipo: 30 s no lembrete, como hoje, e poucos segundos na permissão, porque o arquivo pode ser uma música
 - [ ] Vários lembretes de uma vez continuam em uma notificação só
