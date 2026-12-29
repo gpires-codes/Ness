@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, e conversas salvas.
-- **Próximo passo:** a etapa A da central de notificações (etapa 10), já aprovada pelo usuário. A etapa 9 já está na `main`, e a branch `feat/notifications` já foi criada; ainda não há código dela.
+- **Próximo passo:** o usuário testar no app a etapa A da central de notificações (etapa 10), na branch `feat/notifications`. Depois, a etapa B.
 
 ## Continuar em outro computador
 
@@ -270,7 +270,7 @@ Decidido durante a etapa:
 - [x] Trocar de conversa e conferir que a ilha acompanha
 - [x] `npm run installer` e repetir no app instalado, instalando por cima sem perder conversas nem lembretes
 
-### 10. Central de notificações: a fazer
+### 10. Central de notificações: em andamento
 
 Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois ou nada. Lembretes e pedidos de permissão passam a usá-la, e as extensões também, quando existirem. Ideia do usuário. Feita na branch `feat/notifications`.
 
@@ -297,14 +297,24 @@ Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois
 
 **Fica para quando houver extensões:** mostrar o nome da origem no aviso, silenciar uma origem e limitar quantos avisos ela pode mandar. O campo `source` já nasce agora para isso.
 
-#### Etapa A: central, com lembretes e permissões
-- [ ] `src/core/notices.ts`: tipos e a função que decide som e notificação
-- [ ] Trocar as regras de `Notifications.tsx` pela central, juntando os avisos de lembretes e de permissão
-- [ ] Saber se a janela principal ou a ilha estão em foco, e se a página é a do chat. O `core:default` da janela principal já permite `is-focused`
-- [ ] `alert.rs`, `sounds.ts` e os comandos deixam de dizer "reminder". O "Padrão do Windows" passa a ser o som de cada tipo: o de lembrete ou o de notificação comum
-- [ ] Limite de tempo por tipo: 30 s no lembrete, como hoje, e poucos segundos na permissão, porque o arquivo pode ser uma música
-- [ ] Vários lembretes de uma vez continuam em uma notificação só
-- [ ] Testes: em foco, fora de foco, nas Configurações, ilha aberta, responder para o som, um aviso não corta o outro, não repetir
+#### Etapa A: central, com lembretes e permissões: falta testar no app
+- [x] `src/core/notices.ts`: tipos e a função que decide som e notificação
+- [x] Trocar as regras de `Notifications.tsx` pela central, juntando os avisos de lembretes e de permissão
+- [x] Saber se a janela principal ou a ilha estão em foco, e se a página é a do chat
+- [x] `alert.rs`, `sounds.ts` e os comandos deixam de dizer "reminder". O "Padrão do Windows" passa a ser o som de cada tipo: o de lembrete ou o de notificação comum
+- [x] Limite de tempo por tipo: 30 s no lembrete, como hoje, e 5 s na permissão, porque o arquivo pode ser uma música
+- [x] Vários lembretes de uma vez continuam em uma notificação só
+- [x] Testes: em foco, fora de foco, nas Configurações, ilha aberta, responder para o som, um aviso não corta o outro, não repetir
+- [x] Testado em um navegador, com a API de verdade, um modelo falso e o Tauri imitado
+- [ ] Testar no app: som, foco e notificação de verdade só existem nele
+
+Decidido durante a etapa:
+- O foco da janela principal vem de `document.hasFocus()`. O `isFocused` do Tauri não serve no Windows: a janela nativa perde o foco quando a página o recebe, e ele daria falso com a pessoa digitando.
+- Se a ilha está aberta, quem responde é o Rust (`is_island_open`), na hora de decidir. Um evento atrasado poderia deixar a janela principal achando que ela segue aberta, e calar os pedidos.
+- Um pedido visto em foco não avisa depois, se a pessoa sair sem responder.
+- O pedido só fica sem som enquanto o do lembrete toca de verdade. O Windows não informa quando o som padrão dele termina, então conta como 3 s.
+- Clicar na notificação leva também à página do chat: nas Configurações o pedido não aparece.
+- `kind` por enquanto só tem `permission` e `reminder`; os outros entram com as etapas B e C. Em `SoundControl.tsx`, a prévia usa sempre o som de lembrete: na etapa B, cada campo passa o seu.
 
 #### Etapa B: configurações
 - [ ] Seção "Notificações", com som e notificação do Windows por tipo. Manter a chave `reminderSound`
@@ -366,7 +376,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 
 | Arquivo | Papel |
 |---|---|
-| `src-tauri/src/island.rs` | Janelas, posição, animação, recorte, desfoque, tela cheia; comandos `set_island_expanded` e `set_island_appearance` |
+| `src-tauri/src/island.rs` | Janelas, posição, animação, recorte, desfoque, tela cheia; comandos `set_island_expanded`, `set_island_appearance` e `is_island_open` |
 | `src-tauri/src/lib.rs` | Cria a ilha, registra os comandos, encerra o app com a janela principal |
 | `src-tauri/Cargo.toml` | Crate `windows` |
 | `island.html`, `vite.config.ts` | Segunda página do build |
@@ -403,9 +413,15 @@ Lembretes:
 | `src/components/reminders/RemindersProvider.tsx` | Cópia dos lembretes na janela principal |
 | `src/components/reminders/DueReminders.tsx` | Vencidos acima do campo de mensagem |
 | `src/island/countdown.ts` | Formato da contagem |
-| `src/components/Notifications.tsx` | Decide quando notificar pelo Windows |
+
+Central de notificações:
+
+| Arquivo | Papel |
+|---|---|
+| `src/core/notices.ts` | A central: compara os avisos ativos e decide som e notificação |
+| `src/components/Notifications.tsx` | Junta os avisos de lembretes e permissões, com as configurações e o foco |
 | `src/core/notifications.ts` | Envia a notificação e escuta o clique |
-| `src-tauri/src/alert.rs` | Toca o som do lembrete, respeitando o "Não incomodar" |
+| `src-tauri/src/alert.rs` | Toca o som dos avisos, respeitando o "Não incomodar" |
 | `src/core/sounds.ts`, `src/core/settings/ui/SoundControl.tsx` | Sons disponíveis e o campo das configurações |
 
 Conversas salvas:
