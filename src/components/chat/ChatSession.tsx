@@ -43,6 +43,7 @@ import {
 } from "@/core/conversations";
 import i18n from "@/core/i18n";
 import { openKV, type KV } from "@/core/platform";
+import { useSetting } from "@/core/settings/SettingsProvider";
 import type { Run } from "@/core/runNotice";
 
 const chatConnection = createChatConnection(`${API_BASE_URL}chat`, () =>
@@ -113,6 +114,7 @@ function emptyConversation(anonymous = false): Conversation {
 /** Fica acima das rotas para a conversa sobreviver à navegação. */
 export function ChatSessionProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const autonomy = useSetting<string>("autonomy");
   const [conversation, setConversation] = useState(() => emptyConversation());
   const [isOpening, setIsOpening] = useState(true);
   const [conversations, setConversations] = useState<ConversationSummary[]>(
@@ -323,7 +325,9 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     const current = { start: chat.messages.length, isOver: false };
     setSent(current);
     try {
-      await chat.sendMessage(content, { body: { model: selectedModel } });
+      await chat.sendMessage(content, {
+        body: { model: selectedModel, autonomy },
+      });
     } finally {
       // Se foi parada ou a conversa é outra, não há mais o que avisar.
       setSent((latest) =>

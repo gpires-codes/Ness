@@ -49,7 +49,20 @@ def _to_anthropic(messages: list[dict]) -> list[dict]:
             )
             continue
         results = None
-        if role in ["system", "computer"]:
+        if "actions" in message:
+            # A Anthropic recusa um bloco de texto vazio.
+            text = [{"type": "text", "text": content}] if content.strip() else []
+            calls = [
+                {
+                    "type": "tool_use",
+                    "id": call.id,
+                    "name": call.name,
+                    "input": call.parameters,
+                }
+                for call in message["actions"]
+            ]
+            converted.append({"role": "assistant", "content": [*text, *calls]})
+        elif role in ["system", "computer"]:
             converted.append({"role": "user", "content": f"[SYSTEM]: {content}"})
         else:
             converted.append({"role": role, "content": content})
@@ -60,6 +73,8 @@ class AnthropicBrain(Brain):
     def __init__(self, api_key: str, model: str = "claude-sonnet-5"):
         self.client = AsyncAnthropic(api_key=api_key)
         self.model = model
+        # Uma vez só: ver o mesmo em `openai_brain.py`.
+        self.system = system_prompt()
 
     async def get_response(self, messages: list[dict]) -> BrainResponse:
         tools = list_for_anthropic()
@@ -67,7 +82,7 @@ class AnthropicBrain(Brain):
         kwargs = {
             "model": self.model,
             "max_tokens": MAX_TOKENS,
-            "system": system_prompt(),
+            "system": self.system,
             "messages": _to_anthropic(messages),
         }
 
@@ -114,7 +129,7 @@ class AnthropicBrain(Brain):
         kwargs = {
             "model": self.model,
             "max_tokens": MAX_TOKENS,
-            "system": system_prompt(),
+            "system": self.system,
             "messages": _to_anthropic(messages),
         }
         if tools:

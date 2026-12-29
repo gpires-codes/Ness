@@ -37,6 +37,12 @@ def action_result(call: ActionCall, content: str, ok: bool) -> dict[str, Any]:
     return {"role": "action", "id": call.id, "content": content, "ok": ok}
 
 
+def past_actions(text: str, actions: list[ActionCall]) -> dict[str, Any]:
+    """Ações de uma resposta anterior; cada Brain traduz para o provedor. Vêm antes
+    dos `action_result` delas."""
+    return {"role": "assistant", "content": text, "actions": actions}
+
+
 BrainStreamEvent = TextDelta | ToolCalls
 
 

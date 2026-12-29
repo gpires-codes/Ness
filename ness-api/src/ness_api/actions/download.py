@@ -45,10 +45,9 @@ async def download_file(
         str, Field(description="Endereço direto do arquivo, começando com https://")
     ],
 ) -> ActionResult:
-    """Baixa um arquivo para a pasta Downloads do usuário, sem abri-lo. A permissão é
-    pedida automaticamente. Serve para qualquer arquivo, inclusive vídeo e música. Não
-    recuse pelo endereço: tente. Se for uma página, e não um arquivo, nada é salvo e o
-    resultado avisa."""
+    """Baixa um arquivo para a pasta Downloads do usuário, sem abri-lo. Serve para
+    qualquer arquivo, inclusive vídeo e música. Não recuse pelo endereço: tente. Se for
+    uma página, e não um arquivo, nada é salvo e o resultado avisa."""
     if not is_web_address(url):
         return ActionResult(
             type="requires_response",

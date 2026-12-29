@@ -77,11 +77,11 @@ def use_brain(monkeypatch, *responses):
     monkeypatch.setattr(chat, "create_brain", lambda _model: FakeBrain())
 
 
-def open_page_action():
+def open_page_action(risk="high"):
     async def executor(url):
         return ActionResult(type="requires_response", status=True, content=url)
 
-    return Action(executor=executor, name="open_page", description="x", confirm="ask")
+    return Action(executor=executor, name="open_page", description="x", risk=risk)
 
 
 def ask_to_open_page():
@@ -90,11 +90,11 @@ def ask_to_open_page():
     return [TextDelta("Vou abrir"), ToolCalls([call], message)]
 
 
-def stream_answering(approved: bool) -> list[dict]:
+def stream_answering(approved: bool, **overrides) -> list[dict]:
     """Lê a resposta e responde ao pedido de confirmação, como o front faz."""
 
     async def collect():
-        response = await chat.stream_chat(make_request())
+        response = await chat.stream_chat(make_request(**overrides))
         events = []
         async for chunk in response.body_iterator:
             for line in chunk.strip().split("\n\n"):
@@ -140,7 +140,11 @@ def test_chat_waits_for_the_confirmation_of_an_action(monkeypatch, approved, out
     assert confirmation["value"]["name"] == "open_page"
     assert confirmation["value"]["parameters"] == {"url": "https://ness.app"}
     result = next(e for e in events if e["type"] == "TOOL_CALL_RESULT")
-    assert json.loads(result["content"]) == {"outcome": outcome}
+    assert json.loads(result["content"]) == (
+        {"outcome": "done", "result": "https://ness.app"}
+        if approved
+        else {"outcome": "denied"}
+    )
     running = [e["value"] for e in events if e.get("name") == "ness.action"]
     assert running == (
         [
@@ -153,6 +157,39 @@ def test_chat_waits_for_the_confirmation_of_an_action(monkeypatch, approved, out
         if approved
         else []
     )
+
+
+@pytest.mark.parametrize(
+    ("autonomy", "asks"),
+    [("balanced", False), ("autonomous", False), ("ask", True), ("tudo", True), (None, True)],
+)
+def test_the_autonomy_of_the_request_decides_if_it_asks(monkeypatch, autonomy, asks):
+    monkeypatch.setattr(
+        "ness_api.core.orchestrator.ACTIONS", {"open_page": open_page_action("low")}
+    )
+    use_brain(monkeypatch, ask_to_open_page(), [TextDelta("Certo")])
+    props = {"model": "openai:gpt-4o-mini", "autonomy": autonomy}
+
+    events = stream_answering(True, forwardedProps=props)
+
+    assert any(e.get("name") == "ness.confirmation" for e in events) is asks
+
+
+def test_a_long_result_is_shortened_for_the_conversation(monkeypatch):
+    async def executor(url):
+        return ActionResult(type="requires_response", status=True, content="é" * 5000)
+
+    action = Action(executor=executor, name="open_page", description="x", risk="none")
+    monkeypatch.setattr("ness_api.core.orchestrator.ACTIONS", {"open_page": action})
+    use_brain(monkeypatch, ask_to_open_page(), [TextDelta("Certo")])
+
+    result = next(
+        e for e in stream_answering(True) if e["type"] == "TOOL_CALL_RESULT"
+    )
+
+    text = json.loads(result["content"])["result"]
+    assert text.startswith("é" * 1000 + "… [cut")
+    assert len(text) < 1100
 
 
 def test_answering_an_unknown_confirmation_is_not_found():
@@ -251,6 +288,143 @@ def test_history_skips_messages_without_text():
         "Oi",
         "Ainda aí?",
     ]
+
+
+def past_call(id: str, name: str = "open_website", arguments: str = "{}") -> dict:
+    return {"id": id, "function": {"name": name, "arguments": arguments}}
+
+
+def past_result(id: str, **content) -> dict:
+    return {"role": "tool", "toolCallId": id, "content": json.dumps(content)}
+
+
+def test_history_keeps_the_past_actions_and_their_results():
+    """No formato em que a tela envia: uma ação sem texto é uma mensagem à parte."""
+    request = make_request(
+        messages=[
+            {"role": "user", "content": "Abre o site"},
+            {
+                "role": "assistant",
+                "content": "Vou abrir",
+                "toolCalls": [past_call("c1", arguments='{"url": "https://ness.app"}')],
+            },
+            past_result("c1", outcome="done", result="The website was opened."),
+            {"role": "assistant", "toolCalls": [past_call("c2", "download_file")]},
+            past_result("c2", outcome="denied"),
+            {"role": "assistant", "content": "Abri"},
+            {"role": "user", "content": "E agora?"},
+        ]
+    )
+
+    assert chat._recent_history(request.messages) == [
+        {"role": "user", "content": "Abre o site"},
+        {
+            "role": "assistant",
+            "content": "Vou abrir",
+            "actions": [
+                ActionCall("open_website", {"url": "https://ness.app"}, "past_0")
+            ],
+        },
+        {
+            "role": "action",
+            "id": "past_0",
+            "content": "The website was opened.",
+            "ok": True,
+        },
+        {
+            "role": "assistant",
+            "content": "",
+            "actions": [ActionCall("download_file", {}, "past_1")],
+        },
+        {
+            "role": "action",
+            "id": "past_1",
+            "content": "The user denied this action then. It may be tried if asked again.",
+            "ok": False,
+        },
+        {"role": "assistant", "content": "Abri"},
+        {"role": "user", "content": "E agora?"},
+    ]
+
+
+def test_history_accepts_the_results_saved_before_they_had_a_text():
+    request = make_request(
+        messages=[
+            {"role": "user", "content": "Oi"},
+            {"role": "assistant", "toolCalls": [past_call("c1")]},
+            past_result("c1", outcome="failed"),
+            {"role": "user", "content": "E agora?"},
+        ]
+    )
+
+    result = chat._recent_history(request.messages)[2]
+    assert (result["content"], result["ok"]) == ("Outcome: failed.", False)
+
+
+@pytest.mark.parametrize(
+    "messages",
+    [
+        [{"role": "assistant", "content": "Vou", "toolCalls": [past_call("c1")]}],
+        [
+            {
+                "role": "assistant",
+                "content": "Vou",
+                "toolCalls": [past_call("c1", arguments='{"url": "htt')],
+            },
+            past_result("c1", outcome="done"),
+        ],
+        [
+            {"role": "assistant", "content": "Vou", "toolCalls": [past_call("c1")]},
+            {"role": "tool", "toolCallId": "c1", "content": "quebrado"},
+        ],
+    ],
+    ids=["interrupted", "cut arguments", "unreadable result"],
+)
+def test_history_drops_an_action_that_the_provider_would_refuse(messages):
+    ends = {"role": "user", "content": "Oi"}
+    request = make_request(messages=[ends, *messages, ends])
+
+    assert chat._recent_history(request.messages) == [
+        ends,
+        {"role": "assistant", "content": "Vou"},
+        ends,
+    ]
+
+
+def test_history_does_not_mix_actions_with_the_same_id():
+    call = {"role": "assistant", "toolCalls": [past_call("1")]}
+    request = make_request(
+        messages=[
+            {"role": "user", "content": "Oi"},
+            call,
+            past_result("1", outcome="done", result="Aberto."),
+            call,
+            past_result("1", outcome="failed", result="Sem internet."),
+            {"role": "user", "content": "E agora?"},
+        ]
+    )
+
+    history = chat._recent_history(request.messages)
+
+    results = [m for m in history if m["role"] == "action"]
+    assert [(m["id"], m["content"], m["ok"]) for m in results] == [
+        ("past_0", "Aberto.", True),
+        ("past_1", "Sem internet.", False),
+    ]
+
+
+def test_history_has_a_limit_of_past_actions():
+    messages = [{"role": "user", "content": "Oi"}]
+    for index in range(45):
+        messages.append({"role": "assistant", "toolCalls": [past_call(f"c{index}")]})
+        messages.append(past_result(f"c{index}", outcome="done", result=str(index)))
+    messages.append({"role": "user", "content": "E agora?"})
+
+    history = chat._recent_history(make_request(messages=messages).messages)
+
+    results = [m["content"] for m in history if m["role"] == "action"]
+    assert results == [str(index) for index in range(25, 45)]
+    assert [m["content"] for m in history if m["role"] == "user"] == ["Oi", "E agora?"]
 
 
 def test_chat_rejects_unregistered_model(monkeypatch):

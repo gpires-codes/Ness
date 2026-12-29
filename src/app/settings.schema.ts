@@ -3,6 +3,7 @@ import {
   BrainCircuit,
   Monitor,
   RectangleEllipsis,
+  ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
 
@@ -42,6 +43,27 @@ export const settingsSchema: SettingsSchema = defineSettings({
             { value: "system", label: "settings.language.system" },
             { value: "pt-BR", label: "Português (Brasil)" },
             { value: "en", label: "English" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "autonomy",
+      title: "settings.sections.autonomy",
+      description: "settings.autonomyDescription",
+      icon: ShieldCheck,
+      fields: [
+        {
+          key: "autonomy",
+          type: "select",
+          label: "settings.autonomy.label",
+          description: "settings.autonomy.description",
+          default: "balanced",
+          // Os mesmos valores de `actions/permission.py`, na API.
+          options: [
+            { value: "ask", label: "settings.autonomy.ask" },
+            { value: "balanced", label: "settings.autonomy.balanced" },
+            { value: "autonomous", label: "settings.autonomy.autonomous" },
           ],
         },
       ],

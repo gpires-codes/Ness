@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from .permission import Risk
 from .schema import build_parameters_model, parse_parameters
 
 JSONValue = str | int | float | bool | None | list["JSONValue"] | dict[str, "JSONValue"]
@@ -23,9 +24,10 @@ class Action:
         location: Literal["backend", "frontend"] = "backend",
         name: str | None = None,
         description: str | None = None,
-        confirm: Literal["auto", "ask", "never"] = "auto",
+        risk: Risk = "high",
     ):
-        """`confirm`: "ask" pede a permissão do usuário; "never" bloqueia a ação."""
+        """O risco e o nível de autonomia decidem se a Ness pede permissão. O padrão
+        é o maior: uma ação que esqueça de dizer o seu sempre pergunta."""
         if location == "backend" and executor is None:
             raise ValueError("location='backend' requires an executor")
 
@@ -53,7 +55,7 @@ class Action:
 
         self.executor = executor
         self.location = location
-        self.confirm = confirm
+        self.risk = risk
 
     def parse(self, parameters: dict[str, Any]) -> dict[str, Any]:
         """Parâmetros com os tipos do executor; ValueError se não servirem."""

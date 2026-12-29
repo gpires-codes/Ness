@@ -78,10 +78,19 @@
     "choose": "Browse",
     "sections": {
       "general": "General",
+      "autonomy": "Autonomy",
       "island": "Island",
       "notifications": "Notifications",
       "system": "System",
       "brain": "AI Providers"
+    },
+    "autonomyDescription": "Always ask: Ness asks for permission before any action outside of it, like opening a website or downloading a file.\nBalanced: it does what is simple or easy to undo, and asks for the rest.\nAutonomous: it only asks when something cannot be undone.",
+    "autonomy": {
+      "label": "When to ask for permission",
+      "description": "Applies from the next message on.",
+      "ask": "Always ask",
+      "balanced": "Balanced",
+      "autonomous": "Autonomous"
     },
     "openaikey": { "label": "OpenAI API key" },
     "anthropickey": { "label": "Anthropic API key" },

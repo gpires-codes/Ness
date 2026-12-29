@@ -45,6 +45,8 @@ class ActionFinished:
     ok: bool
     denied: bool = False
     error: str | None = None
+    # O que o modelo ficou sabendo. A conversa guarda para as próximas mensagens.
+    result: str = ""
 
 
 @dataclass

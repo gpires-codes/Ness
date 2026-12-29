@@ -14,7 +14,7 @@ from .reminders import cancel_reminder, create_reminder, list_reminders
 async def open_website(
     url: Annotated[str, Field(description="Endereço completo, começando com https://")],
 ) -> ActionResult:
-    """Abre um site no navegador do usuário. A permissão é pedida automaticamente."""
+    """Abre um site no navegador do usuário."""
     # Outros esquemas (file:, ms-settings:...) abririam programas, não sites.
     if not is_web_address(url):
         return ActionResult(
@@ -31,7 +31,7 @@ async def open_website(
 
 
 def register_builtin_actions() -> None:
-    action_register(Action(executor=open_website, confirm="ask"))
-    action_register(Action(executor=download_file, confirm="ask"))
+    action_register(Action(executor=open_website, risk="low"))
+    action_register(Action(executor=download_file, risk="low"))
     for executor in (create_reminder, list_reminders, cancel_reminder):
-        action_register(Action(executor=executor, confirm="auto"))
+        action_register(Action(executor=executor, risk="none"))

@@ -32,9 +32,14 @@ def test_open_website_opens_only_web_addresses(opened, url):
     assert opened == []
 
 
-def test_open_website_always_asks_first(monkeypatch):
+def test_only_reminders_never_ask(monkeypatch):
     monkeypatch.setattr(registry, "ACTIONS", {})
     builtin.register_builtin_actions()
 
-    assert registry.ACTIONS["open_website"].confirm == "ask"
-    assert registry.ACTIONS["download_file"].confirm == "ask"
+    assert {name: action.risk for name, action in registry.ACTIONS.items()} == {
+        "open_website": "low",
+        "download_file": "low",
+        "create_reminder": "none",
+        "list_reminders": "none",
+        "cancel_reminder": "none",
+    }

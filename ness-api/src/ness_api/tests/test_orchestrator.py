@@ -58,13 +58,13 @@ def reply(text: str = "", *calls: ActionCall) -> list:
     return events
 
 
-def make_action(executor, confirm="auto") -> Action:
+def make_action(executor, risk="none") -> Action:
     return Action(
         name="act",
         description="x",
         parameters_schema=SCHEMA,
         executor=executor,
-        confirm=confirm,
+        risk=risk,
     )
 
 
@@ -173,7 +173,7 @@ def test_none_result_counts_as_success():
 
 
 def test_ask_without_anyone_to_answer_is_denied():
-    action = make_action(exec_must_not_run, confirm="ask")
+    action = make_action(exec_must_not_run, risk="high")
     brain = FakeBrain(reply("", call()), reply("ok, não faço"))
     events = run(Orchestrator(brain, actions={"act": action}))
     assert kinds(events) == ["ActionFinished", "Say"]
@@ -181,7 +181,7 @@ def test_ask_without_anyone_to_answer_is_denied():
 
 
 def test_ask_runs_only_after_the_approval():
-    action = make_action(exec_final, confirm="ask")
+    action = make_action(exec_final, risk="high")
     brain = FakeBrain(reply("", call(app="x")))
     orch = Orchestrator(brain, {"act": action}, Confirmations())
     events = run_answering(orch, approved=True)
@@ -191,7 +191,7 @@ def test_ask_runs_only_after_the_approval():
 
 
 def test_ask_denied_does_not_run_and_tells_the_brain():
-    action = make_action(exec_must_not_run, confirm="ask")
+    action = make_action(exec_must_not_run, risk="high")
     brain = FakeBrain(reply("", call()), reply("ok, não faço"))
     orch = Orchestrator(brain, {"act": action}, Confirmations())
     events = run_answering(orch, approved=False)
@@ -200,10 +200,50 @@ def test_ask_denied_does_not_run_and_tells_the_brain():
     assert "denied" in brain.calls[1][-1]["content"]
 
 
+@pytest.mark.parametrize(
+    ("risk", "autonomy", "asks"),
+    [
+        ("none", "ask", False),
+        ("low", "ask", True),
+        ("low", "balanced", False),
+        ("medium", "balanced", True),
+        ("medium", "autonomous", False),
+        ("high", "autonomous", True),
+    ],
+)
+def test_the_risk_and_the_autonomy_decide_if_it_asks(risk, autonomy, asks):
+    action = make_action(exec_final, risk=risk)
+    brain = FakeBrain(reply("", call()))
+    orch = Orchestrator(brain, {"act": action}, Confirmations(), autonomy=autonomy)
+    events = run_answering(orch, approved=True)
+    assert kinds(events) == [
+        *(["NeedsConfirmation"] if asks else []),
+        "ActionStarted",
+        "ActionFinished",
+    ]
+
+
+def test_an_action_that_does_not_say_its_risk_always_asks():
+    action = Action(name="act", parameters_schema=SCHEMA, executor=exec_must_not_run)
+    brain = FakeBrain(reply("", call()), reply("ok, não faço"))
+    orch = Orchestrator(
+        brain, {"act": action}, Confirmations(), autonomy="autonomous"
+    )
+    events = run_answering(orch, approved=False)
+    assert kinds(events)[0] == "NeedsConfirmation"
+
+
+def test_the_event_says_what_the_model_was_told():
+    brain = FakeBrain(reply("", call()), reply("achei"))
+    events = run(Orchestrator(brain, actions={"act": make_action(exec_followup)}))
+    finished = next(e for e in events if isinstance(e, ActionFinished))
+    assert finished.result == '{"x": 1}'
+
+
 def test_a_cancelled_conversation_drops_its_confirmation():
     async def scenario():
         confirmations = Confirmations()
-        action = make_action(exec_must_not_run, confirm="ask")
+        action = make_action(exec_must_not_run, risk="high")
         orch = Orchestrator(FakeBrain(reply("", call())), {"act": action}, confirmations)
         asked = asyncio.Event()
         ids = []
@@ -239,7 +279,7 @@ def test_a_confirmation_accepts_only_the_first_answer():
 
 
 def test_never_is_blocked():
-    action = make_action(exec_must_not_run, confirm="never")
+    action = make_action(exec_must_not_run, risk="blocked")
     brain = FakeBrain(reply("", call()), reply("não posso"))
     events = run(Orchestrator(brain, actions={"act": action}))
     finished = next(e for e in events if isinstance(e, ActionFinished))
@@ -331,12 +371,12 @@ def test_a_cancelled_conversation_stops_its_action():
     assert asyncio.run(scenario()) == ["stopped"]
 
 
-def typed_action(received: list, confirm="auto") -> Action:
+def typed_action(received: list, risk="none") -> Action:
     async def act(seconds: int, text: str = "padrão"):
         received.append((seconds, text))
         return ActionResult(type="final", status=True, content="ok")
 
-    return Action(executor=act, confirm=confirm)
+    return Action(executor=act, risk=risk)
 
 
 def test_parameters_are_converted_to_the_types_of_the_action():
@@ -355,7 +395,7 @@ def test_parameters_are_converted_to_the_types_of_the_action():
 def test_invalid_parameters_go_back_to_the_model_without_asking(params, problem):
     received: list = []
     brain = FakeBrain(reply("", call(**params)), reply("Corrigido."))
-    action = typed_action(received, confirm="ask")
+    action = typed_action(received, risk="high")
 
     events = run(Orchestrator(brain, {"act": action}, Confirmations()))
 

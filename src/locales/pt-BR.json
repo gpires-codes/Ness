@@ -78,10 +78,19 @@
     "choose": "Escolher",
     "sections": {
       "general": "Geral",
+      "autonomy": "Autonomia",
       "island": "Ilha",
       "notifications": "Notificações",
       "system": "Sistema",
       "brain": "Provedores de IA"
+    },
+    "autonomyDescription": "Perguntar sempre: a Ness pede permissão antes de qualquer ação fora dela, como abrir um site ou baixar um arquivo.\nEquilibrado: ela faz o que é simples ou fácil de desfazer e pergunta no resto.\nAutônomo: ela só pergunta quando não dá para desfazer.",
+    "autonomy": {
+      "label": "Quando pedir permissão",
+      "description": "Vale a partir da próxima mensagem.",
+      "ask": "Perguntar sempre",
+      "balanced": "Equilibrado",
+      "autonomous": "Autônomo"
     },
     "openaikey": { "label": "Chave da API da OpenAI" },
     "anthropickey": { "label": "Chave da API da Anthropic" },

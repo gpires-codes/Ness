@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from ness_api.actions.permission import Autonomy, needs_permission
 from ness_api.actions.progress import progress_listener
 from ness_api.actions.registry import ACTIONS, Action
 from ness_api.brain.base import (
@@ -29,6 +30,10 @@ from .events import (
 from .exceptions import BrainException
 
 logger = logging.getLogger(__name__)
+
+# Chamadas ao modelo em uma resposta. Só existe para uma tarefa que nunca acaba não
+# gastar sem limite.
+MAX_STEPS = 25
 
 
 class BrainLike(Protocol):
@@ -69,12 +74,14 @@ class Orchestrator:
         brain: BrainLike,
         actions: dict[str, Action] | None = None,
         confirmations: Confirmations | None = None,
-        max_steps: int = 6,
+        max_steps: int = MAX_STEPS,
+        autonomy: Autonomy = "ask",
     ) -> None:
         self.brain = brain
         self.actions = actions if actions is not None else ACTIONS
         self.confirmations = confirmations
         self.max_steps = max_steps
+        self.autonomy = autonomy
 
     async def handle(self, messages: list[dict[str, Any]]) -> AsyncIterator[CoreEvent]:
         history = list(messages)
@@ -112,13 +119,24 @@ class Orchestrator:
             if not needs_reply:
                 return
 
-        yield Failed("A Ness passou do limite de ações seguidas.", "step_limit")
+        yield Failed(
+            "A Ness parou porque fez muitas ações seguidas. Se quiser, peça para ela "
+            "continuar.",
+            "step_limit",
+        )
 
     async def _run_action(
         self, call: ActionCall, outcome: _Outcome
     ) -> AsyncIterator[CoreEvent]:
         def finished(ok: bool, **details: Any) -> ActionFinished:
-            return ActionFinished(call.id, call.name, call.parameters, ok, **details)
+            return ActionFinished(
+                call.id,
+                call.name,
+                call.parameters,
+                ok,
+                result=outcome.content,
+                **details,
+            )
 
         def reply(content: str, ok: bool) -> None:
             outcome.content, outcome.ok, outcome.needs_reply = content, ok, True
@@ -134,7 +152,7 @@ class Orchestrator:
             yield FrontendAction(call.id, call.name, call.parameters)
             return
 
-        if action.confirm == "never":
+        if action.risk == "blocked":
             reply("This action is blocked and cannot be executed.", ok=False)
             yield finished(ok=False, denied=True)
             return
@@ -147,7 +165,7 @@ class Orchestrator:
             yield finished(ok=False, error=str(error))
             return
 
-        if action.confirm == "ask":
+        if needs_permission(action.risk, self.autonomy):
             approved = False
             if self.confirmations is not None:
                 with self.confirmations.request() as (confirmation_id, answer):

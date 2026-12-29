@@ -1,9 +1,16 @@
 import asyncio
+import json
 from types import SimpleNamespace
 
 from ness_api.brain.anthropic_brain import AnthropicBrain, _to_anthropic
 from ness_api.actions import registry
-from ness_api.brain.base import ActionCall, TextDelta, ToolCalls, action_result
+from ness_api.brain.base import (
+    ActionCall,
+    TextDelta,
+    ToolCalls,
+    action_result,
+    past_actions,
+)
 from ness_api.brain.openai_brain import OpenAIBrain, _to_openai
 
 
@@ -216,3 +223,59 @@ def test_openai_gets_one_message_for_each_result():
         {"role": "tool", "tool_call_id": "call-1", "content": "Done."},
         {"role": "tool", "tool_call_id": "call-2", "content": "Denied."},
     ]
+
+
+PAST = past_actions("Vou ver", [ActionCall("a", {"dia": "amanhã"}, "past_0")])
+
+
+def test_openai_gets_the_past_actions_as_tool_calls():
+    [message] = _to_openai([PAST])
+
+    assert (message["role"], message["content"]) == ("assistant", "Vou ver")
+    [call] = message["tool_calls"]
+    assert (call["id"], call["type"]) == ("past_0", "function")
+    assert call["function"]["name"] == "a"
+    assert json.loads(call["function"]["arguments"]) == {"dia": "amanhã"}
+    assert _to_openai([PAST | {"content": ""}])[0]["content"] is None
+
+
+def test_anthropic_gets_the_past_actions_as_tool_calls():
+    call = {
+        "type": "tool_use",
+        "id": "past_0",
+        "name": "a",
+        "input": {"dia": "amanhã"},
+    }
+
+    assert _to_anthropic([PAST]) == [
+        {"role": "assistant", "content": [{"type": "text", "text": "Vou ver"}, call]}
+    ]
+    # Um bloco de texto vazio seria recusado.
+    assert _to_anthropic([PAST | {"content": " "}])[0]["content"] == [call]
+
+
+def test_the_instructions_do_not_change_during_a_response(monkeypatch):
+    for module in ("openai_brain", "anthropic_brain"):
+        clock = iter(["primeira", "segunda"])
+        monkeypatch.setattr(
+            f"ness_api.brain.{module}.system_prompt", lambda clock=clock: next(clock)
+        )
+    sent = []
+
+    class FakeCompletions:
+        async def create(self, **kwargs):
+            sent.append(kwargs["messages"][0]["content"])
+            return FakeAsyncStream([])
+
+    brain = OpenAIBrain("test-key")
+    brain.client = SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions()))
+
+    async def ask_twice():
+        for _ in range(2):
+            async for _ in brain.stream_response([{"role": "user", "content": "Oi"}]):
+                pass
+
+    asyncio.run(ask_twice())
+
+    assert sent == ["primeira", "primeira"]
+    assert AnthropicBrain("test-key").system == "primeira"

@@ -55,7 +55,7 @@ export function SettingsPage({
           <header className="mb-3">
             <h1 className="text-base font-semibold">{tr(current.title)}</h1>
             {current.description && (
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">
                 {tr(current.description)}
               </p>
             )}
