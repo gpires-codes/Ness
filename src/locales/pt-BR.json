@@ -52,6 +52,11 @@
     "cancel": "Cancelar",
     "changeError": "Não foi possível alterar o lembrete."
   },
+  "notice": {
+    "downloadDone": "Download concluído",
+    "downloadFailed": "O download falhou",
+    "reply": "A Ness respondeu"
+  },
   "island": {
     "thinking": "Pensando…",
     "acting": "Executando uma ação",
@@ -106,11 +111,21 @@
     "reminderNotification": { "label": "Notificação do Windows para lembretes" },
     "permissionSound": {
       "label": "Som do pedido de permissão",
-      "description": "Só avisa quando você não está no chat nem com a ilha aberta. Um arquivo comprido toca por até 5 segundos."
+      "description": "Um arquivo comprido toca por até 5 segundos."
     },
     "permissionNotification": {
       "label": "Notificação do Windows para pedidos de permissão"
     },
+    "downloadSound": {
+      "label": "Som do download",
+      "description": "Quando um download termina ou falha."
+    },
+    "downloadNotification": { "label": "Notificação do Windows para downloads" },
+    "replySound": {
+      "label": "Som da resposta pronta",
+      "description": "Se a resposta teve um download, só este aviso aparece."
+    },
+    "replyNotification": { "label": "Notificação do Windows para respostas" },
     "sound": {
       "windows": "Padrão do Windows",
       "alarm": "Alarme {{number}}",
@@ -120,7 +135,7 @@
       "play": "Ouvir",
       "error": "Não foi possível tocar este som."
     },
-    "notificationsDescription": "Como a Ness chama você. Os sons tocam também quando há algo em tela cheia.",
+    "notificationsDescription": "Os lembretes avisam sempre; o resto, só quando você não está no chat nem com a ilha aberta. Os sons tocam também quando há algo em tela cheia.",
     "islandDescription": "Janela pequena no topo da tela que mostra a conversa e recebe mensagens.",
     "islandEnabled": { "label": "Mostrar a ilha" },
     "islandTheme": { "app": "Igual ao app", "glass": "Vidro" },

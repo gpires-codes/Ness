@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import type { UIMessage } from "@tanstack/ai-client";
@@ -43,6 +44,7 @@ import {
 } from "@/core/conversations";
 import i18n from "@/core/i18n";
 import { openKV, type KV } from "@/core/platform";
+import type { Run } from "@/core/runNotices";
 
 const chatConnection = createChatConnection(`${API_BASE_URL}chat`, () =>
   i18n.t("chat.unknownError"),
@@ -80,6 +82,8 @@ interface ChatSession {
   confirmation: Confirmation | null;
   confirm: (id: string, approved: boolean) => Promise<void>;
   runningAction: RunningAction | null;
+  /** A última resposta pedida desde que a conversa abriu, se não foi parada. */
+  run: Run | null;
   /** Interrompe a resposta e a ação em andamento. */
   stop: () => void;
   models: ChatModel[];
@@ -137,6 +141,8 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
       },
     }),
   );
+  /** Quantas mensagens havia antes da última enviada. */
+  const [runStart, setRunStart] = useState<number | null>(null);
   const [models, setModels] = useState<ChatModel[]>([]);
   const [model, setModel] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
@@ -243,6 +249,18 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     saver.save(conversation.id, chat.messages, chat.isLoading);
   }, [conversation, chat.messages, chat.isLoading, saver]);
 
+  const run = useMemo<Run | null>(
+    () =>
+      runStart === null
+        ? null
+        : {
+            messages: chat.messages.slice(runStart),
+            isLoading: chat.isLoading,
+            failed: chat.error !== undefined,
+          },
+    [runStart, chat.messages, chat.isLoading, chat.error],
+  );
+
   const chatTurns = useMemo<ChatTurn[]>(
     () =>
       chat.messages.flatMap((message) => {
@@ -299,6 +317,7 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     setRunningAction(null);
     setListError(null);
     changedRef.current = true;
+    setRunStart(chat.messages.length);
     await chat.sendMessage(content, { body: { model: selectedModel } });
   }
 
@@ -316,7 +335,14 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
 
   function showConversation(next: Conversation) {
     changedRef.current = false;
+    setRunStart(null);
     setConversation(next);
+  }
+
+  function stop() {
+    // Antes de parar: senão, por um instante, a resposta pareceria pronta.
+    flushSync(() => setRunStart(null));
+    chat.stop();
   }
 
   function newConversation({ anonymous } = { anonymous: false }) {
@@ -411,7 +437,8 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
         confirmation: pendingConfirmation,
         confirm,
         runningAction: currentAction,
-        stop: chat.stop,
+        run,
+        stop,
         models,
         model,
         draft,

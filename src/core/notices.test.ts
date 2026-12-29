@@ -7,6 +7,7 @@ import {
   NESS_SOURCE,
   type Focus,
   type Notice,
+  type NoticeSettings,
 } from "./notices";
 import { NO_SOUND, WINDOWS_SOUND } from "./sounds";
 
@@ -79,7 +80,14 @@ describe("notice center", () => {
   const settings = {
     reminder: { sound: "Alarm01", notification: true },
     permission: { sound: WINDOWS_SOUND, notification: true },
+    download: { sound: "Alarm02", notification: true },
+    reply: { sound: NO_SOUND, notification: false },
   };
+  const moment = (kind: "download" | "reply"): Notice => ({
+    ...permission(kind),
+    source: NESS_SOURCE,
+    kind,
+  });
   /** Espera as tarefas da central. */
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -88,7 +96,7 @@ describe("notice center", () => {
   });
 
   /** O que a pessoa ouviria e veria, em ordem. */
-  function setUp(focus = AWAY) {
+  function setUp(focus = AWAY, changes: Partial<NoticeSettings> = {}) {
     const log: string[] = [];
     const system = {
       focus: vi.fn(async () => focus),
@@ -104,7 +112,7 @@ describe("notice center", () => {
     };
     const center = createNoticeCenter(system);
     const update = async (...notices: Notice[]) => {
-      center.update(notices, settings, i18n.t);
+      center.update(notices, { ...settings, ...changes }, i18n.t);
       await settle();
     };
     return { log, system, update };
@@ -207,6 +215,26 @@ describe("notice center", () => {
     start(true);
     await settle();
     expect(log.at(-1)).toBe("stop");
+  });
+
+  it("says nothing about a reply unless asked to", async () => {
+    const { log, update } = setUp();
+    await update(moment("download"), moment("reply"));
+    expect(log).toEqual(["play Alarm02 notification", "notify download"]);
+  });
+
+  it("alerts once about a download and the reply that follows", async () => {
+    for (const reply of [
+      { sound: NO_SOUND, notification: true },
+      { sound: "Alarm03", notification: false },
+    ]) {
+      const { log, update } = setUp(AWAY, { reply });
+      await update(moment("download"), moment("reply"));
+      await update(moment("download"), moment("reply"));
+      expect(log).toEqual([
+        reply.notification ? "notify reply" : "play Alarm03 notification",
+      ]);
+    }
   });
 
   it("keeps alerting after a failure", async () => {

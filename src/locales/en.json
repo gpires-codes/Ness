@@ -52,6 +52,11 @@
     "cancel": "Cancel",
     "changeError": "Could not change the reminder."
   },
+  "notice": {
+    "downloadDone": "Download finished",
+    "downloadFailed": "The download failed",
+    "reply": "Ness replied"
+  },
   "island": {
     "thinking": "Thinking…",
     "acting": "Working on it",
@@ -106,11 +111,21 @@
     "reminderNotification": { "label": "Windows notification for reminders" },
     "permissionSound": {
       "label": "Permission request sound",
-      "description": "Only alerts you when you are not in the chat and the island is closed. A long file plays for up to 5 seconds."
+      "description": "A long file plays for up to 5 seconds."
     },
     "permissionNotification": {
       "label": "Windows notification for permission requests"
     },
+    "downloadSound": {
+      "label": "Download sound",
+      "description": "When a download finishes or fails."
+    },
+    "downloadNotification": { "label": "Windows notification for downloads" },
+    "replySound": {
+      "label": "Finished reply sound",
+      "description": "If the reply included a download, only this alert appears."
+    },
+    "replyNotification": { "label": "Windows notification for replies" },
     "sound": {
       "windows": "Windows default",
       "alarm": "Alarm {{number}}",
@@ -120,7 +135,7 @@
       "play": "Listen",
       "error": "Could not play this sound."
     },
-    "notificationsDescription": "How Ness gets your attention. The sounds also play while an app is in fullscreen.",
+    "notificationsDescription": "Reminders always alert you; everything else, only when you are not in the chat and the island is closed. The sounds also play while an app is in fullscreen.",
     "islandDescription": "A small window at the top of the screen that shows the conversation and takes messages.",
     "islandEnabled": { "label": "Show the island" },
     "islandTheme": { "app": "Same as the app", "glass": "Glass" },

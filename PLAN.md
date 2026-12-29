@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, e conversas salvas.
-- **Próximo passo:** o usuário testar no app a etapa B da central de notificações (etapa 10), na branch `feat/notifications`. Depois, a etapa C.
+- **Próximo passo:** o usuário testar no app a etapa C da central de notificações (etapa 10), na branch `feat/notifications`. Depois, a conferência final, com o instalador.
 
 ## Continuar em outro computador
 
@@ -314,25 +314,35 @@ Decidido durante a etapa:
 - Um pedido visto em foco não avisa depois, se a pessoa sair sem responder.
 - O pedido só fica sem som enquanto o do lembrete toca de verdade. O Windows não informa quando o som padrão dele termina, então conta como 3 s.
 - Clicar na notificação leva também à página do chat: nas Configurações o pedido não aparece.
-- `kind` por enquanto só tem `permission` e `reminder`; os outros entram com a etapa C.
 
-#### Etapa B: configurações: falta testar no app
+#### Etapa B: configurações: concluída
 - [x] Seção "Notificações", com som e notificação do Windows para lembrete e permissão. A chave `reminderSound` continua a mesma, e o som já escolhido não se perde
 - [x] Textos em pt-BR e en, e README
 - [x] Testado em um navegador: salvar, ouvir cada som, avisar conforme a escolha e restaurar os padrões
-- [ ] Testar no app
+- [x] Testado no app pelo usuário
 
 Decidido durante a etapa:
 - Os campos de download e resposta entram na etapa C, junto com os avisos deles: antes disso, não fariam nada.
 - Cada campo de som tem um `tone`: a prévia do "Padrão do Windows" toca o som daquele tipo.
 - Com a notificação de permissão desligada, um pedido que chega enquanto o som de um lembrete toca não avisa. É o preço de não cortar o lembrete.
 
-#### Etapa C: downloads e respostas
-- [ ] Som e notificação de download e de resposta na seção "Notificações"
-- [ ] Aviso ao terminar ou falhar um download, só fora de foco. Interromper pelo botão Parar não avisa
-- [ ] Aviso de resposta pronta, só fora de foco, com o começo do texto. Desligado por padrão
-- [ ] Um download e a resposta que vem logo depois dele não podem avisar duas vezes: com os dois ligados, vale o da resposta
-- [ ] Uma conversa anônima não mostra o texto na notificação, porque o Windows a guarda na central dele
+#### Etapa C: downloads e respostas: falta testar no app
+- [x] Som e notificação de download e de resposta na seção "Notificações"
+- [x] Aviso ao terminar ou falhar um download, só fora de foco. Interromper pelo botão Parar não avisa
+- [x] Aviso de resposta pronta, só fora de foco, com o começo do texto. Desligado por padrão
+- [x] Um download e a resposta que vem logo depois dele não avisam duas vezes: com os dois ligados, vale o da resposta
+- [x] Uma conversa anônima não mostra o texto na notificação, porque o Windows a guarda na central dele
+- [x] Testado em um navegador, com downloads de verdade de um servidor local
+- [ ] Testar no app
+
+Decidido durante a etapa:
+- Os dois avisos ficam na lista até a próxima mensagem, a troca de conversa ou o Parar. Abrir uma conversa salva não avisa.
+- Com o aviso de resposta ligado, o do download espera o fim da resposta. Se ela falhar, o download avisa.
+- Só conta como resposta o texto depois da última ação: antes dela é "vou baixar".
+- Uma resposta que termina em erro não avisa. Não estava no plano; decidir se faz falta.
+- Na conversa anônima, o endereço do pedido de permissão e o do download também não aparecem na notificação.
+- O aviso de download mostra o endereço, e não o nome do arquivo: a API só informa ao front se deu certo.
+- `stop` em `ChatSession.tsx` usa `flushSync`: sem ele, pelo caminho da ilha, a resposta parada pareceria pronta por um instante.
 
 #### Conferência final
 - [ ] Pedido de permissão: com o chat em foco, nas Configurações, com outra janela na frente, minimizada e na bandeja
@@ -428,7 +438,8 @@ Central de notificações:
 | Arquivo | Papel |
 |---|---|
 | `src/core/notices.ts` | A central: compara os avisos ativos e decide som e notificação |
-| `src/components/Notifications.tsx` | Junta os avisos de lembretes e permissões, com as configurações e o foco |
+| `src/core/runNotices.ts` | Avisos de download e de resposta pronta, tirados da última resposta |
+| `src/components/Notifications.tsx` | Junta todos os avisos, com as configurações e o foco |
 | `src/core/notifications.ts` | Envia a notificação e escuta o clique |
 | `src-tauri/src/alert.rs` | Toca o som dos avisos, respeitando o "Não incomodar" |
 | `src/core/sounds.ts`, `src/core/settings/ui/SoundControl.tsx` | Sons disponíveis e o campo das configurações |

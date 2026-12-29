@@ -50,7 +50,7 @@ function revealInvisible(text: string): string {
 }
 
 /** Os dados reais e completos: é com eles que a ação é executada. */
-function describeParameters(parameters: Record<string, unknown>): string {
+export function describeParameters(parameters: Record<string, unknown>): string {
   const entries = Object.entries(parameters).map(([key, value]) => [
     key,
     typeof value === "string" ? value : JSON.stringify(value),

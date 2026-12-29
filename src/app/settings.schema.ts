@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 
 import { defineSettings, type SettingsSchema } from "@/core/settings/types";
-import { WINDOWS_SOUND } from "@/core/sounds";
+import { NO_SOUND, WINDOWS_SOUND } from "@/core/sounds";
 
 /**
  * ÚNICO arquivo de settings que muda de app pra app.
@@ -111,6 +111,39 @@ export const settingsSchema: SettingsSchema = defineSettings({
           type: "toggle",
           label: "settings.permissionNotification.label",
           default: true,
+          platforms: ["desktop"],
+        },
+        {
+          key: "downloadSound",
+          type: "sound",
+          label: "settings.downloadSound.label",
+          description: "settings.downloadSound.description",
+          tone: "notification",
+          default: WINDOWS_SOUND,
+          platforms: ["desktop"],
+        },
+        {
+          key: "downloadNotification",
+          type: "toggle",
+          label: "settings.downloadNotification.label",
+          default: true,
+          platforms: ["desktop"],
+        },
+        // Desligado: a ilha já mostra a resposta, e um som a cada uma cansa.
+        {
+          key: "replySound",
+          type: "sound",
+          label: "settings.replySound.label",
+          description: "settings.replySound.description",
+          tone: "notification",
+          default: NO_SOUND,
+          platforms: ["desktop"],
+        },
+        {
+          key: "replyNotification",
+          type: "toggle",
+          label: "settings.replyNotification.label",
+          default: false,
           platforms: ["desktop"],
         },
       ],
