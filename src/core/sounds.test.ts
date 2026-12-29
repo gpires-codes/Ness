@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ALARM_SOUNDS,
   isSoundFile,
+  isSoundPlaying,
   NO_SOUND,
-  playReminderSound,
+  playSound,
   previewSound,
   soundFileName,
   WINDOWS_SOUND,
@@ -32,25 +33,26 @@ it("tells the sounds of Windows from the files of the user", () => {
 
 describe("playing", () => {
   it("plays the chosen sound", async () => {
-    expect(await playReminderSound("Alarm03")).toBe(true);
-    expect(mockedInvoke).toHaveBeenCalledExactlyOnceWith(
-      "play_reminder_sound",
-      { sound: "Alarm03" },
-    );
+    expect(await playSound("Alarm03", "reminder")).toBe(true);
+    expect(mockedInvoke).toHaveBeenCalledExactlyOnceWith("play_sound", {
+      sound: "Alarm03",
+      tone: "reminder",
+    });
   });
 
-  it("respects the choice of no sound", async () => {
-    expect(await playReminderSound(NO_SOUND)).toBe(true);
-    expect(mockedInvoke).not.toHaveBeenCalled();
+  it("stops the current sound when previewing no sound", async () => {
+    expect(await previewSound(NO_SOUND, "reminder")).toBe(true);
+    expect(mockedInvoke).toHaveBeenCalledExactlyOnceWith("stop_sound");
   });
 
   it("leaves the sound to the notification if it fails", async () => {
     mockedInvoke.mockRejectedValue("not found");
-    expect(await playReminderSound("Alarm03")).toBe(false);
+    expect(await playSound("Alarm03", "reminder")).toBe(false);
+    expect(await isSoundPlaying()).toBe(false);
   });
 
   it("reports a file that cannot be previewed", async () => {
     mockedInvoke.mockResolvedValue(false);
-    expect(await previewSound("C:\\a.mp3")).toBe(false);
+    expect(await previewSound("C:\\a.mp3", "reminder")).toBe(false);
   });
 });

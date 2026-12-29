@@ -4,8 +4,8 @@ import { apiFetch } from "./api";
 import i18n from "./i18n";
 import {
   countdowns,
-  dueNotification,
   dueReminders,
+  reminderNotice,
   removeReminder,
   snoozeReminder,
   watchReminders,
@@ -216,29 +216,28 @@ describe("lists", () => {
   });
 });
 
-describe("dueNotification", () => {
+describe("reminderNotice", () => {
   const NOW = new Date(2026, 0, 30, 14, 0).getTime();
-  const fired = (text: string): Reminder => ({
-    id: text,
-    text,
+  const fired: Reminder = {
+    id: "1",
+    text: "bolo",
     dueAt: NOW - 60_000,
     state: "fired",
-  });
+  };
 
   it("puts the text first, then when it was due", async () => {
     await i18n.changeLanguage("pt-BR");
-    expect(dueNotification([fired("bolo")], NOW, i18n.t)).toEqual({
+    expect(reminderNotice(fired, NOW, i18n.t)).toMatchObject({
+      kind: "reminder",
       title: "bolo",
-      body: "Lembrete (13:59)",
+      text: "Lembrete (13:59)",
     });
   });
 
-  it("joins several reminders in one notification", async () => {
-    await i18n.changeLanguage("pt-BR");
-    const due = [fired("bolo"), fired("chá")];
-    expect(dueNotification(due, NOW, i18n.t)).toEqual({
-      title: "2 lembretes venceram",
-      body: "bolo\nchá",
-    });
+  it("is another notice after a snooze, but not as time goes by", () => {
+    const { id } = reminderNotice(fired, NOW, i18n.t);
+    expect(reminderNotice(fired, NOW + 30_000, i18n.t).id).toBe(id);
+    const snoozed = { ...fired, dueAt: NOW + 5 * 60_000 };
+    expect(reminderNotice(snoozed, NOW, i18n.t).id).not.toBe(id);
   });
 });

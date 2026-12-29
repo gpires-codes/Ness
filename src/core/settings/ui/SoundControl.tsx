@@ -54,7 +54,7 @@ export function SoundControl({
 
   async function preview(sound: string): Promise<boolean> {
     setFailed(false);
-    const played = await previewSound(sound);
+    const played = await previewSound(sound, "reminder");
     setFailed(!played);
     return played;
   }

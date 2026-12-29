@@ -42,15 +42,19 @@ pub fn run() {
             auth::get_api_token,
             api_process::get_api_url,
             #[cfg(windows)]
-            alert::play_reminder_sound,
+            alert::play_sound,
             #[cfg(windows)]
-            alert::preview_reminder_sound,
+            alert::preview_sound,
             #[cfg(windows)]
-            alert::stop_reminder_sound,
+            alert::stop_sound,
+            #[cfg(windows)]
+            alert::is_sound_playing,
             #[cfg(windows)]
             island::set_island_expanded,
             #[cfg(windows)]
-            island::set_island_appearance
+            island::set_island_appearance,
+            #[cfg(windows)]
+            island::is_island_open
         ])
         // The island must not keep the app alive after the main window is gone.
         .on_window_event(|window, event| {
@@ -68,7 +72,7 @@ pub fn run() {
             api_process::start(app.handle().clone());
 
             #[cfg(windows)]
-            app.manage(alert::ReminderSound::default());
+            app.manage(alert::CurrentSound::default());
             #[cfg(windows)]
             island::create(app)?;
 

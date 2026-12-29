@@ -1,6 +1,8 @@
 import type { TFunction } from "i18next";
 import { z } from "zod";
 
+import { NESS_SOURCE, type Notice } from "./notices";
+
 /** Pedido de permissão para uma ação da Ness. */
 export const confirmationSchema = z.object({
   id: z.string().min(1),
@@ -68,6 +70,18 @@ export function describeConfirmation(
   return {
     title: t("confirmation.title", { action: actionLabel(name, t) }),
     text: describeParameters(parameters),
+  };
+}
+
+export function confirmationNotice(
+  confirmation: Confirmation,
+  t: TFunction,
+): Notice {
+  return {
+    id: `confirmation:${confirmation.id}`,
+    source: NESS_SOURCE,
+    kind: "permission",
+    ...describeConfirmation(confirmation, t),
   };
 }
 

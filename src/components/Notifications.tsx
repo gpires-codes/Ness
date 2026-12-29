@@ -1,67 +1,83 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { useChatSession } from "@/components/chat/ChatSession";
 import { useReminders } from "@/components/reminders/RemindersProvider";
-import { describeConfirmation } from "@/core/actions";
+import { confirmationNotice } from "@/core/actions";
+import { isIslandOpen } from "@/core/island";
+import {
+  createNoticeCenter,
+  type AlertSettings,
+  type NoticeKind,
+} from "@/core/notices";
 import { notify, onNotificationClick } from "@/core/notifications";
-import { dueNotification, type Reminder } from "@/core/reminders";
+import { reminderNotice } from "@/core/reminders";
 import { useSetting } from "@/core/settings/SettingsProvider";
-import { isCurrentWindowHidden } from "@/core/shell/isCurrentWindowHidden";
 import { showCurrentWindow } from "@/core/shell/showCurrentWindow";
-import { playReminderSound, stopSound } from "@/core/sounds";
+import {
+  isSoundPlaying,
+  playSound,
+  stopSound,
+  WINDOWS_SOUND,
+} from "@/core/sounds";
 
-/** Um lembrete adiado muda de horário, e avisa de novo. */
-const noticeKey = ({ id, dueAt }: Reminder) => `${id}@${dueAt}`;
+/** Como avisar cada tipo; só o som do lembrete já pode ser escolhido. */
+function useAlertSettings(): Record<NoticeKind, AlertSettings> {
+  const reminderSound = useSetting<string>("reminderSound");
+  return useMemo(
+    () => ({
+      reminder: { sound: reminderSound, notification: true },
+      permission: { sound: WINDOWS_SOUND, notification: true },
+    }),
+    [reminderSound],
+  );
+}
 
-/** Avisa pelo sistema o que não pode esperar a pessoa olhar. Não desenha nada. */
+/** Junta os avisos ativos e os entrega à central. Não desenha nada. */
 export function Notifications() {
   const { t } = useTranslation();
+  const router = useRouter();
   const { confirmation } = useChatSession();
   const { due, now } = useReminders();
-  const islandEnabled = useSetting<boolean>("islandEnabled");
-  const reminderSound = useSetting<string>("reminderSound");
-  const notifiedReminders = useRef(new Set<string>());
-  const notifiedConfirmation = useRef<string>(undefined);
+  const settings = useAlertSettings();
+  const [center] = useState(() =>
+    createNoticeCenter({
+      focus: async () => ({
+        // O `isFocused` do Tauri dá false no Windows quando o foco está na
+        // página, que é onde ele sempre fica.
+        windowFocused: document.hasFocus(),
+        chatPage: router.state.location.pathname === "/",
+        islandOpen: await isIslandOpen(),
+      }),
+      playSound,
+      stopSound,
+      isSoundPlaying,
+      notify,
+    }),
+  );
 
-  useEffect(
-    () =>
-      onNotificationClick(() => void showCurrentWindow().catch(console.error)),
-    [],
+  const notices = useMemo(
+    () => [
+      ...due.map((reminder) => reminderNotice(reminder, now, t)),
+      ...(confirmation ? [confirmationNotice(confirmation, t)] : []),
+    ],
+    [due, now, confirmation, t],
   );
 
   useEffect(() => {
-    const notified = notifiedReminders.current;
-    const current = new Set(due.map(noticeKey));
-    notifiedReminders.current = current;
+    center.update(notices, settings, t);
+  }, [center, notices, settings, t]);
 
-    const news = due.filter((reminder) => !notified.has(noticeKey(reminder)));
-    if (news.length === 0) {
-      // Quem respondeu a um lembrete já ouviu.
-      if ([...notified].some((key) => !current.has(key))) stopSound();
-      return;
-    }
-    // O som novo já interrompe o anterior.
-    void playReminderSound(reminderSound).then((silent) =>
-      notify(dueNotification(news, now, t), { silent }),
-    );
-  }, [due, now, reminderSound, t]);
-
-  useEffect(() => {
-    if (!confirmation || notifiedConfirmation.current === confirmation.id) {
-      return;
-    }
-    notifiedConfirmation.current = confirmation.id;
-    // A ilha ou a janela já mostram o pedido.
-    if (islandEnabled) return;
-    isCurrentWindowHidden()
-      .then((hidden) => {
-        if (!hidden) return;
-        const { title, text } = describeConfirmation(confirmation, t);
-        notify({ title, body: text });
-      })
-      .catch(console.error);
-  }, [confirmation, islandEnabled, t]);
+  useEffect(
+    () =>
+      onNotificationClick(() => {
+        // Só o chat mostra o lembrete ou o pedido que avisou.
+        void router.navigate({ to: "/" });
+        showCurrentWindow().catch(console.error);
+      }),
+    [router],
+  );
 
   return null;
 }

@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import { z } from "zod";
 
 import { apiFetch } from "./api";
-import type { SystemNotification } from "./notifications";
+import { NESS_SOURCE, type Notice } from "./notices";
 
 const reminderSchema = z
   .object({
@@ -145,17 +145,17 @@ export function reminderTitle(
   });
 }
 
-/** Um só aviso para todos: ao abrir, podem ser vários de uma vez. */
-export function dueNotification(
-  due: Reminder[],
+/** Um lembrete adiado muda de horário, e por isso avisa de novo. */
+export function reminderNotice(
+  reminder: Reminder,
   now: number,
   t: TFunction,
-): SystemNotification {
-  if (due.length === 1) {
-    return { title: due[0].text, body: reminderTitle(due[0], now, t) };
-  }
+): Notice {
   return {
-    title: t("reminder.many", { total: due.length }),
-    body: due.map(({ text }) => text).join("\n"),
+    id: `reminder:${reminder.id}@${reminder.dueAt}`,
+    source: NESS_SOURCE,
+    kind: "reminder",
+    title: reminder.text,
+    text: reminderTitle(reminder, now, t),
   };
 }

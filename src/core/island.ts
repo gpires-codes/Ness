@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { z } from "zod";
 
@@ -174,6 +175,17 @@ export function onIslandSettings(
     handler,
     () => requestFromIsland({ type: "settings" }),
   );
+}
+
+/** Expandida e à vista. Pergunta ao Rust, porque um evento pode atrasar. */
+export async function isIslandOpen(): Promise<boolean> {
+  try {
+    return await invoke<boolean>("is_island_open");
+  } catch (error) {
+    // Só existe no Windows.
+    console.error(error);
+    return false;
+  }
 }
 
 export function requestFromIsland(request: IslandRequest): void {
