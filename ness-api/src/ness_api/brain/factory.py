@@ -76,19 +76,12 @@ def preload_configured_brains() -> None:
 
 
 MODEL_REGISTRY: dict[str, ModelDefinition] = {
-    "openai:gpt-4o-mini": ModelDefinition(
-        id="openai:gpt-4o-mini",
-        label="OpenAI · GPT-4o mini",
+    "openai:gpt-6-luna": ModelDefinition(
+        id="openai:gpt-6-luna",
+        label="OpenAI · GPT-6 Luna",
         provider="openai",
         capabilities=("chat",),
-        brain_factory=lambda: _create("openai", "gpt-4o-mini"),
-    ),
-    "openai:gpt-4o": ModelDefinition(
-        id="openai:gpt-4o",
-        label="OpenAI · GPT-4o",
-        provider="openai",
-        capabilities=("chat",),
-        brain_factory=lambda: _create("openai", "gpt-4o"),
+        brain_factory=lambda: _create("openai", "gpt-6-luna"),
     ),
     "anthropic:claude-sonnet-5": ModelDefinition(
         id="anthropic:claude-sonnet-5",

@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** uma conversa de planejamento, sem código. Seguir "Planejamento em aberto", logo antes da etapa 11.
+- **Próximo passo:** o usuário testar no app a parte A da etapa 11 (autonomia), na branch `feat/autonomy`. Depois, a parte B (arquivos).
 
 ## Continuar em outro computador
 
@@ -134,7 +134,7 @@ Regras decididas:
 - [x] Rotas: `GET /reminders/events`, `POST /reminders/{id}/snooze` e `DELETE /reminders/{id}` (cancelar ou dispensar)
 - [x] Testes com relógio falso, sem esperar de verdade: vencer, vencido ao abrir, adiar, cancelar, salvar e reler, arquivo corrompido, prazos inválidos
 
-Atenção: `_recent_history` em `routes/chat.py` não devolve os resultados das ações ao modelo nas mensagens seguintes. Para cancelar depois, ele precisa chamar `list_reminders` antes, para descobrir o `id`; dizer isso na descrição da ação.
+Mudou na etapa 11: `_recent_history` em `routes/chat.py` agora devolve os resultados das ações ao modelo nas mensagens seguintes. Se o `id` do lembrete não estiver entre eles, ele chama `list_reminders` antes de cancelar.
 
 Acrescentado durante a etapa:
 - [x] O Orchestrator confere os parâmetros de **todas** as ações antes de pedir permissão e executar: converte o que dá (`"20"` vira 20) e devolve o erro ao modelo no resto. Uma ação com `parameters_schema` escrito à mão confere os seus
@@ -212,7 +212,7 @@ Antes, fechar o app apagava tudo: a conversa só existia na memória da janela p
 - **Dona dos arquivos: a API**, como nos lembretes. Um arquivo por conversa em `NESS_DATA_DIR/conversations/<id>.json`, assim salvar uma não regrava as outras e um arquivo estragado não leva o resto. O `tauri dev` já fica separado pela subpasta `dev`.
 - **Quem manda salvar: o front.** Só ele tem as mensagens no formato da tela, com as ações. A API guarda as mensagens como vieram e só lê o necessário para a lista.
 - **Sem o `persistence` do `useChat`**, que era o plano inicial. A conversa é lida antes e entra por `initialMessages`, e um efeito em `ChatSession.tsx` a salva. Assim os erros não são engolidos, abrir não regrava, enviar durante a carga não apaga o que estava salvo e dá para saber quando a resposta termina.
-- O modelo continua recebendo só as últimas 50 mensagens com texto (`_recent_history`). Uma conversa longa aparece inteira na tela, mas a Ness não lembra do começo.
+- O modelo continua recebendo só as últimas 50 mensagens (`_recent_history`). Uma conversa longa aparece inteira na tela, mas a Ness não lembra do começo.
 
 **Cuidados**
 - As mensagens mudam a **cada pedaço** da resposta, e cada gravação leva a conversa inteira. As gravações são juntadas (1 por segundo), e a última sai logo quando a resposta termina.
@@ -291,7 +291,7 @@ Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois
 
 **Como fazer**
 - **A central fica na janela principal**, que já recebe os lembretes e os pedidos, conhece as configurações e continua viva na bandeja. O Rust só toca o som e a API não muda.
-- **Quem avisa manda só dados:** `id`, `source` (de quem veio), `kind` (`permission`, `reminder` ou `reply`; as extensões ganham o delas na etapa 11), `title` e `text`. Quem avisa não escolhe som nem se notifica: isso é da central e das configurações. É a mesma ideia dos cartões da ilha.
+- **Quem avisa manda só dados:** `id`, `source` (de quem veio), `kind` (`permission`, `reminder` ou `reply`; as extensões ganham o delas na etapa 12), `title` e `text`. Quem avisa não escolhe som nem se notifica: isso é da central e das configurações. É a mesma ideia dos cartões da ilha.
 - **O estado é a lista dos avisos ativos**, e não uma chamada "toque agora". A central compara com a lista anterior: um `id` novo avisa uma vez, e um que saiu para o som que ele mesmo começou. É o que `Notifications.tsx` já faz com os lembretes. Download e resposta são momentos, e não algo ativo: decidir na etapa C por quanto tempo ficam na lista.
 - **A decisão é uma função pura** (aviso, foco, configurações, som em uso), para testar sem janela.
 - Um aviso `permission` só pode vir da própria Ness. Uma extensão nunca poderá criar um, ou imitaria um pedido de verdade.
@@ -369,7 +369,7 @@ Cuidados:
 
 ### Planejamento em aberto
 
-O usuário tem outras ideias além da etapa 11 e ainda não sabe se elas entram nela, antes ou depois. **Nenhum código até ele aprovar o plano.** Os textos do plano ficam na branch `docs/step-11-plan`; o código, em uma branch nova.
+O usuário tem outras ideias e ainda não sabe se elas entram antes, dentro ou depois das extensões. A autonomia foi a primeira: aprovada em 29/12/2026, virou a etapa 11, e as extensões passaram a ser a 12. **Nenhum código das outras até ele aprovar o plano delas.**
 
 Ordem da conversa:
 1. Pedir ao usuário a lista das ideias e anotar todas na tabela, sem detalhar ainda.
@@ -378,9 +378,9 @@ Ordem da conversa:
 4. Fechar a ordem com o usuário e renumerar as etapas, se preciso.
 5. Detalhar só a primeira, em partes que ele possa testar no app, e pedir a aprovação.
 
-| Ideia | Para que serve | Antes, dentro ou depois da 11 |
+| Ideia | Para que serve | Antes, dentro ou depois das extensões |
 |---|---|---|
-| **Autonomia:** ler, baixar e mover arquivos, ver sites e controlar o computador, sem pedir permissão para tudo | Fazer de verdade o que a pessoa pede, sem interromper a cada passo | Antes (proposto): agentes e automações dependem dela |
+| **Autonomia:** ler, baixar e mover arquivos, ver sites e controlar o computador, sem pedir permissão para tudo | Fazer de verdade o que a pessoa pede, sem interromper a cada passo | Antes: é a etapa 11 |
 | (perguntar se há outras) | | |
 
 Pendências que podem pesar na ordem:
@@ -388,9 +388,9 @@ Pendências que podem pesar na ordem:
 - **API não volta sozinha:** uma extensão que derrube a API levaria junto o chat e os lembretes.
 - **Instalador sem atualização automática:** pesa mais se outras pessoas forem usar a Ness.
 
-### Autonomia: proposta, aguardando aprovação
+### 11. Autonomia: em andamento
 
-Pedido do usuário: menos pedidos de permissão, e a Ness capaz de ler arquivos, baixar, mover, ver sites e controlar o computador. Se aprovada, vira a etapa 11, e as extensões passam a ser a 12.
+Pedido do usuário: menos pedidos de permissão, e a Ness capaz de ler arquivos, baixar, mover, ver sites e controlar o computador. Tabela e partes aprovadas por ele. Feita na branch `feat/autonomy`, que já inclui os textos de `docs/step-11-plan`.
 
 **Quando perguntar.** O risco é de cada ação, e a pessoa escolhe o nível nas Configurações:
 
@@ -412,15 +412,8 @@ Não há ação de apagar de vez, nem de executar comandos livres no terminal.
 - **Parar** interrompe a qualquer momento, também pela ilha.
 - O que a Ness lê vai para a OpenAI ou a Anthropic, conforme o modelo. Dizer isso nas Configurações.
 
-**O que precisa mudar na base**
-- `confirm` é fixo por ação. Passa a ser uma decisão por chamada, com o nível escolhido, os parâmetros e o que já foi lido na resposta.
-- O limite é de 6 passos por resposta, pouco para uma tarefa. Aumentar, com um teto de passos.
-- `_recent_history` descarta os resultados das ações: na mensagem seguinte, a Ness não sabe mais que arquivos achou. Guardar um resumo deles.
-- Hoje o resultado de uma ação é só texto. Ver a tela exige mandar imagens, nos dois provedores.
-- O modelo padrão é o GPT-4o mini, fraco para tarefas longas. Rever os modelos disponíveis e o padrão ao começar.
-
 **Partes, cada uma testada no app antes da próxima**
-- **A. Níveis de autonomia:** decisão por chamada, configuração, mais passos e memória das ações. Já reduz os pedidos em abrir site e baixar.
+- **A. Níveis de autonomia:** configuração, mais passos e memória das ações. Já reduz os pedidos em abrir site e baixar. Detalhes abaixo.
 - **B. Arquivos:** procurar, listar, ler (texto, PDF e Word), criar pasta, mover, renomear, Lixeira e desfazer.
 - **C. Sites:** pesquisar e ler páginas sem abrir o navegador. Não inclui sites que exigem login.
 - **D. Computador, o básico:** abrir programas e arquivos, trocar, minimizar e fechar janelas, volume e música. Feito por comandos do Windows: rápido e confiável.
@@ -428,12 +421,35 @@ Não há ação de apagar de vez, nem de executar comandos livres no terminal.
 
 O download em segundo plano, das Pendências, pode entrar depois da A.
 
-### 11. Extensões, agentes e automações: a planejar
+#### Parte A: níveis de autonomia: pronta, falta o teste do usuário
+- [x] Cada ação diz o seu risco (`risk`), e `needs_permission` (`actions/permission.py`) o cruza com o nível escolhido. Uma ação que não diz o risco sempre pergunta
+- [x] Seção "Autonomia" nas Configurações, com o Equilibrado como padrão. O nível vai junto de cada mensagem, e a API trata um valor desconhecido como "Perguntar sempre"
+- [x] Limite de 25 chamadas ao modelo por resposta; eram 6. Ao parar, a Ness diz que dá para pedir que continue
+- [x] A Ness lembra das ações anteriores e do que cada uma devolveu, também ao reabrir a conversa: as últimas 20, com até 1.000 caracteres cada
+- [x] As instruções dizem para fazer sem perguntar no texto se pode, porque o aplicativo pede quando precisa
+- [x] GPT-6 Luna no lugar do GPT-4o e do GPT-4o mini, que a OpenAI desliga em **14/01/2027**
+- [x] Testado em um navegador, com a API de verdade e um modelo falso
+- [ ] Testado no app pelo usuário, com o GPT-6 Luna e com um modelo da Anthropic
+
+Decidido durante a parte:
+- Lembretes não perguntam nem no "Perguntar sempre": só mexem na própria Ness, como combinado na etapa 8.
+- Por enquanto, Equilibrado e Autônomo se comportam igual: ainda não há ação de risco médio. A diferença aparece na parte B.
+- O resultado das ações fica salvo na conversa, no mesmo arquivo em texto comum. Na parte B, ele pode ter trechos de arquivos da pessoa.
+- As ações anteriores vão aos provedores como chamadas de ferramenta, e não como texto: escritas na resposta, o modelo passaria a imitá-las em vez de agir.
+- O resultado se junta à ação pela ordem na conversa, e não só pelo id: com ids repetidos, a Ness diria que foi negado algo que foi feito.
+- A hora das instruções é a do começo da resposta. Mudar o texto a cada ação faria o provedor cobrar tudo de novo, e os modelos mais novos da Anthropic recusariam a conversa.
+
+Para as próximas partes:
+- **B:** o risco depende também dos parâmetros (mover por cima de outro arquivo é mais grave), então `risk` precisa aceitar uma função. Mostrar no chat em que arquivo a ação mexeu: sem o pedido de permissão, a linha "feito" é o único registro.
+- **C:** a regra do vazamento pelo endereço entra junto com a leitura. Endereços da rede local (roteador, `localhost`) também devem perguntar.
+- **OpenAI:** o GPT-6 Luna está sem raciocínio, porque o Chat Completions só aceita ações assim. Para tarefas longas, ou para usar o GPT-6.2 Sol, trocar `openai_brain.py` para a Responses API. Recomendado antes da parte B.
+
+### 12. Extensões, agentes e automações: a planejar
 
 Poder acrescentar à Ness ações, agentes, automações e personalizações.
 
 **O que já existe**
-- **Registro de ações** (`actions/registry.py`, exposto em `actions/sdk.py`): nome, descrição, parâmetros, executor e `confirm` (`auto`, `ask` ou `never`).
+- **Registro de ações** (`actions/registry.py`, exposto em `actions/sdk.py`): nome, descrição, parâmetros, executor e `risk` (de `none` a `high`, ou `blocked`).
 - **Confirmação, progresso e Parar** no chat e na ilha.
 - **Cartões** da ilha e **avisos** da central, os dois só com dados.
 - **Lembretes** (`core/reminders.py`): já guardam e disparam algo em uma hora marcada. Podem servir de base para automações.
@@ -442,7 +458,7 @@ Poder acrescentar à Ness ações, agentes, automações e personalizações.
 - Uma ação roda dentro da API, com acesso a tudo que a pessoa tem no computador. Não há isolamento.
 - Duas ações com o mesmo nome: a última substitui a outra, sem aviso. Uma extensão poderia trocar uma ação da Ness.
 - Todas as ações registradas vão para o modelo em toda mensagem. Muitas extensões custariam mais e confundiriam a escolha.
-- São no máximo 6 passos por resposta (`core/orchestrator.py`), pouco para um agente.
+- São no máximo 25 passos por resposta (`MAX_STEPS`, em `core/orchestrator.py`), talvez pouco para um agente.
 - Ações com `location="frontend"` ainda não são executadas pela tela.
 - O instalador leva o próprio Python: as bibliotecas de que uma extensão precise não estarão lá.
 
@@ -478,7 +494,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 - Usa a **mesma conversa** da janela principal.
 - Cantos de **8px iguais em todos os temas**, sem borda no dark e no light, sombra leve no glass.
 - Windows primeiro.
-- Ordem geral: ilha, ações da Ness (ligar o Orchestrator ao chat), lembretes, conversas salvas, central de notificações, e só então extensões.
+- Ordem geral: ilha, ações da Ness (ligar o Orchestrator ao chat), lembretes, conversas salvas, central de notificações, autonomia, e só então extensões.
 
 **Técnica**
 - **A janela principal é a dona do chat** (`ChatSessionProvider`). A ilha é só uma visão remota, sem segundo `useChat` nem token da API.
@@ -542,6 +558,14 @@ Lembretes:
 | `src/components/reminders/RemindersProvider.tsx` | Cópia dos lembretes na janela principal |
 | `src/components/reminders/DueReminders.tsx` | Vencidos acima do campo de mensagem |
 | `src/island/countdown.ts` | Formato da contagem |
+
+Autonomia:
+
+| Arquivo | Papel |
+|---|---|
+| `ness-api/src/ness_api/actions/permission.py` | Níveis, riscos e quando perguntar |
+| `ness-api/src/ness_api/core/orchestrator.py` | Executa as ações, pede a permissão e limita os passos |
+| `ness-api/src/ness_api/routes/chat.py` | Recebe o nível e monta o histórico com as ações anteriores |
 
 Central de notificações:
 

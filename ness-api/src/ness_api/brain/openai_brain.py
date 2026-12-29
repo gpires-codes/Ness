@@ -20,6 +20,11 @@ from .base import (
 from .prompt import system_prompt
 
 
+# O Chat Completions só aceita ações no GPT-6 Luna sem raciocínio. Com ele, seria
+# preciso usar a Responses API.
+REASONING_EFFORT = "none"
+
+
 def _to_openai(messages: list[dict]) -> list[dict]:
     converted: list[dict] = []
     for message in messages:
@@ -50,7 +55,7 @@ def _to_openai(messages: list[dict]) -> list[dict]:
 
 
 class OpenAIBrain(Brain):
-    def __init__(self, api_key: str, model: str = "gpt-4o-mini"):
+    def __init__(self, api_key: str, model: str = "gpt-6-luna"):
         self.client = AsyncOpenAI(api_key=api_key)
         self.model = model
         # Uma vez só: a hora mudaria o começo da conversa a cada ação da resposta,
@@ -72,6 +77,7 @@ class OpenAIBrain(Brain):
         if tools := list_for_openai():
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
+            kwargs["reasoning_effort"] = REASONING_EFFORT
 
         try:
             resp = await self.client.chat.completions.create(**kwargs)
@@ -117,6 +123,7 @@ class OpenAIBrain(Brain):
         if tools := list_for_openai():
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
+            kwargs["reasoning_effort"] = REASONING_EFFORT
         text = ""
         tool_calls: dict[int, dict[str, str]] = {}
 

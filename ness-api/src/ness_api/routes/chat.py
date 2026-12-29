@@ -218,7 +218,7 @@ def get_chat_models(
 
 @router.post("")
 async def stream_chat(request: ChatRequest):
-    model_id = request.forwarded_props.get("model", "openai:gpt-4o-mini")
+    model_id = request.forwarded_props.get("model", "openai:gpt-6-luna")
     if not isinstance(model_id, str) or model_id not in list_brains():
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

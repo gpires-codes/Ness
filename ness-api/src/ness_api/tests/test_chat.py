@@ -17,7 +17,7 @@ def make_request(**overrides):
         "threadId": "thread-1",
         "runId": "run-1",
         "messages": [{"role": "user", "content": "Oi"}],
-        "forwardedProps": {"model": "openai:gpt-4o-mini"},
+        "forwardedProps": {"model": "openai:gpt-6-luna"},
     }
     values.update(overrides)
     return chat.ChatRequest(**values)
@@ -73,7 +73,7 @@ def use_brain(monkeypatch, *responses):
             for event in pending.pop(0):
                 yield event
 
-    monkeypatch.setattr(chat, "list_brains", lambda: ["openai:gpt-4o-mini"])
+    monkeypatch.setattr(chat, "list_brains", lambda: ["openai:gpt-6-luna"])
     monkeypatch.setattr(chat, "create_brain", lambda _model: FakeBrain())
 
 
@@ -168,7 +168,7 @@ def test_the_autonomy_of_the_request_decides_if_it_asks(monkeypatch, autonomy, a
         "ness_api.core.orchestrator.ACTIONS", {"open_page": open_page_action("low")}
     )
     use_brain(monkeypatch, ask_to_open_page(), [TextDelta("Certo")])
-    props = {"model": "openai:gpt-4o-mini", "autonomy": autonomy}
+    props = {"model": "openai:gpt-6-luna", "autonomy": autonomy}
 
     events = stream_answering(True, forwardedProps=props)
 
@@ -202,7 +202,7 @@ def test_answering_an_unknown_confirmation_is_not_found():
 
 
 def test_chat_reports_missing_provider_key(monkeypatch):
-    monkeypatch.setattr(chat, "list_brains", lambda: ["openai:gpt-4o-mini"])
+    monkeypatch.setattr(chat, "list_brains", lambda: ["openai:gpt-6-luna"])
 
     def missing_key(_model):
         raise ValueError("provider key missing")
@@ -243,7 +243,7 @@ def test_streaming_provider_error_is_an_ag_ui_run_error(monkeypatch):
             raise InvalidApiKeyError("A chave é inválida.")
             yield
 
-    monkeypatch.setattr(chat, "list_brains", lambda: ["openai:gpt-4o-mini"])
+    monkeypatch.setattr(chat, "list_brains", lambda: ["openai:gpt-6-luna"])
     monkeypatch.setattr(chat, "create_brain", lambda _model: FakeBrain())
 
     response = asyncio.run(chat.stream_chat(make_request()))
@@ -428,7 +428,7 @@ def test_history_has_a_limit_of_past_actions():
 
 
 def test_chat_rejects_unregistered_model(monkeypatch):
-    monkeypatch.setattr(chat, "list_brains", lambda: ["openai:gpt-4o-mini"])
+    monkeypatch.setattr(chat, "list_brains", lambda: ["openai:gpt-6-luna"])
 
     with pytest.raises(HTTPException) as error:
         asyncio.run(
