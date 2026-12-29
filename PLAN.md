@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, e conversas salvas.
-- **Próximo passo:** a conferência final da etapa 9 no app instalado, push e PR. Depois, a central de notificações (etapa 10), já aprovada pelo usuário.
+- **Próximo passo:** a central de notificações (etapa 10), já aprovada pelo usuário. Antes, conferir se o PR da etapa 9 (`feat/conversations`) já entrou na `main`.
 
 ## Continuar em outro computador
 
@@ -191,7 +191,7 @@ As configurações guardam só o caminho do arquivo. Se ele sumir, toca o padrã
 - [x] Suspender o computador durante um timer
 - [x] `npm run installer` e repetir no app instalado
 
-### 9. Salvar a conversa: em andamento
+### 9. Salvar a conversa: concluída
 
 Antes, fechar o app apagava tudo: a conversa só existia na memória da janela principal. Feita na branch `feat/conversations`.
 
@@ -264,11 +264,11 @@ Decidido durante a etapa:
 - Um arquivo danificado sai da lista ao tentar abri-lo; a cópia fica na pasta.
 
 #### Conferência final
-- [ ] Conversar, sair pela bandeja, abrir e continuar a conversa
+- [x] Conversar, sair pela bandeja, abrir e continuar a conversa
 - [x] Matar a Ness no meio de uma resposta e abrir de novo
 - [x] Mandar mensagem pela ilha logo depois de abrir o app
 - [x] Trocar de conversa e conferir que a ilha acompanha
-- [ ] `npm run installer` e repetir no app instalado, instalando por cima sem perder conversas nem lembretes
+- [x] `npm run installer` e repetir no app instalado, instalando por cima sem perder conversas nem lembretes
 
 ### 10. Central de notificações: a fazer
 
