@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, e conversas salvas.
-- **Próximo passo:** a conferência final da etapa 9 no app instalado, push e PR. Depois, a central de notificações (etapa 10), cujo comportamento ainda precisa da aprovação do usuário.
+- **Próximo passo:** a conferência final da etapa 9 no app instalado, push e PR. Depois, a central de notificações (etapa 10), já aprovada pelo usuário.
 
 ## Continuar em outro computador
 
@@ -276,25 +276,21 @@ Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois
 
 **Por que:** hoje cada aviso tem a sua regra em `Notifications.tsx`. O lembrete toca o som da Ness. O pedido de permissão só notifica com a janela escondida **e** a ilha desligada, e nunca toca o som da Ness: com a ilha ligada, dá para não perceber que ela está esperando.
 
-**Já decidido com o usuário**
+**Comportamento aprovado pelo usuário**
 - A central é parte do **núcleo**, e não uma extensão: desligar ou quebrar uma extensão não pode deixar a pessoa sem lembretes nem pedidos de permissão.
 - Um pedido de permissão faz barulho **só quando a Ness não está em foco**.
-
-**Comportamento proposto: confirmar com o usuário antes de começar**
 - **Em foco** quer dizer que a pessoa já vê o pedido: a janela principal em foco na página do chat, ou a ilha aberta. Nas Configurações o pedido não aparece, então ele avisa.
 - Fora de foco, o pedido toca um som curto e mostra uma notificação do Windows, também com a ilha ligada. Responder ao pedido para o som.
 - O lembrete continua como hoje: avisa sempre, com ou sem foco.
-- A seção "Lembretes" das configurações vira **"Notificações"**, com o som e um botão de ligar a notificação do Windows para cada tipo. Os sons já escolhidos não se perdem.
+- A seção "Lembretes" das configurações vira **"Notificações"**, com o som e um botão de ligar a notificação do Windows para cada tipo: lembrete, permissão, download e resposta. Os sons já escolhidos não se perdem.
 - Em tela cheia e com o "Não incomodar", vale para todos a regra atual dos lembretes.
 - Um som por vez. O de um lembrete não é cortado por um pedido de permissão, que nesse caso só mostra a notificação.
-
-Decisões que faltam:
-1. Avisar também quando um **download termina** ou falha com a Ness fora de foco? Recomendado: sim, porque ele pode demorar e a pessoa vai fazer outra coisa.
-2. Avisar quando uma **resposta fica pronta** fora de foco? Recomendado: não nesta versão. A ilha já mostra, e tocar a cada resposta cansa.
+- **Download que termina ou falha** com a Ness fora de foco: avisa. Interromper pelo botão Parar não avisa.
+- **Resposta pronta** com a Ness fora de foco: a pessoa escolhe nas configurações, e vem **desligado**. A ilha já mostra a resposta, e um som a cada uma cansa.
 
 **Como fazer**
 - **A central fica na janela principal**, que já recebe os lembretes e os pedidos, conhece as configurações e continua viva na bandeja. O Rust só toca o som e a API não muda.
-- **Quem avisa manda só dados:** `id`, `source` (de quem veio), `kind` (`permission`, `reminder` ou `info`), `title` e `text`. Quem avisa não escolhe som nem se notifica: isso é da central e das configurações. É a mesma ideia dos cartões da ilha.
+- **Quem avisa manda só dados:** `id`, `source` (de quem veio), `kind` (`permission`, `reminder`, `download` ou `reply`; as extensões ganham o delas na etapa 11), `title` e `text`. Quem avisa não escolhe som nem se notifica: isso é da central e das configurações. É a mesma ideia dos cartões da ilha.
 - **O estado é a lista dos avisos ativos**, e não uma chamada "toque agora". A central compara com a lista anterior: um `id` novo avisa uma vez, e um que saiu para o som que ele mesmo começou. É o que `Notifications.tsx` já faz com os lembretes.
 - **A decisão é uma função pura** (aviso, foco, configurações, som em uso), para testar sem janela.
 - Um aviso `permission` só pode vir da própria Ness. Uma extensão nunca poderá criar um, ou imitaria um pedido de verdade.
@@ -314,13 +310,17 @@ Decisões que faltam:
 - [ ] Seção "Notificações", com som e notificação do Windows por tipo. Manter a chave `reminderSound`
 - [ ] Textos em pt-BR e en, e README
 
-#### Etapa C: fim de um download, se aprovada
-- [ ] Aviso `info` ao terminar ou falhar, só fora de foco. Interromper pelo botão Parar não avisa
+#### Etapa C: downloads e respostas
+- [ ] Aviso ao terminar ou falhar um download, só fora de foco. Interromper pelo botão Parar não avisa
+- [ ] Aviso de resposta pronta, só fora de foco, com o começo do texto. Desligado por padrão
+- [ ] Um download e a resposta que vem logo depois dele não podem avisar duas vezes: com os dois ligados, vale o da resposta
+- [ ] Uma conversa anônima não mostra o texto na notificação, porque o Windows a guarda na central dele
 
 #### Conferência final
 - [ ] Pedido de permissão: com o chat em foco, nas Configurações, com outra janela na frente, minimizada e na bandeja
 - [ ] O mesmo com a ilha ligada e desligada, em tela cheia e com o "Não incomodar"
 - [ ] Um pedido de permissão enquanto um lembrete toca
+- [ ] Download e resposta longa, com outra janela na frente
 - [ ] `npm run installer` e repetir no app instalado: no `tauri dev`, a notificação pode sair com o nome de outro programa
 
 ### 11. Extensões, agentes e automações: a planejar
