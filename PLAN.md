@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** planejar com o usuário a etapa 11 (extensões, agentes e automações). Ainda não há código nem branch dela.
+- **Próximo passo:** uma conversa de planejamento, sem código. Seguir "Planejamento em aberto", logo antes da etapa 11.
 
 ## Continuar em outro computador
 
@@ -31,6 +31,7 @@ A ilha só existe no Windows. No macOS e no Linux o código a deixa de fora, e o
 - Comentários do código em português na API e nas telas, e em inglês no Rust. Textos da interface sempre em pt-BR e en.
 - Rodar todas as verificações da seção "Comandos" antes de cada commit.
 - Não usar as chaves reais em testes automáticos: trocar o brain por um falso.
+- Gerar o instalador uma vez só, com a função inteira pronta. Até lá, testar no `tauri dev`.
 
 **Para começar no Claude Code:** "Lê o PLAN.md e continua do próximo passo".
 
@@ -366,13 +367,65 @@ Cuidados:
 - As duas carregam uma por vez, porque dividem módulos.
 - Medido em 29/12/2026 com a API empacotada: de 7,3 s para menos de 2 s até abrir. A biblioteca da Anthropic é a mais lenta, uns 8 s no modo de desenvolvimento.
 
+### Planejamento em aberto
+
+O usuário tem outras ideias além da etapa 11 e ainda não sabe se elas entram nela, antes ou depois. **Nenhum código até ele aprovar o plano.** Os textos do plano ficam na branch `docs/step-11-plan`; o código, em uma branch nova.
+
+Ordem da conversa:
+1. Pedir ao usuário a lista das ideias e anotar todas na tabela, sem detalhar ainda.
+2. Para cada uma, ver do que ela depende. Se as extensões precisam dela, vem antes. Se ela seria melhor como extensão, vem depois ou serve de primeiro exemplo. Se não tem relação, a ordem é pela importância para o usuário.
+3. Rever as "Pendências", no fim deste arquivo, na mesma ordem.
+4. Fechar a ordem com o usuário e renumerar as etapas, se preciso.
+5. Detalhar só a primeira, em partes que ele possa testar no app, e pedir a aprovação.
+
+| Ideia | Para que serve | Antes, dentro ou depois da 11 |
+|---|---|---|
+| (a preencher com o usuário) | | |
+
+Pendências que podem pesar na ordem:
+- **Download bloqueia a conversa:** agentes e automações demorados teriam o mesmo problema. Candidata a vir antes.
+- **API não volta sozinha:** uma extensão que derrube a API levaria junto o chat e os lembretes.
+- **Instalador sem atualização automática:** pesa mais se outras pessoas forem usar a Ness.
+
 ### 11. Extensões, agentes e automações: a planejar
 
-Poder acrescentar à Ness ações, agentes, automações e personalizações. Precisa de um plano próprio, a discutir com o usuário depois da etapa 10.
+Poder acrescentar à Ness ações, agentes, automações e personalizações.
 
-O que já existe para isso: o registro de ações (`actions/sdk.py`), a confirmação, os cartões da ilha só com dados e, depois da etapa 10, a central de notificações.
+**O que já existe**
+- **Registro de ações** (`actions/registry.py`, exposto em `actions/sdk.py`): nome, descrição, parâmetros, executor e `confirm` (`auto`, `ask` ou `never`).
+- **Confirmação, progresso e Parar** no chat e na ilha.
+- **Cartões** da ilha e **avisos** da central, os dois só com dados.
+- **Lembretes** (`core/reminders.py`): já guardam e disparam algo em uma hora marcada. Podem servir de base para automações.
 
-O que decidir primeiro: o que uma extensão pode fazer, se o código dela roda isolado, que permissões ela pede ao instalar e de onde ela vem. Hoje uma ação roda dentro da API, com acesso a tudo que a pessoa tem no computador.
+**Limites de hoje**
+- Uma ação roda dentro da API, com acesso a tudo que a pessoa tem no computador. Não há isolamento.
+- Duas ações com o mesmo nome: a última substitui a outra, sem aviso. Uma extensão poderia trocar uma ação da Ness.
+- Todas as ações registradas vão para o modelo em toda mensagem. Muitas extensões custariam mais e confundiriam a escolha.
+- São no máximo 6 passos por resposta (`core/orchestrator.py`), pouco para um agente.
+- Ações com `location="frontend"` ainda não são executadas pela tela.
+- O instalador leva o próprio Python: as bibliotecas de que uma extensão precise não estarão lá.
+
+**Perguntas para o usuário**
+1. Quais são os um ou dois exemplos reais que ele quer primeiro?
+2. Quem cria extensões: só ele ou outras pessoas também?
+3. De onde elas vêm: uma pasta no computador, o GitHub ou uma lista dentro do app?
+4. O que é um "agente" para ele: outra personalidade, uma tarefa longa em segundo plano ou as duas coisas?
+5. O que dispara uma automação: horário, um evento do computador ou uma frase? Ela pode agir sem ele por perto, ou espera a permissão?
+6. O que entra em "personalizações": aparência, jeito de responder, atalhos?
+
+**Decisões técnicas, depois das respostas**
+- Código na própria API, em um processo separado, ou nenhum código (só instruções e dados).
+- Que permissões uma extensão pede ao instalar e como a pessoa as vê e retira.
+- Como ligar, desligar, atualizar e remover, e o que acontece quando uma quebra.
+- Se vale seguir um padrão existente, como o MCP, em vez de criar um formato próprio.
+
+**Sugestão, ainda não aprovada:** começar pequeno, só com extensões do próprio usuário, em uma pasta local, e uma extensão de verdade funcionando do começo ao fim. Isolamento e instalação de extensões de outras pessoas ficariam para depois.
+
+**Já decidido em etapas anteriores**
+- Extensões enviam só dados para a ilha e para a central, nunca código de tela.
+- A central é do núcleo: uma extensão desligada ou quebrada não pode deixar a pessoa sem lembretes nem pedidos de permissão.
+- Um aviso `permission` só pode vir da própria Ness.
+- Ficou para esta etapa: mostrar no aviso o nome da origem, silenciar uma origem e limitar quantos avisos ela manda.
 
 ### Fora desta versão
 Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
