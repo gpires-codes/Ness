@@ -117,14 +117,9 @@
     "permissionNotification": {
       "label": "Windows notification for permission requests"
     },
-    "downloadSound": {
-      "label": "Download sound",
-      "description": "When a download finishes or fails."
-    },
-    "downloadNotification": { "label": "Windows notification for downloads" },
     "replySound": {
       "label": "Finished reply sound",
-      "description": "When a reply finishes or fails. If it included a download, only this alert appears."
+      "description": "When a reply or a download finishes or fails."
     },
     "replyNotification": { "label": "Windows notification for replies" },
     "sound": {

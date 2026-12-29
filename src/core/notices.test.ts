@@ -80,14 +80,8 @@ describe("notice center", () => {
   const settings = {
     reminder: { sound: "Alarm01", notification: true },
     permission: { sound: WINDOWS_SOUND, notification: true },
-    download: { sound: "Alarm02", notification: true },
     reply: { sound: NO_SOUND, notification: false },
   };
-  const moment = (kind: "download" | "reply"): Notice => ({
-    ...permission(kind),
-    source: NESS_SOURCE,
-    kind,
-  });
   /** Espera as tarefas da central. */
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -218,23 +212,14 @@ describe("notice center", () => {
   });
 
   it("says nothing about a reply unless asked to", async () => {
-    const { log, update } = setUp();
-    await update(moment("download"), moment("reply"));
-    expect(log).toEqual(["play Alarm02 notification", "notify download"]);
-  });
+    const reply: Notice = { ...permission("oi"), kind: "reply" };
+    const off = setUp();
+    await off.update(reply);
+    expect(off.log).toEqual([]);
 
-  it("alerts once about a download and the reply that follows", async () => {
-    for (const reply of [
-      { sound: NO_SOUND, notification: true },
-      { sound: "Alarm03", notification: false },
-    ]) {
-      const { log, update } = setUp(AWAY, { reply });
-      await update(moment("download"), moment("reply"));
-      await update(moment("download"), moment("reply"));
-      expect(log).toEqual([
-        reply.notification ? "notify reply" : "play Alarm03 notification",
-      ]);
-    }
+    const on = setUp(AWAY, { reply: { sound: "Alarm03", notification: true } });
+    await on.update(reply);
+    expect(on.log).toEqual(["play Alarm03 notification", "notify oi"]);
   });
 
   it("keeps alerting after a failure", async () => {

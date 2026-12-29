@@ -12,8 +12,6 @@ it("keeps the reminder sound chosen before the other notices existed", () => {
       reminderNotification: true,
       permissionSound: "windows",
       permissionNotification: true,
-      downloadSound: "windows",
-      downloadNotification: true,
       // A resposta só avisa se a pessoa pedir.
       replySound: "none",
       replyNotification: false,

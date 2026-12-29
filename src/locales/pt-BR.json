@@ -117,14 +117,9 @@
     "permissionNotification": {
       "label": "Notificação do Windows para pedidos de permissão"
     },
-    "downloadSound": {
-      "label": "Som do download",
-      "description": "Quando um download termina ou falha."
-    },
-    "downloadNotification": { "label": "Notificação do Windows para downloads" },
     "replySound": {
       "label": "Som da resposta pronta",
-      "description": "Quando a resposta termina ou falha. Se ela teve um download, só este aviso aparece."
+      "description": "Quando uma resposta ou um download termina ou falha."
     },
     "replyNotification": { "label": "Notificação do Windows para respostas" },
     "sound": {

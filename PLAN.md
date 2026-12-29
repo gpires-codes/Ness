@@ -282,15 +282,15 @@ Uma parte só da Ness decide como avisar: som, notificação do Windows, os dois
 - **Em foco** quer dizer que a pessoa já vê o pedido: a janela principal em foco na página do chat, ou a ilha aberta. Nas Configurações o pedido não aparece, então ele avisa.
 - Fora de foco, o pedido toca um som curto e mostra uma notificação do Windows, também com a ilha ligada. Responder ao pedido para o som.
 - O lembrete continua como hoje: avisa sempre, com ou sem foco.
-- A seção "Lembretes" das configurações vira **"Notificações"**, com o som e um botão de ligar a notificação do Windows para cada tipo: lembrete, permissão, download e resposta. Os sons já escolhidos não se perdem.
+- A seção "Lembretes" das configurações vira **"Notificações"**, com o som e um botão de ligar a notificação do Windows para cada tipo: lembrete, permissão e resposta (o download usa a da resposta). Os sons já escolhidos não se perdem.
 - Em tela cheia e com o "Não incomodar", vale para todos a regra atual dos lembretes.
 - Um som por vez. O de um lembrete não é cortado por um pedido de permissão, que nesse caso só mostra a notificação.
-- **Download que termina ou falha** com a Ness fora de foco: avisa. Interromper pelo botão Parar não avisa.
+- **Download que termina ou falha** com a Ness fora de foco: avisa junto com a resposta, se o aviso dela estiver ligado. Interromper pelo botão Parar não avisa.
 - **Resposta pronta** com a Ness fora de foco: a pessoa escolhe nas configurações, e vem **desligado**. A ilha já mostra a resposta, e um som a cada uma cansa.
 
 **Como fazer**
 - **A central fica na janela principal**, que já recebe os lembretes e os pedidos, conhece as configurações e continua viva na bandeja. O Rust só toca o som e a API não muda.
-- **Quem avisa manda só dados:** `id`, `source` (de quem veio), `kind` (`permission`, `reminder`, `download` ou `reply`; as extensões ganham o delas na etapa 11), `title` e `text`. Quem avisa não escolhe som nem se notifica: isso é da central e das configurações. É a mesma ideia dos cartões da ilha.
+- **Quem avisa manda só dados:** `id`, `source` (de quem veio), `kind` (`permission`, `reminder` ou `reply`; as extensões ganham o delas na etapa 11), `title` e `text`. Quem avisa não escolhe som nem se notifica: isso é da central e das configurações. É a mesma ideia dos cartões da ilha.
 - **O estado é a lista dos avisos ativos**, e não uma chamada "toque agora". A central compara com a lista anterior: um `id` novo avisa uma vez, e um que saiu para o som que ele mesmo começou. É o que `Notifications.tsx` já faz com os lembretes. Download e resposta são momentos, e não algo ativo: decidir na etapa C por quanto tempo ficam na lista.
 - **A decisão é uma função pura** (aviso, foco, configurações, som em uso), para testar sem janela.
 - Um aviso `permission` só pode vir da própria Ness. Uma extensão nunca poderá criar um, ou imitaria um pedido de verdade.
@@ -338,18 +338,18 @@ Decidido durante a etapa:
 - [ ] Testar no app o aviso de falha
 
 Decidido durante a etapa:
-- Os dois avisos ficam na lista até a próxima mensagem, a troca de conversa ou o Parar. Abrir uma conversa salva não avisa.
-- Com o aviso de resposta ligado, o do download espera o fim da resposta. Se ela falhar, sai um aviso só, que diz também como foi o download.
+- **O download não tem opção nem aviso próprios.** Pedido pelo usuário depois de testar: ele usa o som e a notificação da resposta, que vem desligada. As linhas acima que falam dos dois separados descrevem a primeira versão.
+- Cada mensagem enviada gera no máximo um aviso, no fim: o texto da resposta, o erro, ou como foi o download, se a Ness não disser mais nada depois dele. Um erro depois de um download diz também como ele foi.
+- O aviso fica na lista até a próxima mensagem, a troca de conversa ou o Parar. Abrir uma conversa salva não avisa.
 - Só conta como resposta o texto depois da última ação: antes dela é "vou baixar".
 - Na conversa anônima, o endereço do pedido de permissão e o do download também não aparecem na notificação.
-- O aviso de download mostra o endereço, e não o nome do arquivo: a API só informa ao front se deu certo.
 - O fim da resposta vem da promessa do `sendMessage`, e não do `isLoading`: no começo de um envio, ele ainda está desligado e com o erro da resposta anterior, o que viraria um aviso falso.
 
 #### Conferência final
 - [ ] Pedido de permissão: com o chat em foco, nas Configurações, com outra janela na frente, minimizada e na bandeja
 - [ ] O mesmo com a ilha ligada e desligada, em tela cheia e com o "Não incomodar"
 - [ ] Um pedido de permissão enquanto um lembrete toca
-- [ ] Download e resposta longa, com outra janela na frente
+- [ ] Com o aviso de resposta ligado e outra janela na frente: resposta longa, download e resposta que falha
 - [ ] `npm run installer` e repetir no app instalado: no `tauri dev`, a notificação pode sair com o nome de outro programa
 
 ### 11. Extensões, agentes e automações: a planejar
@@ -440,7 +440,7 @@ Central de notificações:
 | Arquivo | Papel |
 |---|---|
 | `src/core/notices.ts` | A central: compara os avisos ativos e decide som e notificação |
-| `src/core/runNotices.ts` | Avisos de download e da resposta, pronta ou com erro, tirados da última mensagem enviada |
+| `src/core/runNotice.ts` | Aviso da resposta à última mensagem: pronta, com erro ou só com um download |
 | `src/components/Notifications.tsx` | Junta todos os avisos, com as configurações e o foco |
 | `src/core/notifications.ts` | Envia a notificação e escuta o clique |
 | `src-tauri/src/alert.rs` | Toca o som dos avisos, respeitando o "Não incomodar" |

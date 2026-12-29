@@ -43,7 +43,7 @@ import {
 } from "@/core/conversations";
 import i18n from "@/core/i18n";
 import { openKV, type KV } from "@/core/platform";
-import type { Run } from "@/core/runNotices";
+import type { Run } from "@/core/runNotice";
 
 const chatConnection = createChatConnection(`${API_BASE_URL}chat`, () =>
   i18n.t("chat.unknownError"),

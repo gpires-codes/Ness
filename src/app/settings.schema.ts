@@ -113,22 +113,6 @@ export const settingsSchema: SettingsSchema = defineSettings({
           default: true,
           platforms: ["desktop"],
         },
-        {
-          key: "downloadSound",
-          type: "sound",
-          label: "settings.downloadSound.label",
-          description: "settings.downloadSound.description",
-          tone: "notification",
-          default: WINDOWS_SOUND,
-          platforms: ["desktop"],
-        },
-        {
-          key: "downloadNotification",
-          type: "toggle",
-          label: "settings.downloadNotification.label",
-          default: true,
-          platforms: ["desktop"],
-        },
         // Desligado: a ilha já mostra a resposta, e um som a cada uma cansa.
         {
           key: "replySound",

@@ -8,14 +8,13 @@ import { confirmationNotice } from "@/core/actions";
 import { isIslandOpen } from "@/core/island";
 import {
   createNoticeCenter,
-  isAlertOn,
   type AlertSettings,
   type NoticeKind,
   type NoticeSettings,
 } from "@/core/notices";
 import { notify, onNotificationClick } from "@/core/notifications";
 import { reminderNotice } from "@/core/reminders";
-import { runNotices } from "@/core/runNotices";
+import { runNotice } from "@/core/runNotice";
 import { useSettings } from "@/core/settings/SettingsProvider";
 import { showCurrentWindow } from "@/core/shell/showCurrentWindow";
 import { isSoundPlaying, playSound, stopSound } from "@/core/sounds";
@@ -31,7 +30,6 @@ function useAlertSettings(): NoticeSettings {
     return {
       reminder: read("reminder"),
       permission: read("permission"),
-      download: read("download"),
       reply: read("reply"),
     };
   }, [values]);
@@ -60,12 +58,11 @@ export function Notifications() {
     }),
   );
 
-  const replyAlerts = isAlertOn(settings.reply);
   const notices = useMemo(() => {
     const conversation = [
-      ...(confirmation ? [confirmationNotice(confirmation, t)] : []),
-      ...(run ? runNotices(run, replyAlerts, t) : []),
-    ];
+      confirmation && confirmationNotice(confirmation, t),
+      run && runNotice(run, t),
+    ].filter((notice) => notice !== null);
     return [
       ...due.map((reminder) => reminderNotice(reminder, now, t)),
       // O Windows guarda as notificações, e a conversa anônima não fica em
@@ -74,7 +71,7 @@ export function Notifications() {
         isAnonymous ? { ...notice, text: t("chat.anonymous") } : notice,
       ),
     ];
-  }, [due, now, confirmation, run, replyAlerts, isAnonymous, t]);
+  }, [due, now, confirmation, run, isAnonymous, t]);
 
   useEffect(() => {
     center.update(notices, settings, t);

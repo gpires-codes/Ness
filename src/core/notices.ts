@@ -18,7 +18,7 @@ interface NoticeContent {
 
 export type Notice = NoticeContent &
   (
-    | { kind: "reminder" | "download" | "reply"; source: string }
+    | { kind: "reminder" | "reply"; source: string }
     /** Só da própria Ness: outra origem poderia imitar um pedido de verdade. */
     | { kind: "permission"; source: typeof NESS_SOURCE }
   );
@@ -32,11 +32,6 @@ export interface AlertSettings {
 }
 
 export type NoticeSettings = Record<NoticeKind, AlertSettings>;
-
-/** Se este tipo de aviso está ligado, de um jeito ou de outro. */
-export function isAlertOn({ sound, notification }: AlertSettings): boolean {
-  return sound !== NO_SOUND || notification;
-}
 
 /** Para onde a pessoa está olhando. */
 export interface Focus {
@@ -87,13 +82,6 @@ function groupNews(news: Notice[]): Notice[][] {
     ...(reminders.length > 0 ? [reminders] : []),
     ...others.map((notice) => [notice]),
   ];
-}
-
-/** A resposta já conta como foi o download: os dois juntos avisariam em dobro. */
-function withoutRepeated(news: Notice[], settings: NoticeSettings): Notice[] {
-  const replied = news.some(({ kind }) => kind === "reply");
-  if (!replied || !isAlertOn(settings.reply)) return news;
-  return news.filter(({ kind }) => kind !== "download");
 }
 
 function describeGroup(group: Notice[], t: TFunction): SystemNotification {
@@ -182,7 +170,7 @@ export function createNoticeCenter(system: NoticeSystem): NoticeCenter {
       active = new Set(notices.map(({ id }) => id));
       const news = notices.filter(({ id }) => !previous.has(id));
       if ([...previous].some((id) => !active.has(id))) enqueue(stopAnswered);
-      for (const group of groupNews(withoutRepeated(news, settings))) {
+      for (const group of groupNews(news)) {
         enqueue(() => raise(group, settings[group[0].kind], t));
       }
     },
