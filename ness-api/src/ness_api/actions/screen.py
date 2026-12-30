@@ -11,7 +11,7 @@ import time
 from collections.abc import Callable
 from contextvars import ContextVar
 from ctypes import WINFUNCTYPE, byref, c_void_p, wintypes
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -30,6 +30,7 @@ _NAME_LENGTH = 100
 _VALUE_LENGTH = 300
 _DOCUMENT_LENGTH = 3000
 MAX_TYPED = 5000
+_BUSY_SECONDS = 4
 
 # Mexer mais que isto, em pixels, é a pessoa querendo o computador de volta.
 _MOUSE_MOVE = 40
@@ -91,6 +92,8 @@ class Task:
 
     window: Window | None = None
     items: dict[int, Item] = field(default_factory=dict)
+    # O texto que sobrou de células que saíram da lista.
+    texts: list[Item] = field(default_factory=list)
     # Um item continua com o mesmo número enquanto não mudar.
     numbers: dict[tuple[Any, ...], int] = field(default_factory=dict)
     cursor: tuple[int, int] | None = None
@@ -167,7 +170,9 @@ def _find_item(task: Task, number: int, name: str) -> Item:
     if number == 0 and task is _owner:
         # Um site pode ter um botão que, para o Windows, é só um texto.
         texts = [
-            i for i in _held if i.kind == "text" and _words(i.name) == _words(name)
+            i
+            for i in [*_held, *task.texts]
+            if i.kind == "text" and _words(i.name) == _words(name)
         ]
         if not name.strip() or len(texts) != 1:
             raise NotDone(f"{len(texts)} texts are {name!r}. Choose a numbered item.")
@@ -329,6 +334,19 @@ def _without_toolbar(items: list[Item]) -> list[Item]:
     return kept
 
 
+def _read_patiently(task: Task, window: Window, everything: bool) -> list[Item]:
+    """No meio de uma troca de página, um programa pode não responder por um instante."""
+    deadline = time.monotonic() + _BUSY_SECONDS
+    while True:
+        try:
+            return _read(window, everything)
+        except Gone:
+            is_open = any(w.handle == window.handle for w in windows.open_windows())
+            if task.is_stopped or not is_open or time.monotonic() > deadline:
+                raise
+        time.sleep(0.3)
+
+
 def _signature(items: list[Item]) -> list[tuple[Any, ...]]:
     return [(item.id, item.name, item.value, *item.states) for item in items]
 
@@ -353,7 +371,7 @@ def _read_when_still(task: Task, window: Window, everything: bool) -> list[Item]
     waits_page = window.handle not in task.ready and _class_name(
         window.handle
     ).startswith("Chrome_WidgetWin")
-    items = _read(window, everything)
+    items = _read_patiently(task, window, everything)
     start = time.monotonic()
     deadline = start + (3 if waits_page else 1.5)
     is_shown_again = False
@@ -370,7 +388,11 @@ def _read_when_still(task: Task, window: Window, everything: bool) -> list[Item]
                 deadline += 2
             uia.wake(window.handle)  # a página pode ter acabado de abrir
         time.sleep(0.25)
-        newer = _read(window, everything)
+        try:
+            newer = _read_patiently(task, window, everything)
+        except Gone:
+            uia.forget(items)
+            raise
         is_still = _signature(newer) == _signature(items)
         uia.forget(items)
         items = newer
@@ -394,45 +416,101 @@ def _line(number: int, item: Item) -> str:
     return f"{line} ({', '.join(states)})" if states else line
 
 
+def _without_repeats(items: list[Item]) -> list[Item]:
+    """Um site põe os botões dentro de células e linhas com o nome deles. No Spotify,
+    isso era boa parte da lista. Fica o de dentro, que é o que recebe o clique; do de
+    fora, só o texto que sobra, como a duração de uma música."""
+    kept = []
+    for position, outer in enumerate(items):
+        if outer.kind not in ("cell", "item") or outer.is_editable or not outer.name:
+            kept.append(outer)
+            continue
+        left, top, right, bottom = outer.box
+        names = []
+        # Na ordem de leitura, o que está dentro dele vem logo depois.
+        for inner in items[position + 1 :]:
+            if not (
+                left <= inner.box[0]
+                and top <= inner.box[1]
+                and inner.box[2] <= right
+                and inner.box[3] <= bottom
+            ):
+                break
+            # Uma linha com botões dentro ainda pode ser o que se quer clicar; uma
+            # célula, não.
+            if inner.name and (outer.kind == "cell" or inner.name == outer.name):
+                names.append(re.escape(inner.name))
+        rest = outer.name
+        # O mais longo antes: "Tocar Aquarela" também tem "Aquarela".
+        for name in sorted(names, key=len, reverse=True):
+            rest = re.sub(rf"(?<!\w){name}(?!\w)", " ", rest, count=1)
+        if rest == outer.name:
+            kept.append(outer)
+        elif _words(rest):
+            kept.append(replace(outer, kind="text", name=" ".join(rest.split())))
+    return kept
+
+
 def _list(task: Task, items: list[Item], words: str) -> str:
     """O texto para o modelo. Guarda na tarefa só o que ele ficou sabendo."""
     wanted = _words(words)
-    lines: list[str] = []
+    entries: list[tuple[str, int, Item]] = []
     last = ""
-    is_cut = False
-    length = 0
-    for item in items:
-        if item.kind == "area":
-            continue
-        if wanted and not all(
-            word in simplify(f"{item.name} {item.value}") for word in wanted
-        ):
-            continue
+    matching = [
+        item
+        for item in items
+        if item.kind != "area"
+        and all(word in simplify(f"{item.name} {item.value}") for word in wanted)
+    ]
+    known = {id(item) for item in matching}
+    for item in _without_repeats(matching):
+        number = 0
         if item.kind == "text":
             # O texto de um botão vem de novo, dentro dele.
-            line = item.name if item.name and item.name != last else ""
+            line = item.name if item.name != last else ""
         elif item.name or item.is_editable:
             key = (item.id, item.kind, item.name)
             number = task.numbers.setdefault(key, len(task.numbers) + 1)
             line = _line(number, item)
             if item.kind == "document" and not _is_page(item, items):
                 line += f"\n{uia.document_text(item, _DOCUMENT_LENGTH)}".rstrip()
-            task.items[number] = item
         else:
             continue  # sem nome, ninguém saberia o que ele faz
-        if not line:
-            continue
-        length += len(line) + 1
-        if length > MAX_LENGTH:
-            is_cut = True
-            break
-        last = item.name
-        lines.append(line)
-    if not lines:
-        lines.append("(nothing found)" if wanted else "(this program shows no items)")
-    if is_cut:
-        lines.append("(cut: use see_window with words to find the rest)")
+        if line:
+            last = item.name
+            entries.append((line, number, item))
+    if not entries:
+        return "(nothing found)" if wanted else "(this program shows no items)"
+
+    start, end = _cut([len(line) + 1 for line, _, _ in entries])
+    lines = [line for line, _, _ in entries]
+    if start < end:
+        lines[start:end] = [
+            f"({end - start} lines left out here: use see_window with words to find them)"
+        ]
+    for _, number, item in entries[:start] + entries[end:]:
+        if number:
+            task.items[number] = item
+        elif id(item) not in known:
+            task.texts.append(item)
     return "\n".join(lines)
+
+
+def _cut(lengths: list[int]) -> tuple[int, int]:
+    """Onde começa e termina o que não cabe. Sai do meio: no fim costumam ficar os
+    controles, como os de tocar e pausar."""
+    if sum(lengths) <= MAX_LENGTH:
+        return 0, 0
+    start, end = 0, len(lengths)
+    room = MAX_LENGTH * 2 // 3
+    while lengths[start] <= room:
+        room -= lengths[start]
+        start += 1
+    room = MAX_LENGTH // 3
+    while end > start and lengths[end - 1] <= room:
+        end -= 1
+        room -= lengths[end]
+    return start, end
 
 
 def _is_page(document: Item, items: list[Item]) -> bool:
@@ -452,7 +530,7 @@ def _show(task: Task, words: str = "") -> str:
     _held[:] = items
     _owner = task
     # Os números antigos ainda valem só para o que continua na lista.
-    task.items = {}
+    task.items, task.texts = {}, []
     title = windows._title(task.window.handle) or task.window.title
     program = _program_name(task.window)
     # Sempre todos: as regras de escrever precisam saber onde fica a página.
@@ -528,7 +606,7 @@ def _act(task: Task, act: Callable[[], None]) -> str:
     try:
         return f"{note}\n{_show(task)}"
     except Gone:
-        return f"{note} The window stopped answering."
+        return f"{note} The window did not answer. Use see_window to check it."
 
 
 def _click(task: Task, item: Item, double: bool) -> None:

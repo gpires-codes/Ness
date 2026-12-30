@@ -2,6 +2,7 @@
 de verdade."""
 
 import asyncio
+import re
 import sys
 from ctypes import c_void_p
 from types import SimpleNamespace
@@ -129,11 +130,87 @@ def test_words_find_only_some_items(fake):
     assert "Ação" in text and "Outro" not in text
 
 
-def test_a_long_list_is_cut_and_says_so(fake):
+def test_what_only_repeats_its_buttons_is_left_out(fake):
+    def row(top, *items):
+        return [
+            make_item(k, n, (left, top, right, top + 9)) for k, n, left, right in items
+        ]
+
+    text = see(
+        fake,
+        *row(
+            10,
+            ("cell", "Tocar Aquarela Aquarela, Toquinho Letra", 0, 90),
+            ("cell", "Aquarela", 0, 90),
+            ("button", "Tocar Aquarela", 0, 20),
+            ("link", "Aquarela", 20, 40),
+            ("link", "Toquinho", 40, 60),
+            ("cell", "3:12", 60, 80),
+        ),
+        *row(30, ("item", "Ana", 0, 90), ("link", "Ana", 0, 20)),
+        # Uma conversa: a linha é que abre, e o botão dentro dela é outra coisa.
+        *row(50, ("item", "Bia Oi Menu", 0, 90), ("button", "Menu", 80, 90)),
+        # O de fora não some por causa de outro que só tem o mesmo nome.
+        *row(70, ("cell", "Total", 0, 40), ("button", "Total", 50, 90)),
+    )
+    assert [re.sub(r"^\[\d+\] ", "", line) for line in text.splitlines()[1:]] == [
+        ", Letra",
+        "button Tocar Aquarela",
+        "link Aquarela",
+        "link Toquinho",
+        "cell 3:12",
+        "link Ana",
+        "item Bia Oi Menu",
+        "button Menu",
+        "cell Total",
+        "button Total",
+    ]
+    assert screen.click_risk({"item": 0, "name": "Letra"}) == "medium"
+    text = see(fake, *fake.items, words="aquarela toquinho")
+    assert text.endswith("] cell Tocar Aquarela Aquarela, Toquinho Letra")
+
+
+def test_a_window_that_is_changing_is_read_again(fake, monkeypatch):
+    answers = [Gone("busy"), Gone("busy")]
+
+    def read(*_):
+        if answers:
+            raise answers.pop()
+        return list(fake.items)
+
+    see(fake, make_item("button", "Tocar"))
+    monkeypatch.setattr(uia, "read_window", read)
+    result = asyncio.run(screen.click_item(1, "Tocar"))
+    assert result.status and "button Tocar" in result.content
+
+
+def test_a_window_that_never_answers_does_not_hold_the_reply(fake, monkeypatch):
+    def read(*_):
+        raise Gone("busy")
+
+    see(fake, make_item("button", "Tocar"))
+    clock = iter(range(1000))
+    monkeypatch.setattr(screen.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(uia, "read_window", read)
+    result = asyncio.run(screen.click_item(1, "Tocar"))
+    assert result.status and "did not answer. Use see_window" in result.content
+    assert next(clock) < 20
+
+
+def test_a_long_list_loses_the_middle_and_says_so(fake):
     items = [make_item("button", f"Botão {'a' * 80} {i}") for i in range(300)]
-    text = see(fake, *items)
+    text = see(fake, *items, make_item("button", "Pausar"))
     assert len(text) < screen.MAX_LENGTH + 200
-    assert text.endswith("(cut: use see_window with words to find the rest)")
+    assert re.search(r"\n\(\d+ lines left out here: use see_window with words", text)
+    assert "a 0\n" in text and text.endswith("[301] button Pausar")
+    assert screen.click_risk({"item": 301, "name": "Pausar"}) == "medium"
+    with pytest.raises(NotDone):  # o modelo não viu este
+        screen.click_risk({"item": 150, "name": items[149].name})
+
+
+def test_one_enormous_item_is_left_out(fake):
+    text = see(fake, make_item("text", "a" * 20_000), make_item("button", "Pausar"))
+    assert "(1 lines left out" in text and "button Pausar" in text
 
 
 @pytest.mark.parametrize(

@@ -546,10 +546,15 @@ Decidido durante a parte:
 - O nome no pedido é o que o programa declara, e não o título, que um site pode escolher.
 - O Chrome e os programas feitos com ele só montam a lista da página com dois sinais: a mensagem `WM_GETOBJECT` com o objeto 1, para a janela da página, e a leitura de um nome (`uia.wake`). Coberto por outra janela, o Chrome não cria a página e às vezes não percebe que veio para a frente; aí a janela é minimizada e restaurada, uma vez.
 - Alguns editores feitos por sites não aparecem na lista.
+- No primeiro teste do usuário (Calculadora e Spotify), nenhum clique foi recusado. No Spotify, a lista foi cortada várias vezes e a janela deixou de responder em 2 passos. Desde então:
+  - células que só repetem os botões de dentro saem da lista, e fica só o texto que sobra;
+  - o que não couber sai do **meio** da lista, porque no fim costumam ficar os controles, como os de tocar e pausar;
+  - se a janela não responder logo depois de um clique, a leitura tenta de novo por até 4 s. O clique não se repete.
 
 **E2, somar a imagem: possibilidade futura**
 - Não é trocar um jeito pelo outro. A lista continua sendo usada sempre que existir: é mais precisa e só manda texto.
 - A imagem entraria só quando a lista não servir, como em jogos, programas de desenho ou botões sem nome. Assim, a captura da tela só vai para o provedor quando for preciso. O usuário precisa aprovar esse envio antes.
+- Se for feita: desligada por padrão, com uma opção nas Configurações, só a janela em uso e um aviso no chat a cada imagem enviada.
 - Decidir pelo `screen_log.txt`: se o item não estava na lista, a imagem ajuda. Se estava, e o modelo escolheu mal, a imagem não resolve; testar antes um modelo melhor, a começar pelo Haiku 5.5.
 
 **Haiku 5.5:** entrou no lugar do 4.5, por um décimo do preço (US$ 0,10 e US$ 0,50 por milhão de tokens). Ele pensa antes de responder, e o esforço está no mínimo (`low`). Quem usava o 4.5 passa para ele sozinho.
