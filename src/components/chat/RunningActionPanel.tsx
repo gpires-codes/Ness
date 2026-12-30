@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   actionIcon,
   describeRunningAction,
+  isControlling,
   type RunningAction,
 } from "@/core/actions";
 import { cn } from "@/lib/utils";
@@ -25,12 +26,24 @@ export function RunningActionPanel({
   return (
     <section
       aria-label={title}
-      className="glass relative mb-3 flex items-center gap-3 overflow-hidden rounded-lg p-3 text-sm"
+      className="glass relative mb-3 flex shrink-0 items-center gap-3 overflow-hidden rounded-lg p-3 text-sm"
     >
       {icon && <ActionIcon name={icon} />}
       <div className="min-w-0 flex-1">
         <h2 className="font-medium tabular-nums">{title}</h2>
-        {text && <p className="truncate text-muted-foreground">{text}</p>}
+        {text && (
+          <p
+            className={cn(
+              "text-muted-foreground",
+              // O aviso do mouse vem na última linha, e não pode ser cortado.
+              isControlling(action)
+                ? "line-clamp-3 break-words whitespace-pre-line"
+                : "truncate",
+            )}
+          >
+            {text}
+          </p>
+        )}
       </div>
       <Button size="sm" variant="outline" onClick={onStop}>
         {t("chat.stop")}

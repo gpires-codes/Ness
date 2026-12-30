@@ -3,6 +3,7 @@ import {
   Download,
   FileText,
   Globe,
+  MousePointerClick,
   Rocket,
   Volume2,
 } from "lucide-react";
@@ -16,6 +17,7 @@ const ICONS = {
   app: Rocket,
   window: AppWindow,
   sound: Volume2,
+  control: MousePointerClick,
 };
 
 /** Ícone de uma ação em andamento, na ilha e na janela do app. */

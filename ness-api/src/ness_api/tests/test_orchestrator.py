@@ -225,6 +225,70 @@ def test_the_risk_and_the_autonomy_decide_if_it_asks(risk, autonomy, asks):
         assert events[0].high_risk is (risk == "high")
 
 
+@pytest.mark.parametrize(
+    ("autonomy", "asked"),
+    [
+        ("ask", ["word", "word", "chrome", "word", "word"]),
+        # Uma vez por programa. O que pode não ter volta sempre pergunta.
+        ("balanced", ["word", "chrome", "word"]),
+        ("autonomous", ["word"]),
+    ],
+)
+def test_controlling_a_program_asks_once_in_a_reply(autonomy, asked):
+    action = make_action(exec_final, risk=lambda parameters: parameters["risk"])
+    action.program = lambda parameters: parameters["program"]
+    calls = [
+        call(id=str(number), program=program, risk=risk)
+        for number, (program, risk) in enumerate(
+            [
+                ("word", "medium"),
+                ("word", "medium"),
+                ("chrome", "medium"),
+                ("word", "high"),
+                ("word", "medium"),
+            ]
+        )
+    ]
+    orch = Orchestrator(
+        FakeBrain(reply("", *calls)),
+        {"act": action},
+        Confirmations(),
+        autonomy=autonomy,
+    )
+    events = run_answering(orch, approved=True)
+    requests = [event for event in events if isinstance(event, NeedsConfirmation)]
+    assert [event.program for event in requests] == asked
+    for event in requests:
+        assert event.whole_task is (autonomy == "balanced" and not event.high_risk)
+    assert kinds(events).count("ActionFinished") == 5
+
+
+def test_a_denied_program_asks_again():
+    action = make_action(exec_must_not_run, risk="medium")
+    action.program = lambda _parameters: "word"
+    calls = [call(id="1"), call(id="2")]
+    brain = FakeBrain(reply("", *calls), reply("ok, não faço"))
+    orch = Orchestrator(brain, {"act": action}, Confirmations(), autonomy="balanced")
+    events = run_answering(orch, approved=False)
+    assert kinds(events).count("NeedsConfirmation") == 2
+
+
+def test_an_action_that_already_knows_it_will_fail_does_not_ask():
+    def risk(_parameters):
+        raise ValueError("There is no item 3 now.")
+
+    brain = FakeBrain(reply("", call()), reply("ok"))
+    orch = Orchestrator(
+        brain,
+        {"act": make_action(exec_must_not_run, risk=risk)},
+        Confirmations(),
+        autonomy="ask",
+    )
+    events = run_answering(orch, approved=True)
+    assert "NeedsConfirmation" not in kinds(events)
+    assert "There is no item 3 now." in str(brain.calls[1][-1])
+
+
 def test_the_risk_may_depend_on_the_parameters():
     action = make_action(
         exec_final, risk=lambda parameters: "medium" if parameters else "low"
@@ -279,9 +343,7 @@ def test_the_number_of_files_is_only_said_when_it_is_the_reason():
 def test_an_action_that_does_not_say_its_risk_always_asks():
     action = Action(name="act", parameters_schema=SCHEMA, executor=exec_must_not_run)
     brain = FakeBrain(reply("", call()), reply("ok, não faço"))
-    orch = Orchestrator(
-        brain, {"act": action}, Confirmations(), autonomy="autonomous"
-    )
+    orch = Orchestrator(brain, {"act": action}, Confirmations(), autonomy="autonomous")
     events = run_answering(orch, approved=False)
     assert kinds(events)[0] == "NeedsConfirmation"
 
@@ -416,7 +478,9 @@ def test_a_cancelled_conversation_drops_its_confirmation():
     async def scenario():
         confirmations = Confirmations()
         action = make_action(exec_must_not_run, risk="high")
-        orch = Orchestrator(FakeBrain(reply("", call())), {"act": action}, confirmations)
+        orch = Orchestrator(
+            FakeBrain(reply("", call())), {"act": action}, confirmations
+        )
         asked = asyncio.Event()
         ids = []
 
@@ -526,7 +590,9 @@ def test_a_cancelled_conversation_stops_its_action():
             finally:
                 state.append("stopped")
 
-        orch = Orchestrator(FakeBrain(reply("", call())), {"act": make_action(executor)})
+        orch = Orchestrator(
+            FakeBrain(reply("", call())), {"act": make_action(executor)}
+        )
 
         async def consume():
             async for _ in orch.handle([USER]):

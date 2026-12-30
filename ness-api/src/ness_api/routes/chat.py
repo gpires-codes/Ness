@@ -9,6 +9,7 @@ from keyring.errors import KeyringError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from starlette.responses import StreamingResponse
 
+from ness_api.actions import screen_control
 from ness_api.actions.permission import parse_autonomy
 from ness_api.actions.registry import ACTIONS
 from ness_api.brain.base import ActionCall, action_result, past_actions
@@ -282,6 +283,9 @@ async def stream_chat(request: ChatRequest):
     async def events() -> AsyncIterator[str]:
         # Aqui dentro: vale só para esta resposta e para as ações dela.
         use_search(request.forwarded_props.get("search"), model_id.partition(":")[0])
+        # Uma conversa anônima não deixa nada em arquivo.
+        is_saved = request.forwarded_props.get("anonymous") is False
+        screen_control.start_task(is_saved)
         yield _sse({"type": "RUN_STARTED", **run})
         message_id: str | None = None
 
@@ -311,6 +315,7 @@ async def stream_chat(request: ChatRequest):
                 message_id = None
 
             if isinstance(event, NeedsConfirmation):
+                screen_control.expect_mouse()
                 yield _sse(
                     {
                         "type": "CUSTOM",
@@ -323,6 +328,8 @@ async def stream_chat(request: ChatRequest):
                             "isLocal": event.is_local,
                             "manyFiles": event.many_files,
                             "highRisk": event.high_risk,
+                            "program": event.program,
+                            "wholeTask": event.whole_task,
                         },
                     }
                 )

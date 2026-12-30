@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
+  CONTROLLING,
   describeConfirmation,
   describePastAction,
   describeRunningAction,
@@ -113,6 +114,47 @@ describe("an action that does more than one thing", () => {
       title: "Mudar janela?",
       text: "explode",
     });
+  });
+});
+
+describe("using another program", () => {
+  const click = {
+    id: "1",
+    name: "click_item",
+    parameters: { item: 12, name: "Enviar" },
+    program: "chrome",
+  };
+
+  it("asks once for the whole request", () => {
+    expect(describeConfirmation({ ...click, wholeTask: true }, i18n.t)).toEqual(
+      {
+        title: "Usar chrome?",
+        text: expect.stringMatching(
+          /em chrome até terminar.+\n\nPrimeiro passo:\n\nEnviar$/,
+        ) as string,
+      },
+    );
+  });
+
+  it("warns about a step that may not have a way back", () => {
+    const { title, text } = describeConfirmation(
+      { ...click, highRisk: true },
+      i18n.t,
+    );
+    expect(title).toBe("Clicar?");
+    expect(text).toMatch(/^Este passo, em chrome, pode enviar.+\n\nEnviar$/);
+  });
+
+  it("says that Ness is in control, and how to stop it", () => {
+    const step = { ...click, progress: null };
+    expect(describeRunningAction(step, i18n.t)).toEqual({
+      title: "A Ness está no controle",
+      summary: "A Ness está no controle",
+      text: "Clicar (Enviar)\nMexa no mouse para interromper.",
+    });
+    expect(describeRunningAction(CONTROLLING, i18n.t).text).toBe(
+      "Mexa no mouse para interromper.",
+    );
   });
 });
 

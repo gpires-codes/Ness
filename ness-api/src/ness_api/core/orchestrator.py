@@ -99,6 +99,8 @@ class Orchestrator:
         # Arquivos em que a resposta já mexeu desde a última permissão. Sem somar, um
         # por vez passaria do limite sem perguntar.
         self._changes = 0
+        # Programas que a pessoa deixou controlar nesta resposta.
+        self._programs: set[str] = set()
 
     async def handle(self, messages: list[dict[str, Any]]) -> AsyncIterator[CoreEvent]:
         history = list(messages)
@@ -181,6 +183,7 @@ class Orchestrator:
         # Antes da permissão: ninguém precisa aprovar um pedido que não funciona.
         try:
             parameters = action.parse(call.parameters)
+            risk = action.risk_of(parameters)
         except ValueError as error:
             reply(str(error), ok=False)
             yield finished(ok=False, error=str(error))
@@ -193,14 +196,20 @@ class Orchestrator:
                 # Um site também pode ter um link para o roteador.
                 is_local = is_local_address(url)
                 may_leak = self.has_private and url.rstrip("/") not in self.addresses
-        risk = action.risk_of(parameters)
+        program = action.program(parameters) if action.program else None
         changes = action.changes(parameters) if action.changes else 0
         many_files = None
         if risk == "low" and changes and self._changes + changes > MANY_CHANGES:
             if not needs_permission(risk, self.autonomy):
                 many_files = self._changes + changes
             risk = "medium"
-        if may_leak or is_local or needs_permission(risk, self.autonomy):
+        whole_task = (
+            program is not None and risk == "medium" and self.autonomy == "balanced"
+        )
+        asks = needs_permission(risk, self.autonomy) and not (
+            whole_task and program in self._programs
+        )
+        if may_leak or is_local or asks:
             approved = False
             if self.confirmations is not None:
                 with self.confirmations.request() as (confirmation_id, answer):
@@ -212,6 +221,8 @@ class Orchestrator:
                         is_local,
                         many_files,
                         risk == "high",
+                        program,
+                        whole_task,
                     )
                     approved = await answer
             if not approved:
@@ -219,6 +230,8 @@ class Orchestrator:
                 yield finished(ok=False, denied=True)
                 return
             self._changes = 0
+            if whole_task and program is not None:
+                self._programs.add(program)
         else:
             self._changes += changes
 

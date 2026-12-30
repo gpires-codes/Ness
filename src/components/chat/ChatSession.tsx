@@ -27,7 +27,9 @@ import {
 } from "@/core/chat";
 import {
   confirmationSchema,
+  CONTROLLING,
   describePastAction,
+  isControlling,
   runningActionSchema,
   type Confirmation,
   type RunningAction,
@@ -158,6 +160,8 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
   const [runningAction, setRunningAction] = useState<RunningAction | null>(
     null,
   );
+  /** Usou outro programa nesta resposta, e ainda pode dar mais um passo. */
+  const [controlling, setControlling] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const preferencesRef = useRef<KV | null>(null);
   const modelsRequestRef = useRef<Promise<string> | null>(null);
@@ -175,18 +179,23 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
         else console.error("Invalid confirmation event", result.error);
       } else if (type === RUNNING_ACTION_EVENT) {
         const result = runningActionSchema.safeParse(data);
-        if (result.success) setRunningAction(result.data);
-        else console.error("Invalid action event", result.error);
+        if (result.success) {
+          setRunningAction(result.data);
+          if (isControlling(result.data)) setControlling(true);
+        } else console.error("Invalid action event", result.error);
       }
     },
     onChunk: (chunk) => {
       if (chunk.type === "TOOL_CALL_RESULT") setRunningAction(null);
+      // Começou a responder: os passos acabaram, ou voltam com o próximo.
+      if (chunk.type === "TEXT_MESSAGE_START") setControlling(false);
     },
   });
   const isLoading = chat.isLoading || outgoing !== null;
   // Os dois só existem enquanto a resposta que os criou está aberta.
   const pendingConfirmation = chat.isLoading ? confirmation : null;
-  const currentAction = chat.isLoading ? runningAction : null;
+  const nextStep = controlling && !pendingConfirmation ? CONTROLLING : null;
+  const currentAction = chat.isLoading ? (runningAction ?? nextStep) : null;
 
   /**
    * Carrega uma vez só e devolve o modelo escolhido, ou "" se falhar; nesse
@@ -319,13 +328,19 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     }
     setConfirmation(null);
     setRunningAction(null);
+    setControlling(false);
     setListError(null);
     changedRef.current = true;
     const current = { start: chat.messages.length, isOver: false };
     setSent(current);
     try {
       await chat.sendMessage(content, {
-        body: { model: selectedModel, autonomy, search },
+        body: {
+          model: selectedModel,
+          autonomy,
+          search,
+          anonymous: conversation.anonymous,
+        },
       });
     } finally {
       // Se foi parada ou a conversa é outra, não há mais o que avisar.

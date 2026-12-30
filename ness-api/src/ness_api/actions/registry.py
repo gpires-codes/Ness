@@ -29,6 +29,7 @@ class Action:
         reads_private: bool = False,
         changes: Callable[[dict[str, Any]], int] | None = None,
         gives_addresses: bool = False,
+        program: Callable[[dict[str, Any]], str] | None = None,
     ):
         """O risco e o nível de autonomia decidem se a Ness pede permissão. O padrão
         é o maior: uma ação que esqueça de dizer o seu sempre pergunta.
@@ -42,6 +43,9 @@ class Action:
         O risco pode depender dos parâmetros: substituir um arquivo é mais grave que
         mover. `changes` diz em quantos arquivos a ação mexe, para a Ness perguntar
         antes de mexer em muitos.
+
+        `program` diz qual programa a ação controla. No Equilibrado, uma permissão
+        vale para ele até o fim da resposta: ninguém aprovaria cada clique.
         """
         if location == "backend" and executor is None:
             raise ValueError("location='backend' requires an executor")
@@ -75,9 +79,11 @@ class Action:
         self.reads_private = reads_private
         self.changes = changes
         self.gives_addresses = gives_addresses
+        self.program = program
 
     def risk_of(self, parameters: dict[str, Any]) -> Risk:
-        """Com os parâmetros já conferidos por `parse`."""
+        """Com os parâmetros já conferidos por `parse`. ValueError se a ação já souber
+        que não vai funcionar."""
         return self.risk(parameters) if callable(self.risk) else self.risk
 
     def parse(self, parameters: dict[str, Any]) -> dict[str, Any]:

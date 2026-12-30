@@ -26,6 +26,10 @@ class NeedsConfirmation:
     many_files: int | None = None
     # Pergunta em qualquer nível, como abrir um arquivo que pode ser um programa.
     high_risk: bool = False
+    # O programa que a ação controla, e se a permissão vale para ele até o fim da
+    # resposta.
+    program: str | None = None
+    whole_task: bool = False
 
 
 @dataclass

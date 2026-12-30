@@ -16,6 +16,10 @@ export const confirmationSchema = z.object({
   manyFiles: z.number().nullish(),
   /** Pergunta em qualquer nível de autonomia, porque pode não ter volta. */
   highRisk: z.boolean().optional(),
+  /** O programa que a ação controla. */
+  program: z.string().nullish(),
+  /** A permissão vale para o programa até o fim da resposta. */
+  wholeTask: z.boolean().optional(),
 });
 export type Confirmation = z.infer<typeof confirmationSchema>;
 
@@ -35,6 +39,7 @@ export const actionIconNames = [
   "app",
   "window",
   "sound",
+  "control",
 ] as const;
 export type ActionIconName = (typeof actionIconNames)[number];
 
@@ -57,7 +62,25 @@ const ACTION_ICONS = new Map<string, ActionIconName>([
   ["change_window", "window"],
   ["change_volume", "sound"],
   ["control_music", "sound"],
+  ["see_window", "window"],
+  ["click_item", "control"],
+  ["type_text", "control"],
+  ["press_key", "control"],
+  ["scroll_window", "control"],
+  ["control_screen", "control"],
 ]);
+
+/** Entre um clique e outro, enquanto o modelo escolhe o próximo passo. */
+export const CONTROLLING: RunningAction = {
+  name: "control_screen",
+  parameters: {},
+  progress: null,
+};
+
+/** A Ness está usando outro programa, e mexer no mouse a interrompe. */
+export function isControlling({ name }: RunningAction): boolean {
+  return actionIcon(name) === "control";
+}
 
 /** Os parâmetros que dizem em que a ação mexeu e, depois, como ficou. */
 const ACTION_SUBJECTS = new Map([
@@ -77,6 +100,10 @@ const ACTION_SUBJECTS = new Map([
   ["change_window", ["program", "title"]],
   ["change_volume", ["level", "change"]],
   ["control_music", ["program"]],
+  ["see_window", ["program", "title", "words"]],
+  ["click_item", ["name"]],
+  ["type_text", ["name", "text"]],
+  ["press_key", ["key"]],
 ]);
 const SUBJECT_LENGTH = 200;
 
@@ -156,12 +183,16 @@ export function describeParameters(
   parameters: Record<string, unknown>,
   t: TFunction,
 ): string {
-  const entries = Object.entries(parameters);
+  // O número de um item da tela só serve ao modelo; o nome dele vem junto.
+  const entries = Object.entries(parameters).filter(([key]) => key !== "item");
   const label = (key: string) =>
     revealInvisible(t(`parameters.${key}`, { defaultValue: key }));
   const show = (value: unknown, key?: string) => {
     if (typeof value === "boolean") return t(`parameters.${value}`);
-    if (key === "command" && typeof value === "string") {
+    if (
+      (key === "command" || key === "direction") &&
+      typeof value === "string"
+    ) {
       return revealInvisible(t(`commands.${value}`, { defaultValue: value }));
     }
     return revealInvisible(
@@ -189,23 +220,37 @@ export function describeParameters(
 }
 
 export function describeConfirmation(
-  { name, parameters, mayLeak, isLocal, manyFiles, highRisk }: Confirmation,
+  {
+    name,
+    parameters,
+    mayLeak,
+    isLocal,
+    manyFiles,
+    highRisk,
+    program: controlled,
+    wholeTask,
+  }: Confirmation,
   t: TFunction,
 ): { title: string; text: string } {
+  // Fora do `t`, que não mostra os caracteres invisíveis.
+  const program = controlled ? revealInvisible(controlled) : "";
   const text = [
     // Antes do endereço, que pode ser comprido e esconder o aviso.
     mayLeak && `${t("confirmation.mayLeak")}\n`,
     isLocal && `${t("confirmation.isLocal")}\n`,
     manyFiles && `${t("confirmation.manyFiles", { total: manyFiles })}\n`,
     highRisk && name === "open_file" && `${t("confirmation.mayRunProgram")}\n`,
+    highRisk && program && `${t("confirmation.isFinal", { program })}\n`,
+    wholeTask && program && `${t("confirmation.wholeTask", { program })}\n`,
     describeParameters(parameters, t),
   ]
     .filter(Boolean)
     .join("\n");
   return {
-    title: t("confirmation.title", {
-      action: actionLabel(name, parameters, t),
-    }),
+    title:
+      wholeTask && program
+        ? t("confirmation.useProgram", { program })
+        : t("confirmation.title", { action: actionLabel(name, parameters, t) }),
     text,
   };
 }
@@ -227,6 +272,12 @@ export function describeRunningAction(
   t: TFunction,
 ): { title: string; summary: string; text: string } {
   const label = actionLabel(name, parameters, t);
+  if (isControlling({ name, parameters, progress })) {
+    const title = t("actions.control_screen");
+    const step = describePastAction(name, parameters, t);
+    const lines = [step === title ? "" : step, t("chat.moveMouse")];
+    return { title, summary: title, text: lines.filter(Boolean).join("\n") };
+  }
   const percent = progress === null ? null : `${Math.floor(progress * 100)}%`;
   return {
     title: percent ? `${label} · ${percent}` : `${label}…`,

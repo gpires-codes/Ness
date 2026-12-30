@@ -21,7 +21,8 @@
       "failed": "{{action}}: falhou.",
       "unavailable": "{{action}}: ainda não disponível."
     },
-    "unknownError": "Não foi possível enviar a mensagem."
+    "unknownError": "Não foi possível enviar a mensagem.",
+    "moveMouse": "Mexa no mouse para interromper."
   },
   "conversations": {
     "title": "Conversas",
@@ -41,7 +42,10 @@
     "isLocal": "Este endereço é da sua rede ou do seu computador, e não da internet.",
     "manyFiles": "São muitos arquivos: {{total}} nesta resposta.",
     "mayLeak": "Confira o endereço: a Ness leu um arquivo, um site ou as suas janelas nesta conversa, e ele pode levar esse conteúdo.",
-    "mayRunProgram": "Este arquivo pode executar um programa. Só permita se você confia nele."
+    "mayRunProgram": "Este arquivo pode executar um programa. Só permita se você confia nele.",
+    "useProgram": "Usar {{program}}?",
+    "wholeTask": "A Ness vai clicar e escrever em {{program}} até terminar este pedido. Para interromper, mexa no mouse.\n\nPrimeiro passo:",
+    "isFinal": "Este passo, em {{program}}, pode enviar, comprar, apagar ou instalar algo, e talvez não dê para desfazer."
   },
   "actions": {
     "open_website": "Abrir site",
@@ -76,6 +80,12 @@
     "control_music_next": "Próxima música",
     "control_music_previous": "Música anterior",
     "control_music_status": "Ver o que está tocando",
+    "see_window": "Ver janela",
+    "click_item": "Clicar",
+    "type_text": "Escrever",
+    "press_key": "Apertar tecla",
+    "scroll_window": "Rolar janela",
+    "control_screen": "A Ness está no controle",
     "create_reminder": "Criar lembrete",
     "list_reminders": "Ver lembretes",
     "cancel_reminder": "Cancelar lembrete"
@@ -101,7 +111,13 @@
     "every": "Todas",
     "level": "Volume",
     "change": "Mudança",
-    "muted": "Mudo"
+    "muted": "Mudo",
+    "text": "Texto",
+    "add": "Manter o que já está escrito",
+    "enter": "Apertar Enter no fim",
+    "double": "Clique duplo",
+    "key": "Tecla",
+    "direction": "Direção"
   },
   "commands": {
     "focus": "mostrar",
@@ -113,7 +129,9 @@
     "pause": "pausar",
     "next": "próxima",
     "previous": "anterior",
-    "status": "ver o que está tocando"
+    "status": "ver o que está tocando",
+    "down": "para baixo",
+    "up": "para cima"
   },
   "reminder": {
     "title": "Lembrete ({{when, datetime}})",
@@ -156,7 +174,7 @@
       "system": "Sistema",
       "brain": "Provedores de IA"
     },
-    "autonomyDescription": "Perguntar sempre: a Ness pede permissão antes de qualquer ação fora dela, como abrir um site ou baixar um arquivo.\nEquilibrado: ela faz o que é simples ou fácil de desfazer e pergunta no resto.\nAutônomo: ela só pergunta quando não dá para desfazer.\nO que a Ness lê, como um arquivo, é enviado ao provedor do modelo escolhido.",
+    "autonomyDescription": "Perguntar sempre: a Ness pede permissão antes de qualquer ação fora dela, como abrir um site ou baixar um arquivo.\nEquilibrado: ela faz o que é simples ou fácil de desfazer e pergunta no resto. Para clicar e escrever em outros programas, pergunta uma vez por pedido.\nAutônomo: ela só pergunta quando não dá para desfazer.\nO que a Ness lê, como um arquivo ou a janela de um programa, é enviado ao provedor do modelo escolhido.",
     "autonomy": {
       "label": "Quando pedir permissão",
       "description": "Vale a partir da próxima mensagem.",

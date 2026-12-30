@@ -37,8 +37,15 @@ def test_only_reminders_never_ask(monkeypatch):
     builtin.register_builtin_actions()
 
     parameters = {"paths": ["a"], "path": "a"}
-    risks = {name: a.risk_of(parameters) for name, a in registry.ACTIONS.items()}
-    assert risks == {
+    actions = registry.ACTIONS
+    # Clicar e escrever dependem do que está na tela: ver test_screen.
+    on_screen = {"click_item", "type_text", "press_key"}
+    assert {name for name, action in actions.items() if action.program} == on_screen
+    assert {
+        name: action.risk_of(parameters)
+        for name, action in actions.items()
+        if name not in on_screen
+    } == {
         "open_website": "low",
         "download_file": "low",
         "search_web": "low",
@@ -57,6 +64,8 @@ def test_only_reminders_never_ask(monkeypatch):
         "change_window": "low",
         "change_volume": "low",
         "control_music": "low",
+        "see_window": "low",
+        "scroll_window": "low",
         "create_reminder": "none",
         "list_reminders": "none",
         "cancel_reminder": "none",
@@ -90,6 +99,11 @@ def test_the_actions_that_could_carry_what_was_read_out(monkeypatch):
         "read_website",
         "list_windows",
         "change_window",
+        "see_window",
+        "click_item",
+        "type_text",
+        "press_key",
+        "scroll_window",
     }
     assert {a.name: a.address for a in actions if a.address} == {
         "open_website": "url",

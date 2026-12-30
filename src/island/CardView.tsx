@@ -128,6 +128,7 @@ const DOT_COLORS: Record<Card["icon"], string> = {
   app: "bg-emerald-500",
   window: "bg-emerald-500",
   sound: "bg-emerald-500",
+  control: "bg-emerald-500",
 };
 
 /** Troca de cartão. O que chegou durante a leitura pulsa até ser visto. */

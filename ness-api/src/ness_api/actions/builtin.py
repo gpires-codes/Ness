@@ -53,6 +53,18 @@ def _count_paths(parameters: dict[str, Any]) -> int:
 
 def _register_computer_actions() -> None:
     from .apps import open_app, open_file, open_file_risk
+    from .screen import (
+        click_item,
+        click_risk,
+        controlled_program,
+        key_risk,
+        look_risk,
+        press_key,
+        scroll_window,
+        see_window,
+        type_risk,
+        type_text,
+    )
     from .sound import change_volume, control_music
     from .windows import change_window, list_windows
 
@@ -62,6 +74,21 @@ def _register_computer_actions() -> None:
         action_register(Action(executor=executor, risk="low", reads_private=True))
     for executor in (open_app, change_volume, control_music):
         action_register(Action(executor=executor, risk="low"))
+    for executor, risk in (
+        (see_window, look_risk),
+        (scroll_window, look_risk),
+        (click_item, click_risk),
+        (type_text, type_risk),
+        (press_key, key_risk),
+    ):
+        action_register(
+            Action(
+                executor=executor,
+                risk=risk,
+                reads_private=True,
+                program=controlled_program if risk is not look_risk else None,
+            )
+        )
 
 
 def register_builtin_actions() -> None:

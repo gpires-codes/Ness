@@ -35,6 +35,7 @@ _STORE_FRAME = "applicationframehost"
 _user32 = ctypes.WinDLL("user32")
 _kernel32 = ctypes.WinDLL("kernel32")
 _dwmapi = ctypes.WinDLL("dwmapi")
+_version = ctypes.WinDLL("version")
 _HWND = c_void_p
 _on_window = WINFUNCTYPE(wintypes.BOOL, _HWND, c_void_p)
 _user32.GetForegroundWindow.restype = _HWND
@@ -55,7 +56,7 @@ def _title(handle: int) -> str:
     return text.value.strip()
 
 
-def _program(handle: int) -> str:
+def _program_path(handle: int) -> str:
     owner = wintypes.DWORD()
     _user32.GetWindowThreadProcessId(_HWND(handle), byref(owner))
     process = _kernel32.OpenProcess(0x1000, False, owner)  # só para saber o nome
@@ -65,9 +66,41 @@ def _program(handle: int) -> str:
         path = ctypes.create_unicode_buffer(32768)
         size = wintypes.DWORD(len(path))
         _kernel32.QueryFullProcessImageNameW(c_void_p(process), 0, path, byref(size))
-        return PureWindowsPath(path.value).stem
+        return path.value
     finally:
         _kernel32.CloseHandle(c_void_p(process))
+
+
+def _program(handle: int) -> str:
+    return PureWindowsPath(_program_path(handle)).stem
+
+
+def program_label(window: Window) -> str:
+    """O nome que o programa declara, como "Microsoft Word" em vez de "WINWORD". Não vem
+    do título, que um site pode escolher."""
+    path = _program_path(window.handle)
+    data = ctypes.create_string_buffer(
+        _version.GetFileVersionInfoSizeW(path, None) or 1
+    )
+    value, size = c_void_p(), wintypes.UINT()
+
+    def read(name: str) -> bool:
+        return bool(
+            _version.VerQueryValueW(data, name, byref(value), byref(size))
+            and size.value
+        )
+
+    if (
+        not _version.GetFileVersionInfoW(path, 0, len(data), data)
+        or not read(r"\VarFileInfo\Translation")
+        or value.value is None
+    ):
+        return window.program
+    language, code_page = (wintypes.WORD * 2).from_address(value.value)
+    name = rf"\StringFileInfo\{language:04x}{code_page:04x}\FileDescription"
+    if not read(name) or value.value is None:
+        return window.program
+    return ctypes.wstring_at(value.value).strip()[:100] or window.program
 
 
 def _is_on_taskbar(handle: int) -> bool:

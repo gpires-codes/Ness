@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** o usuário decidir se a parte E da etapa 11 (controlar outros programas) segue, com o resultado do experimento. Tudo na branch `feat/autonomy`, sem push. Na pesquisa da parte C, Exa, Brave e Anthropic só foram testados com respostas de mentira.
+- **Próximo passo:** o usuário testar a parte E1 da etapa 11 (usar outros programas) no app e, com o resultado, decidir se a E2 é preciso. Tudo na branch `feat/autonomy`, sem push. Na pesquisa da parte C, Exa, Brave e Anthropic só foram testados com respostas de mentira.
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -520,17 +520,39 @@ Decidido durante a parte:
 - Um programa que roda como administrador ignora a Ness. É uma proteção do Windows.
 - `control_music` não escolhe uma música nova: só controla o que já está aberto.
 
-#### Parte E: controlar outros programas: experimento feito, falta a decisão do usuário
+#### Parte E: controlar outros programas: E1 pronta, falta o teste do usuário
 Dois jeitos comparados em 30/12/2026, sem código no app e sem chamar nenhum modelo:
 
 - **Pela lista de botões e campos** (UI Automation, a que os leitores de tela usam): só texto, lida em até 0,2 s sem os itens fora da tela. Na maior janela aberta, 168 itens e uns 1.900 tokens. Na Calculadora e em um Chrome de teste, clicou, marcou e digitou sem usar o mouse nem o teclado. O campo de senha vem marcado, e dá para recusá-lo no código.
 - **Por imagem:** o modelo vê uma captura e diz em que ponto clicar. Serve para qualquer programa, mas pode errar o ponto, e tudo que está na tela vai para o provedor. No Luna, uma tela de 1280×800 deve dar uns 1.200 tokens (conta com a regra do modelo anterior): custa parecido com a lista.
 
-Limites da lista: jogos e programas de desenho têm pouco ou nada nela, e em um programa feito com Tk os botões vieram sem nome. Chrome e outros só montam a lista da página cerca de 1 s depois do primeiro pedido. No Chrome do usuário, atrás de outra janela, a página não apareceu; a causa provável é estar coberta, e não foi confirmada.
+Limites da lista: jogos e programas de desenho têm pouco ou nada nela, e em um programa feito com Tk os botões vieram sem nome.
 
-Ainda não se sabe se o Luna escolhe bem o que clicar: só o teste com um modelo de verdade diz.
+Decisão do usuário, em 30/12/2026: começar pela lista (**E1**).
 
-Proposta: **E1**, pela lista; **E2**, por imagem, só se a E1 deixar de fora programas que o usuário usa.
+**E1, pela lista**
+- [x] `see_window` mostra o que há em uma janela, com um número em cada item; `click_item`, `type_text`, `press_key` e `scroll_window` agem nela e devolvem a lista nova (`actions/screen.py`)
+- [x] No Equilibrado, pergunta uma vez por programa em cada resposta, com o nome dele. Enviar, publicar, comprar, apagar e instalar perguntam sempre
+- [x] O chat e a ilha mostram "A Ness está no controle". Mexer no mouse interrompe até o fim da resposta
+- [x] O que a Ness viu e fez fica em `screen_log.txt`, na pasta de dados dela, para descobrir por que uma tarefa deu errado. Uma conversa anônima não deixa registro
+- [x] Testado em um navegador, com uma janela de mentira, e de verdade em um Chrome de teste e na Calculadora, sem modelo: cerca de 0,7 s por passo
+- [ ] Testado no app pelo usuário. **Só esse teste diz se o Luna escolhe bem o que clicar**
+
+Decidido durante a parte:
+- Quem decide se pergunta é o código, pelo nome do botão. Um botão de enviar com um nome fora do comum, ou só com um ícone sem nome, pode escapar. Enter em um navegador ou mensageiro conta como enviar, menos em um campo de pesquisa.
+- O modelo diz o número e o nome do item. Se não baterem, ou se o item mudou, nada acontece.
+- Nunca escreve em campo de senha, código de cartão, terminal nem na barra de endereço, que escaparia da proteção dos endereços. Nunca controla terminais, gerenciadores de senha, o Explorador de Arquivos, a segurança do Windows nem a própria Ness.
+- O texto de uma janela conta como leitura na proteção dos endereços, e vai para o provedor do modelo.
+- O nome no pedido é o que o programa declara, e não o título, que um site pode escolher.
+- O Chrome e os programas feitos com ele só montam a lista da página com dois sinais: a mensagem `WM_GETOBJECT` com o objeto 1, para a janela da página, e a leitura de um nome (`uia.wake`). Coberto por outra janela, o Chrome não cria a página e às vezes não percebe que veio para a frente; aí a janela é minimizada e restaurada, uma vez.
+- Alguns editores feitos por sites não aparecem na lista.
+
+**E2, somar a imagem: possibilidade futura**
+- Não é trocar um jeito pelo outro. A lista continua sendo usada sempre que existir: é mais precisa e só manda texto.
+- A imagem entraria só quando a lista não servir, como em jogos, programas de desenho ou botões sem nome. Assim, a captura da tela só vai para o provedor quando for preciso. O usuário precisa aprovar esse envio antes.
+- Decidir pelo `screen_log.txt`: se o item não estava na lista, a imagem ajuda. Se estava, e o modelo escolheu mal, a imagem não resolve; testar antes um modelo melhor, a começar pelo Haiku 5.5.
+
+**Haiku 5.5:** entrou no lugar do 4.5, por um décimo do preço (US$ 0,10 e US$ 0,50 por milhão de tokens). Ele pensa antes de responder, e o esforço está no mínimo (`low`). Quem usava o 4.5 passa para ele sozinho.
 
 ### 12. Extensões, agentes e automações: a planejar
 
@@ -660,6 +682,9 @@ Autonomia:
 | `ness-api/src/ness_api/core/file_changes.py` | O que a Ness mudou, para desfazer |
 | `ness-api/src/ness_api/actions/web.py`, `page.py` | Pesquisar na internet e ler páginas |
 | `ness-api/src/ness_api/actions/network.py` | Conexões, e o que é da rede da pessoa |
+| `ness-api/src/ness_api/actions/apps.py`, `windows.py`, `sound.py` | Programas, janelas, volume e música |
+| `ness-api/src/ness_api/actions/screen.py`, `screen_control.py` | Usar outros programas: a lista para o modelo, o risco de cada clique e a interrupção pelo mouse |
+| `ness-api/src/ness_api/actions/uia.py`, `keyboard.py`, `com.py` | UI Automation, teclado e mouse do Windows |
 | `ness-api/src/ness_api/search/` | Serviços de pesquisa e a escolha entre eles |
 | `src/core/links.ts` | Links nas respostas |
 | `ness-api/src/ness_api/core/orchestrator.py` | Executa as ações, pede a permissão e limita os passos |
