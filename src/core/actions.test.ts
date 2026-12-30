@@ -229,8 +229,17 @@ describe("describeRunningAction", () => {
     const action = { name: "download_file", parameters: { url: "x" } };
     const title = (progress: number | null) =>
       describeRunningAction({ ...action, progress }, i18n.t).title;
-    expect(title(null)).toBe("Baixar arquivo…");
-    expect(title(0.999)).toBe("Baixar arquivo · 99%");
-    expect(title(1)).toBe("Baixar arquivo · 100%");
+    expect(title(null)).toBe("Baixando o arquivo…");
+    expect(title(0.999)).toBe("Baixando o arquivo · 99%");
+    expect(title(1)).toBe("Baixando o arquivo · 100%");
   });
+});
+
+it("every action has a name for while it happens, in every language", () => {
+  for (const language of ["pt-BR", "en"]) {
+    const { actions, doing } = i18n.getDataByLanguage(language)!
+      .translation as unknown as Record<string, Record<string, string>>;
+    const names = Object.keys(actions).filter((key) => key !== CONTROLLING.name);
+    expect(Object.keys(doing).sort()).toEqual(names.sort());
+  }
 });

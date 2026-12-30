@@ -5,6 +5,7 @@ import {
   actionParameters,
   CONTROLLING,
   describePastAction,
+  type Confirmation,
   type RunningAction,
 } from "./actions";
 import {
@@ -83,12 +84,31 @@ export function plainTurn(
     .join("\n\n");
 }
 
-/** Junta a ação em andamento: ela só entra na conversa depois de terminar. */
-export function withRunningAction(
-  blocks: TurnBlock[],
-  action: RunningAction | null,
-): TurnBlock[] {
-  // Entre um clique e outro ainda não há um passo para mostrar.
-  if (!action || action.name === CONTROLLING.name) return blocks;
-  return addStep(blocks, { ...action, status: "running" });
+/** O que a Ness está fazendo agora. */
+export type ChatStatus =
+  | { type: "thinking" | "writing" | "waiting" }
+  | { type: "acting"; action: RunningAction };
+
+/** O mesmo para a conversa e para a ilha; null se ela não está respondendo. */
+export function chatStatus({
+  messages,
+  isLoading,
+  confirmation,
+  runningAction,
+}: {
+  messages: ChatTurn[];
+  isLoading: boolean;
+  confirmation: Confirmation | null;
+  runningAction: RunningAction | null;
+}): ChatStatus | null {
+  if (!isLoading) return null;
+  if (confirmation) return { type: "waiting" };
+  // Entre um clique e outro, ela ainda escolhe o próximo passo.
+  if (runningAction && runningAction.name !== CONTROLLING.name) {
+    return { type: "acting", action: runningAction };
+  }
+  const last = messages.at(-1);
+  const isWriting =
+    last?.role === "assistant" && last.blocks.at(-1)?.type === "text";
+  return { type: isWriting ? "writing" : "thinking" };
 }

@@ -7,7 +7,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   ChatInput,
   ConfirmationPrompt,
-  RunningActionPanel,
+  ControlNotice,
   SelectModelButton,
 } from "@/components/chat";
 import { ChatMessageScroller } from "@/components/chat/ChatMessageScroller";
@@ -15,6 +15,7 @@ import { useChatSession } from "@/components/chat/ChatSession";
 import { ConversationSidebar } from "@/components/chat/ConversationSidebar";
 import { DueReminders } from "@/components/reminders/DueReminders";
 import { Button } from "@/components/ui/button";
+import { isControlling } from "@/core/actions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -71,8 +72,7 @@ function Index() {
               ? ""
               : t(isAnonymous ? "chat.anonymousEmpty" : "chat.empty")
           }
-          isLoading={chat.isLoading}
-          runningAction={chat.runningAction}
+          status={chat.status}
         />
 
         {confirmation && (
@@ -84,8 +84,8 @@ function Index() {
 
         <DueReminders />
 
-        {chat.runningAction && (
-          <RunningActionPanel action={chat.runningAction} onStop={chat.stop} />
+        {chat.runningAction && isControlling(chat.runningAction) && (
+          <ControlNotice />
         )}
 
         {chat.error && (
@@ -150,6 +150,7 @@ function Index() {
             chat.setDraft("");
             void chat.sendMessage(text);
           }}
+          onStop={chat.canStop ? chat.stop : undefined}
           disabled={disabled}
         />
       </main>

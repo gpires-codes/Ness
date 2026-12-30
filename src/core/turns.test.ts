@@ -2,8 +2,9 @@ import type { UIMessage } from "@tanstack/ai-client";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { CONTROLLING } from "./actions";
+import type { ChatTurn, TurnBlock } from "./chat";
 import i18n from "./i18n";
-import { plainTurn, toChatTurn, withRunningAction } from "./turns";
+import { chatStatus, plainTurn, toChatTurn } from "./turns";
 
 vi.mock("./api", () => ({ apiFetch: vi.fn(), apiFetchUrl: vi.fn() }));
 
@@ -93,24 +94,63 @@ it("plainTurn formats the texts, and never the name of a file", () => {
   );
 });
 
-describe("withRunningAction", () => {
-  const running = { name: "read_file", parameters: {}, progress: null };
-  const done = { name: "read_file", parameters: {}, status: "done" } as const;
+describe("chatStatus", () => {
+  const user: ChatTurn = { id: "u", role: "user", content: "oi", blocks: [] };
+  const reply = (...blocks: TurnBlock[]): ChatTurn => ({
+    id: "a",
+    role: "assistant",
+    content: "",
+    blocks,
+  });
+  const written: TurnBlock = { type: "text", text: "Vou ver." };
+  const acted: TurnBlock = {
+    type: "actions",
+    steps: [{ name: "read_file", parameters: {}, status: "done" }],
+  };
+  const action = { name: "read_file", parameters: {}, progress: null };
+  const statusOf = (
+    messages: ChatTurn[],
+    more: Partial<Parameters<typeof chatStatus>[0]> = {},
+  ) =>
+    chatStatus({
+      messages,
+      isLoading: true,
+      confirmation: null,
+      runningAction: null,
+      ...more,
+    });
 
-  it("adds the action to the ones just before it", () => {
-    const blocks = [{ type: "actions" as const, steps: [done] }];
-    expect(withRunningAction(blocks, running)).toEqual([
-      { type: "actions", steps: [done, { ...running, status: "running" }] },
-    ]);
-    // O bloco original é o da conversa, e não pode mudar.
-    expect(blocks[0].steps).toHaveLength(1);
-    expect(
-      withRunningAction([{ type: "text", text: "Vou ver." }], running),
-    ).toHaveLength(2);
+  it("thinks before the reply and after each action", () => {
+    for (const messages of [
+      [user],
+      [user, reply()],
+      [user, reply(acted)],
+      [user, reply(written, acted)],
+      [user, reply(written), user],
+    ]) {
+      expect(statusOf(messages)).toEqual({ type: "thinking" });
+    }
+    expect(statusOf([user, reply(acted, written)])).toEqual({
+      type: "writing",
+    });
   });
 
-  it("shows nothing between one step and the next", () => {
-    expect(withRunningAction([], CONTROLLING)).toEqual([]);
-    expect(withRunningAction([], null)).toEqual([]);
+  it("says the action, or that it waits for the permission", () => {
+    const messages = [user, reply(written)];
+    expect(statusOf(messages, { runningAction: action })).toEqual({
+      type: "acting",
+      action,
+    });
+    const confirmation = { id: "1", name: "lock", parameters: {} };
+    expect(statusOf(messages, { confirmation })).toEqual({ type: "waiting" });
+  });
+
+  it("is still thinking between one click and the next", () => {
+    const more = { runningAction: CONTROLLING };
+    expect(statusOf([user, reply(acted)], more)).toEqual({ type: "thinking" });
+  });
+
+  it("says nothing when there is no reply on the way", () => {
+    expect(statusOf([user, reply(written)], { isLoading: false })).toBeNull();
   });
 });

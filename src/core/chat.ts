@@ -18,9 +18,7 @@ export type ChatModel = z.infer<typeof chatModelSchema>;
 export type ActionStep = {
   name: string;
   parameters: Record<string, unknown>;
-  status: ActionOutcome | "running";
-  /** Só em andamento: de 0 a 1, ou null se a ação não sabe medir. */
-  progress?: number | null;
+  status: ActionOutcome;
 };
 /** Um pedaço da resposta: um texto, ou ações feitas uma logo após a outra. */
 export type TurnBlock =

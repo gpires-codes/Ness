@@ -1,15 +1,10 @@
 import { cn } from "cn";
-import { Copy, Loader } from "lucide-react";
+import { Copy } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { RunningAction } from "@/core/actions";
-import {
-  shouldShowThinkingLoader,
-  type ChatTurn,
-  type TurnBlock,
-} from "@/core/chat";
-import { withRunningAction } from "@/core/turns";
+import type { ChatTurn, TurnBlock } from "@/core/chat";
+import type { ChatStatus } from "@/core/turns";
 
 import {
   MessageScroller,
@@ -29,12 +24,13 @@ import { Button } from "@/components/ui/button";
 
 import { ActionTrace } from "./ActionTrace";
 import { Markdown } from "./Markdown";
+import { StatusLine } from "./StatusLine";
 
 interface Props {
   messages: ChatTurn[];
   emptyMessage: string;
-  isLoading: boolean;
-  runningAction: RunningAction | null;
+  /** O que a Ness está fazendo, ou null se não está respondendo. */
+  status: ChatStatus | null;
 }
 
 function Bubble({
@@ -90,23 +86,15 @@ function ReplyBlocks({
 export function ChatMessageScroller({
   messages,
   emptyMessage,
-  isLoading,
-  runningAction,
+  status,
 }: Props) {
   const { t } = useTranslation();
-  const showThinkingLoader = shouldShowThinkingLoader(messages, isLoading);
   let lastUserIndex = -1;
   for (let index = 0; index < messages.length; index += 1) {
     if (messages[index].role === "user") lastUserIndex = index;
   }
-  const reply = messages.slice(lastUserIndex + 1);
-  const pendingAssistant = reply.find(
-    (message) => message.role === "assistant",
-  );
-  const lastReply = reply.at(-1);
-  /** Antes da primeira mensagem da resposta, a ação aparece sozinha. */
-  const firstBlocks = lastReply ? [] : withRunningAction([], runningAction);
-  const isEmpty = messages.length === 0 && !showThinkingLoader;
+  const isEmpty = messages.length === 0 && !status;
+  const statusId = `status-${messages[lastUserIndex]?.id ?? "chat"}`;
 
   return (
     <MessageScrollerProvider>
@@ -122,10 +110,11 @@ export function ChatMessageScroller({
             <MessageScrollerContent>
               {messages.map((message, index) => {
                 const isUser = message.role === "user";
-                const blocks = withRunningAction(
-                  message.blocks,
-                  message === lastReply ? runningAction : null,
-                );
+                const { blocks } = message;
+                // Ainda vazia, ela só abriria um espaço.
+                if (!isUser && blocks.length === 0 && !message.interrupted) {
+                  return null;
+                }
                 const hasText =
                   isUser || blocks.some((block) => block.type === "text");
                 return (
@@ -136,7 +125,7 @@ export function ChatMessageScroller({
                     // não conhece, e em uma conversa salva seria a do topo.
                     scrollAnchor={index === lastUserIndex}
                   >
-                    {isUser || blocks.length > 0 ? (
+                    {(isUser || blocks.length > 0) && (
                       <Message
                         className="group/message"
                         align={isUser ? "end" : "start"}
@@ -150,7 +139,7 @@ export function ChatMessageScroller({
                           ) : (
                             <ReplyBlocks
                               blocks={blocks}
-                              isResponding={isLoading && index > lastUserIndex}
+                              isResponding={status !== null && index > lastUserIndex}
                             />
                           )}
 
@@ -172,10 +161,7 @@ export function ChatMessageScroller({
                           )}
                         </MessageContent>
                       </Message>
-                    ) : showThinkingLoader &&
-                      message.id === pendingAssistant?.id ? (
-                      <Loader className="w-4 h-4 animate-spin shimmer text-muted-foreground" />
-                    ) : null}
+                    )}
                     {message.interrupted && (
                       <p className="mt-1 text-xs text-muted-foreground">
                         {t("chat.interrupted")}
@@ -184,17 +170,13 @@ export function ChatMessageScroller({
                   </MessageScrollerItem>
                 );
               })}
-              {showThinkingLoader && !pendingAssistant && (
+              {status && (
                 <MessageScrollerItem
-                  key={`thinking-${messages[lastUserIndex]?.id ?? "chat"}`}
-                  messageId={`thinking-${messages[lastUserIndex]?.id ?? "chat"}`}
+                  key={statusId}
+                  messageId={statusId}
                   scrollAnchor={false}
                 >
-                  {firstBlocks.length > 0 ? (
-                    <ReplyBlocks blocks={firstBlocks} isResponding />
-                  ) : (
-                    <Loader className="w-4 h-4 animate-spin shimmer text-muted-foreground" />
-                  )}
+                  <StatusLine status={status} />
                 </MessageScrollerItem>
               )}
             </MessageScrollerContent>

@@ -44,7 +44,7 @@ import i18n from "@/core/i18n";
 import { openKV, type KV } from "@/core/platform";
 import { useSetting } from "@/core/settings/SettingsProvider";
 import type { Run } from "@/core/runNotice";
-import { toChatTurn } from "@/core/turns";
+import { chatStatus, toChatTurn, type ChatStatus } from "@/core/turns";
 
 const chatConnection = createChatConnection(`${API_BASE_URL}chat`, () =>
   i18n.t("chat.unknownError"),
@@ -82,8 +82,12 @@ interface ChatSession {
   confirmation: Confirmation | null;
   confirm: (id: string, approved: boolean) => Promise<void>;
   runningAction: RunningAction | null;
+  /** O que a Ness está fazendo agora, ou null se não está respondendo. */
+  status: ChatStatus | null;
   /** A última resposta pedida desde que a conversa abriu, se não foi parada. */
   run: Run | null;
+  /** Falso enquanto a mensagem ainda não saiu: não há o que parar. */
+  canStop: boolean;
   /** Interrompe a resposta e a ação em andamento. */
   stop: () => void;
   models: ChatModel[];
@@ -448,6 +452,13 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
         confirmation: pendingConfirmation,
         confirm,
         runningAction: currentAction,
+        status: chatStatus({
+          messages,
+          isLoading,
+          confirmation: pendingConfirmation,
+          runningAction: currentAction,
+        }),
+        canStop: chat.isLoading,
         run,
         stop,
         models,

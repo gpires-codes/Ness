@@ -10,7 +10,7 @@ import {
 import { shouldShowThinkingLoader, type ChatTurn } from "@/core/chat";
 import { CHAT_CARD, OPEN_APP_ACTION, type Card } from "@/core/island";
 import { reminderTitle, type Reminder } from "@/core/reminders";
-import { plainTurn } from "@/core/turns";
+import { chatStatus, plainTurn } from "@/core/turns";
 
 export const ALLOW_ACTION = "allow";
 export const DENY_ACTION = "deny";
@@ -100,10 +100,9 @@ function dueCard(reminder: Reminder, now: number, t: TFunction): Card {
   };
 }
 
-function chatCard(
-  { messages, isLoading, error, confirmation, runningAction }: Conversation,
-  t: TFunction,
-): Card {
+function chatCard(conversation: Conversation, t: TFunction): Card {
+  const { messages, isLoading, error, confirmation, runningAction } =
+    conversation;
   const last = messages
     .filter((message) => message.role === "assistant")
     .at(-1);
@@ -116,21 +115,21 @@ function chatCard(
     actions: [{ id: OPEN_APP_ACTION, label: t("island.openApp") }],
     message: isLoading ? "busy" : "ready",
   };
-  const thinking = shouldShowThinkingLoader(messages, isLoading);
+  /** Nada chegou ainda: a última resposta é a da pergunta anterior. */
+  const noReply = shouldShowThinkingLoader(messages, isLoading);
 
   if (confirmation || runningAction) {
     return {
       ...card,
       title: confirmation ? t("island.waiting") : t("island.acting"),
-      // Durante a espera, a última resposta pode ser a da pergunta anterior.
-      text: thinking ? "" : reply,
+      text: noReply ? "" : reply,
     };
   }
-  if (thinking) {
+  if (chatStatus(conversation)?.type === "thinking") {
     return {
       ...card,
       title: t("island.thinking"),
-      text: "",
+      text: noReply ? "" : reply,
       progress: "indeterminate",
     };
   }

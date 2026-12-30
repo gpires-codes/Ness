@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import { useRef } from "react";
 import TextareaAutosize from "react-textarea-autosize";
 
@@ -16,6 +16,8 @@ interface ChatInputProps {
   draft: string;
   setDraft: (draft: string) => void;
   onSend: (text: string) => void;
+  /** Durante uma resposta: o botão de enviar vira o de parar. */
+  onStop?: () => void;
   disabled?: boolean;
 }
 
@@ -24,6 +26,7 @@ export function ChatInput({
   draft,
   setDraft,
   onSend,
+  onStop,
   disabled = false,
 }: ChatInputProps) {
   const tr = useTr();
@@ -37,7 +40,8 @@ export function ChatInput({
   return (
     <div className={cn(className, "flex flex-col gap-2 w-full")}>
       <InputGroup
-        className="pt-2"
+        // Com o campo desligado, o botão de parar não pode parecer desligado.
+        className={cn("pt-2", onStop && "has-disabled:opacity-100")}
         onClick={(e) => {
           if (!(e.target as HTMLElement).closest("button"))
             textareaRef.current?.focus();
@@ -45,7 +49,7 @@ export function ChatInput({
       >
         <TextareaAutosize
           className={
-            "app-scrollbar flex field-sizing-content min-h-12 max-h-[35vh] w-full resize-none rounded-md px-3 text-base outline-none md:text-sm"
+            "app-scrollbar flex field-sizing-content min-h-12 max-h-[35vh] w-full resize-none rounded-md px-3 text-base outline-none disabled:opacity-50 md:text-sm"
           }
           ref={textareaRef}
           value={draft}
@@ -61,16 +65,34 @@ export function ChatInput({
         />
 
         <InputGroupAddon align="block-end">
-          <InputGroupButton
-            className="ml-auto aria-disabled:opacity-50"
-            size="icon-sm"
-            variant="default"
-            disabled={disabled}
-            aria-disabled={!draft.trim()}
-            onClick={handleSend}
-          >
-            <ArrowUp strokeWidth={2.5} />
-          </InputGroupButton>
+          {onStop ? (
+            <InputGroupButton
+              // Outra chave: um clique duplo em enviar não para a resposta.
+              key="stop"
+              className="ml-auto"
+              size="icon-sm"
+              variant="default"
+              title={tr("chat.stop")}
+              onClick={(event) => {
+                if (event.detail <= 1) onStop();
+              }}
+            >
+              <Square className="size-3 fill-current" />
+              <span className="sr-only">{tr("chat.stop")}</span>
+            </InputGroupButton>
+          ) : (
+            <InputGroupButton
+              key="send"
+              className="ml-auto aria-disabled:opacity-50"
+              size="icon-sm"
+              variant="default"
+              disabled={disabled}
+              aria-disabled={!draft.trim()}
+              onClick={handleSend}
+            >
+              <ArrowUp strokeWidth={2.5} />
+            </InputGroupButton>
+          )}
         </InputGroupAddon>
       </InputGroup>
     </div>

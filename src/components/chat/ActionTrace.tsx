@@ -21,27 +21,18 @@ import {
 } from "@/core/actions";
 import type { ActionStep } from "@/core/chat";
 
-const LINE_STATUS = {
-  running: "running",
-  failed: "error",
-  done: undefined,
-  denied: undefined,
-  unavailable: undefined,
-} as const;
-
 /** Uma ação: o que foi feito, em quê e como acabou. Aberta, tudo o que ela recebeu. */
 function ActionLine({ step }: { step: ActionStep }) {
   const { t } = useTranslation();
-  const { name, parameters, status, progress } = step;
-  const isRunning = status === "running";
+  const { name, parameters, status } = step;
   const subject = actionSubject(name, parameters, t);
   const details = describeParameters(parameters, t);
   const statusLabel = t(`chat.status.${status}`);
 
   const line = (
-    <TraceLine status={LINE_STATUS[status]}>
+    <TraceLine status={status === "failed" ? "error" : undefined}>
       <TraceIcon>
-        <ActionIcon name={actionIcon(name)} isRunning={isRunning} />
+        <ActionIcon name={actionIcon(name)} isRunning={false} />
       </TraceIcon>
       <TraceTitle className="shrink-0 font-medium">
         {actionLabel(name, parameters, t)}
@@ -52,21 +43,16 @@ function ActionLine({ step }: { step: ActionStep }) {
         </TraceDescription>
       )}
       {status === "done" ? (
-        <TraceIcon className="text-emerald-600 dark:text-emerald-400">
-          <Check className="size-3.5" />
-        </TraceIcon>
+        <>
+          <TraceIcon className="text-emerald-600 dark:text-emerald-400">
+            <Check className="size-3.5" />
+          </TraceIcon>
+          <span className="sr-only">{statusLabel}</span>
+        </>
       ) : (
-        !isRunning && (
-          <TraceDescription className="text-inherit">
-            · {statusLabel}
-          </TraceDescription>
-        )
-      )}
-      {isRunning && typeof progress === "number" && (
-        <TraceDescription>{Math.floor(progress * 100)}%</TraceDescription>
-      )}
-      {(isRunning || status === "done") && (
-        <span className="sr-only">{statusLabel}</span>
+        <TraceDescription className="text-inherit">
+          · {statusLabel}
+        </TraceDescription>
       )}
     </TraceLine>
   );
@@ -95,7 +81,6 @@ export function ActionTrace({
 }) {
   const { t } = useTranslation();
   const [choice, setChoice] = useState<boolean | null>(null);
-  // Cada posição é sempre da mesma ação, em andamento e depois terminada.
   const lines = steps.map((step, index) => (
     <ActionLine key={index} step={step} />
   ));

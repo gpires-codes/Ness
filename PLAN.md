@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas, central de notificações e autonomia (arquivos, sites e controle do computador).
-- **Próximo passo:** na seção "Melhorias antes do merge", o usuário testa as partes A e B no app (fechar e abrir: a API mudou); depois, a parte C. O PR #12 (`feat/autonomy`) está aberto e sem conflitos, mas o usuário quer as melhorias **antes do merge e do instalador**: continuar na mesma branch e não juntar sem ele pedir.
+- **Próximo passo:** na seção "Melhorias antes do merge", o usuário testa a parte C no app; depois, a parte D. O PR #12 (`feat/autonomy`) está aberto e sem conflitos, mas o usuário quer as melhorias **antes do merge e do instalador**: continuar na mesma branch e não juntar sem ele pedir.
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -567,28 +567,29 @@ Pedidas pelo usuário em 30/12/2026, com a parte E1 já testada. Uma parte por v
 1. Formatar as respostas, inclusive enquanto chegam, e as mensagens já enviadas. O campo de mensagem continua em texto simples.
 2. A ilha mostra qualquer mídia, e não só música, com uma opção nas Configurações para desligar.
 
-**Parte A: ações com o Trace do shadcn: feita, falta o teste do usuário**
+**Parte A: ações com o Trace do shadcn: concluída**
 - [x] Cada ação vira uma linha com ícone e estado, no lugar do texto "Ver janela (Spotify): feito." ([Trace](https://ui.shadcn.com/docs/components/base/trace), `npx shadcn@latest add trace`; depende do `collapsible`; o projeto usa a versão `base`)
-- [x] Estados: em andamento, feita, falhou, negada. Ao abrir a linha, os parâmetros completos
+- [x] Estados: feita, falhou, negada (em andamento, é a linha de status da parte C). Ao abrir a linha, os parâmetros completos
 - [x] Várias ações seguidas ficam juntas, recolhidas quando a resposta termina. O grupo recolhido diz quantas falharam ou foram negadas
 - [x] "Ver janela" vira "Ler janela": o usuário achou que a Ness estava olhando a tela
 - `core/turns.ts` monta `ChatTurn.blocks` (textos e ações, em ordem) e `ActionTrace.tsx` desenha as ações. O `content` continua sendo tudo em um texto só: a ilha (`cards.ts`), o botão de copiar e `shouldShowThinkingLoader` dependem dele.
-- A API só envia uma ação quando ela termina. A linha em andamento vem de `runningAction` (`withRunningAction`) e aparece também no `RunningActionPanel` até a parte C decidir.
+- A API só envia uma ação quando ela termina. Até lá, só existe `runningAction`.
 - Nada mudou no arquivo das conversas: as salvas antes abrem no formato novo.
 
-**Parte B: texto formatado (Markdown): feita, falta o teste do usuário**
+**Parte B: texto formatado (Markdown): concluída**
 - [x] Negrito, listas, títulos, tabelas e código nas respostas e nas mensagens enviadas, também enquanto chegam, sem o `**` piscar antes de fechar
-- [x] Bloco de código com botão de copiar
+- [x] Bloco de código com botão de copiar: o [Code Block](https://ui.shadcn.com/docs/components/base/code-block) do shadcn, pedido pelo usuário, com cores do Shiki. Cada linguagem carrega no primeiro uso; a lista está em `lib/highlighter.tsx`
 - [x] Ilha e notificações: sem formatação e sem os símbolos (`plainText`)
 - `react-markdown` com `remark-gfm`, `remark-breaks` e `remend`, que fecha o que ainda está chegando. O Typeset não existe no registro do shadcn: o estilo é a classe `message-text`, em `index.css`.
 - A API mudou em uma frase: as instruções proibiam Markdown (`brain/prompt.py`). Agora o pedem só quando ajuda a ler.
 - **Segurança, obrigatório** (em `Markdown.tsx`): imagem nunca é carregada e vira um link, porque o endereço dela levaria dados embora sem ninguém clicar; HTML aparece como texto; links só `http` e `https`, sem `href`, abertos por `openLink`, e com o site ao lado quando o nome não diz qual é.
 - O Markdown apaga a barra de `ana\.ssh`. `keepPaths`, em `core/markdown.ts`, a devolve aos caminhos do Windows, também na ilha.
 
-**Parte C: status do que está sendo feito**
-- [ ] Uma linha viva na conversa, como a da ilha: "Pensando…", "Lendo a janela do Spotify…", "Escrevendo…", com brilho no texto. Referências do usuário: o status do Orca e o do shadcn ([Marker](https://ui.shadcn.com/docs/components/base/marker) e a classe `shimmer`, que já vem no `shadcn/tailwind.css` do projeto)
-- [ ] Decidir o que fica do `RunningActionPanel`, para o status não aparecer duas vezes. "Parar" e "Mexa no mouse para interromper" precisam continuar visíveis
-- Usar a mesma origem da ilha (`runningAction`, `controlling` e `shouldShowThinkingLoader`), para as duas dizerem o mesmo.
+**Parte C: status do que está sendo feito: feita, falta o teste do usuário**
+- [x] Uma linha viva no fim da conversa: "Pensando…", "Lendo a janela · Spotify", "Escrevendo…", "Esperando sua permissão", com brilho no texto (`StatusLine.tsx`, com o [Marker](https://ui.shadcn.com/docs/components/base/marker))
+- [x] O `RunningActionPanel` saiu, para o status não aparecer duas vezes. "Parar" fica no lugar do botão de enviar e agora serve para qualquer resposta, também só de texto. "Mexa no mouse para interromper" fica em uma faixa acima do campo (`ControlNotice.tsx`), porque a conversa pode estar rolada
+- `chatStatus`, em `core/turns.ts`, decide o status para a conversa e para a ilha. A ilha também passou a dizer "Pensando…" depois de uma ação, e "Lendo a janela…" no lugar de "Ler janela…".
+- Uma ação nova precisa do nome em `actions` e em `doing`, nos dois idiomas; um teste confere.
 
 **Parte D: música na ilha recolhida, como no iPhone**
 - [ ] Tocando, a ilha recolhida mostra a capa à esquerda e barrinhas animadas à direita. Pausada, elas param e, depois de um tempo, a ilha volta ao normal
@@ -662,6 +663,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 - **O desfoque fica em uma janela nativa atrás** ("pane"), animada pelo Rust em sincronia com o CSS, porque o efeito do Windows sempre preenche a janela inteira.
 
 ## Cuidados ao mexer
+- O `.gitignore` ignora pastas `lib/`, e o Tailwind não lê o que ele ignora: as classes de lá não são geradas. `src/lib/` é uma exceção nele; manter.
 - Tamanhos e duração (160x32, 380x150, 280 ms) estão duplicados em `island.rs` e `island.css` e **precisam bater**. Aumentar a ilha exige mudar os dois.
 - O Windows só recorta o desfoque com cantos de 8px (ou 4px).
 - `hide_title_bar` evita que o Windows pinte uma barra de título branca sobre a ilha a cada troca de foco.
@@ -700,7 +702,7 @@ Ligação com a conversa:
 | `src/components/chat/IslandBridge.tsx` | Na janela principal: envia o estado e as configurações, e atende os pedidos da ilha |
 | `src-tauri/capabilities/island.json` | Permissões da ilha |
 | `src/components/chat/ChatSession.tsx` | Dono da conversa: `messages`, `isLoading`, `error`, `sendMessage` |
-| `src/core/turns.ts`, `src/components/chat/ActionTrace.tsx` | A resposta em blocos de texto e de ações, e o desenho das ações |
+| `src/core/turns.ts`, `src/components/chat/ActionTrace.tsx` | A resposta em blocos de texto e de ações, o status e o desenho das ações |
 | `src/core/chat.ts` | Tipos do chat, `shouldShowThinkingLoader` e resposta às confirmações |
 | `src/pages/__root.tsx` | Onde o `ChatSessionProvider` e o `IslandBridge` são montados |
 | `src/app/settings.schema.ts` | Seção "Ilha" das configurações |

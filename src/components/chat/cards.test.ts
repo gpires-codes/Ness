@@ -66,6 +66,23 @@ describe("islandCards", () => {
     ]);
   });
 
+  it("thinks again after an action, and keeps what was said", () => {
+    const steps = [
+      { name: "list_windows", parameters: {}, status: "done" as const },
+    ];
+    const acted: ChatTurn = {
+      ...answer,
+      content: "x",
+      blocks: [...answer.blocks, { type: "actions", steps }],
+    };
+    const [card] = cardsOf({ messages: [question, acted], isLoading: true });
+    expect(card).toMatchObject({
+      title: "Pensando…",
+      text: "Oi\n\nVer janelas abertas: feito.",
+      progress: "indeterminate",
+    });
+  });
+
   it("summarizes the reply with its beginning as it arrives", () => {
     const content = `\n${"palavra ".repeat(50)}`;
     const messages = [question, { ...answer, ...says(content) }];
@@ -144,8 +161,8 @@ describe("islandCards", () => {
     expect(cards).toMatchObject([
       {
         icon: "download",
-        title: "Baixar arquivo · 42%",
-        summary: "42% · Baixar arquivo",
+        title: "Baixando o arquivo · 42%",
+        summary: "42% · Baixando o arquivo",
         text: url,
         progress: 0.425,
       },

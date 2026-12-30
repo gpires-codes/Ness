@@ -112,6 +112,11 @@ export function actionIcon(name: string): ActionIconName | undefined {
   return ACTION_ICONS.get(name);
 }
 
+function actionContext({ command, every }: Record<string, unknown>) {
+  if (typeof command !== "string") return undefined;
+  return `${command}${every === true ? "_every" : ""}`;
+}
+
 /**
  * Nome da ação para o usuário; uma ação sem tradução mostra o nome interno. Uma
  * que faz várias coisas diz qual: "Fechar janela", e não só "Mudar janela".
@@ -121,12 +126,22 @@ export function actionLabel(
   parameters: Record<string, unknown>,
   t: TFunction,
 ): string {
-  const { command, every } = parameters;
-  const context =
-    typeof command === "string"
-      ? `${command}${every === true ? "_every" : ""}`
-      : undefined;
-  return t(`actions.${name}`, { context, defaultValue: name });
+  return t(`actions.${name}`, {
+    context: actionContext(parameters),
+    defaultValue: name,
+  });
+}
+
+/** O mesmo nome enquanto a ação acontece: "Lendo a janela". */
+export function doingLabel(
+  name: string,
+  parameters: Record<string, unknown>,
+  t: TFunction,
+): string {
+  return t(`doing.${name}`, {
+    context: actionContext(parameters),
+    defaultValue: actionLabel(name, parameters, t),
+  });
 }
 
 /**
@@ -285,7 +300,7 @@ export function describeRunningAction(
   { name, parameters, progress }: RunningAction,
   t: TFunction,
 ): { title: string; summary: string; text: string } {
-  const label = actionLabel(name, parameters, t);
+  const label = doingLabel(name, parameters, t);
   if (isControlling({ name, parameters, progress })) {
     const title = t("actions.control_screen");
     const step = describePastAction(name, parameters, t);
