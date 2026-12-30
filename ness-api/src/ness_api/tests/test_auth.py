@@ -1,9 +1,11 @@
 import asyncio
+import os
 from types import SimpleNamespace
 
 from starlette.testclient import TestClient
 from starlette.responses import Response
 
+from ness_api import main
 from ness_api.main import app, require_bearer_token
 
 
@@ -104,3 +106,19 @@ def test_auth_errors_include_cors_headers(monkeypatch):
     assert unconfigured.status_code == 503
     for response in (unauthorized, unconfigured):
         assert response.headers["access-control-allow-origin"] == origin
+
+
+def test_the_programs_ness_opens_do_not_inherit_the_token(monkeypatch):
+    monkeypatch.setenv("NESS_TOKEN", "expected")
+    monkeypatch.setenv("NESS_PORT", "0")
+    for name in ("NESS_DEV", "NESS_EXIT_WITH_PARENT"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(main, "preload_configured_brains", lambda: None)
+    monkeypatch.setattr(main.uvicorn.Server, "run", lambda *_args, **_options: None)
+    monkeypatch.setattr(app.state, "token", None, raising=False)
+
+    main.start()
+
+    assert "NESS_TOKEN" not in os.environ
+    response, reached_endpoint = run_middleware(authorization="Bearer expected")
+    assert response.status_code == 200 and reached_endpoint

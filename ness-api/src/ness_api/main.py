@@ -62,7 +62,7 @@ async def require_bearer_token(
     if request.url.path == "/health" or request.method == "OPTIONS":
         return await call_next(request)
 
-    expected = os.environ.get("NESS_TOKEN")
+    expected = getattr(app.state, "token", None) or os.environ.get("NESS_TOKEN")
     if not expected:
         return JSONResponse(
             status_code=503,
@@ -122,6 +122,9 @@ def start():
     if os.environ.get("NESS_DEV") == "1":
         uvicorn.run("ness_api.main:app", host=host, port=port, reload=True)
         return
+
+    # Os programas que a Ness abre herdam as variáveis, e não podem ter esta chave.
+    app.state.token = os.environ.pop("NESS_TOKEN", None)
 
     # Com a porta 0, o sistema escolhe uma livre, e o app a lê desta linha. A
     # porta já é nossa ao ser anunciada: nenhum programa pode ocupá-la antes.
