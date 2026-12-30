@@ -8,10 +8,16 @@ from collections.abc import Iterator
 from pathlib import Path
 from xml.etree import ElementTree
 
+from .scan import IMAGE_SUFFIXES, CannotScan, scan_image, scan_pdf_page
+
 logger = logging.getLogger(__name__)
 
 SAMPLE_SIZE = 8 * 1024
 CHUNK_LENGTH = 64 * 1024
+# Com menos que isso, a página pode ser uma imagem com só um carimbo ou uma
+# assinatura digital em texto.
+SHORT_PAGE = 200
+SCANNED = "[Read from an image: letters and numbers may be wrong]"
 MAX_BYTES = 100 * 1024 * 1024
 _WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
@@ -29,6 +35,8 @@ def read_text(path: Path) -> Iterator[str]:
             return _pdf(path)
         case ".docx":
             return _word(path)
+        case suffix if suffix in IMAGE_SUFFIXES:
+            return _picture(path)
     return _plain(path)
 
 
@@ -37,7 +45,7 @@ def _encoding(sample: bytes) -> str:
         return "utf-16"
     if b"\0" in sample:
         raise Unreadable(
-            "This is not a text file. Only text, PDF and Word (.docx) files can be read."
+            "This is not a text file. Only text, PDF, Word (.docx) and image files can be read."
         )
     try:
         # Sem `final`: a amostra pode acabar no meio de uma letra.
@@ -55,6 +63,28 @@ def _plain(path: Path) -> Iterator[str]:
             yield chunk
 
 
+def _picture(path: Path) -> Iterator[str]:
+    try:
+        text = scan_image(path)
+    except CannotScan as error:
+        logger.warning("Could not scan an image", exc_info=True)
+        raise Unreadable("Windows could not read this image.") from error
+    if not text:
+        raise Unreadable("No text was found in this image.")
+    yield f"{SCANNED}\n{text}"
+
+
+def _scanned(path: Path, number: int, text: str) -> str:
+    """O texto da imagem da página, se tiver bem mais que o texto comum dela, que não
+    tem erros de leitura."""
+    try:
+        scanned = scan_pdf_page(path, number)
+        return f"{SCANNED}\n{scanned}" if len(scanned) > 2 * len(text) else text
+    except CannotScan:
+        logger.warning("Could not scan a PDF page", exc_info=True)
+        return text
+
+
 def _pdf(path: Path) -> Iterator[str]:
     # Só ao usar: carregar isto atrasaria a abertura da API.
     from pypdf import PdfReader
@@ -67,9 +97,11 @@ def _pdf(path: Path) -> Iterator[str]:
             # Muitos PDFs só limitam a impressão e abrem com a senha vazia.
             if reader.is_encrypted and not reader.decrypt(""):
                 raise Unreadable("This PDF is protected by a password.")
-            for page in reader.pages:
-                text = page.extract_text()
-                found = found or bool(text.strip())
+            for number, page in enumerate(reader.pages):
+                text = page.extract_text().strip()
+                if len(text) < SHORT_PAGE:
+                    text = _scanned(path, number, text)
+                found = found or bool(text)
                 yield f"{text}\n"
     except DependencyError as error:
         raise Unreadable("This PDF is protected and cannot be read.") from error
@@ -77,7 +109,9 @@ def _pdf(path: Path) -> Iterator[str]:
         logger.warning("Could not read a PDF", exc_info=True)
         raise Unreadable("This PDF is damaged and cannot be read.") from error
     if not found:
-        raise Unreadable("This PDF has no text: its pages are probably images.")
+        raise Unreadable(
+            "This PDF has no text, and none was recognized in the images of its pages."
+        )
 
 
 def _word(path: Path) -> Iterator[str]:

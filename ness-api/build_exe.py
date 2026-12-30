@@ -21,6 +21,8 @@ PyInstaller.__main__.run(
         # Carregado por nome, então o PyInstaller não o encontra sozinho.
         "--hidden-import=keyring.backends.Windows",
         "--copy-metadata=keyring",
+        # Os módulos do Windows carregam uns aos outros por dentro do C++.
+        "--collect-submodules=winrt",
         f"--distpath={ROOT / 'dist'}",
         f"--workpath={ROOT / 'build'}",
         f"--specpath={ROOT / 'build'}",

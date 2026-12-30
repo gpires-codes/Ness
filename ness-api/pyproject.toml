@@ -14,6 +14,15 @@ dependencies = [
     "openai>=3.49.0",
     "pypdf>=6",
     "uvicorn>=0.54.0",
+    "winrt-runtime>=3.2 ; sys_platform == 'win32'",
+    "winrt-windows-data-pdf>=3.2 ; sys_platform == 'win32'",
+    "winrt-windows-foundation>=3.2 ; sys_platform == 'win32'",
+    "winrt-windows-foundation-collections>=3.2 ; sys_platform == 'win32'",
+    "winrt-windows-globalization>=3.2 ; sys_platform == 'win32'",
+    "winrt-windows-graphics-imaging>=3.2 ; sys_platform == 'win32'",
+    "winrt-windows-media-ocr>=3.2 ; sys_platform == 'win32'",
+    "winrt-windows-storage>=3.2 ; sys_platform == 'win32'",
+    "winrt-windows-storage-streams>=3.2 ; sys_platform == 'win32'",
 ]
 
 [project.scripts]

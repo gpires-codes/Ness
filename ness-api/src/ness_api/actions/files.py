@@ -208,6 +208,7 @@ async def read_file(
         Field(ge=0, description="Para continuar um arquivo longo: o next_start dele"),
     ] = 0,
 ) -> ActionResult:
-    """Lê o texto de um arquivo: texto simples, código, planilha CSV, PDF ou Word
-    (.docx). Um arquivo longo vem em partes; leia as seguintes só se precisar."""
+    """Lê o texto de um arquivo: texto simples, código, planilha CSV, PDF, Word (.docx)
+    ou imagem, inclusive fotos e documentos escaneados. Um arquivo longo vem em partes;
+    leia as seguintes só se precisar."""
     return await _in_thread(_read, path, start)

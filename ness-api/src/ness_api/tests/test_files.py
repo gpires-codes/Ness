@@ -8,7 +8,7 @@ import zipfile
 import pytest
 from pypdf import PdfWriter
 
-from ness_api.actions import files, folders
+from ness_api.actions import documents, files, folders, scan
 
 
 @pytest.fixture
@@ -26,6 +26,16 @@ def home(monkeypatch, tmp_path):
     for name in ("APPDATA", "LOCALAPPDATA", "NESS_DATA_DIR"):
         monkeypatch.delenv(name, raising=False)
     return home
+
+
+@pytest.fixture(autouse=True)
+def pages(monkeypatch):
+    """O que o Windows leria na imagem de cada página."""
+    pages = {}
+    monkeypatch.setattr(
+        documents, "scan_pdf_page", lambda _path, number: pages.get(number, "")
+    )
+    return pages
 
 
 def run(action, *arguments, **options):
@@ -242,21 +252,87 @@ def test_read_pdf(home):
     assert run(files.read_file, "Documents/a.pdf")[1]["text"].strip() == "Total: 42"
 
 
+def blank_pdf(path, pages=1):
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(100, 100)
+    writer.write(path)
+
+
+def test_a_scanned_page_is_read_from_its_image(home, pages):
+    blank_pdf(home / "Documents/a.pdf", pages=2)
+    pages[1] = "Contrato"
+
+    text = run(files.read_file, "Documents/a.pdf")[1]["text"]
+
+    assert text == f"\n{documents.SCANNED}\nContrato\n"
+
+
+@pytest.mark.parametrize(
+    ("scanned", "uses_image"), [("Tota1: 42 .", False), ("Contrato " * 20, True)]
+)
+def test_the_image_replaces_only_a_text_much_shorter(home, pages, scanned, uses_image):
+    """Um carimbo em texto sobre uma página escaneada não pode esconder o resto."""
+    write(home / "Documents/a.pdf", pdf_with_text("Total: 42"))
+    pages[0] = scanned
+
+    text = run(files.read_file, "Documents/a.pdf")[1]["text"]
+
+    assert (scanned in text) is uses_image
+    assert ("Total: 42" in text) is not uses_image
+
+
+def test_a_page_that_cannot_be_scanned_keeps_its_text(home, monkeypatch):
+    def fail(_path, _number):
+        raise scan.CannotScan
+
+    monkeypatch.setattr(documents, "scan_pdf_page", fail)
+    write(home / "Documents/a.pdf", pdf_with_text("Total: 42"))
+    blank_pdf(home / "Documents/b.pdf")
+
+    assert run(files.read_file, "Documents/a.pdf")[1]["text"].strip() == "Total: 42"
+    assert "no text" in run(files.read_file, "Documents/b.pdf")[1]
+
+
+def test_read_an_image(home, monkeypatch):
+    write(home / "Documents/foto.JPG", b"\0")
+    monkeypatch.setattr(documents, "scan_image", lambda _path: "RG 123")
+    assert run(files.read_file, "Documents/foto.JPG")[1]["text"] == (
+        f"{documents.SCANNED}\nRG 123"
+    )
+
+    monkeypatch.setattr(documents, "scan_image", lambda _path: "")
+    ok, problem = run(files.read_file, "Documents/foto.JPG")
+    assert not ok and "No text" in problem
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="usa o leitor do Windows")
+def test_windows_reads_an_image_in_another_process(tmp_path):
+    path = tmp_path / "ação.pdf"
+    path.write_bytes(pdf_with_text("Contrato"))
+    broken = tmp_path / "quebrada.png"
+    broken.write_bytes(b"nada")
+
+    assert scan.scan_pdf_page(path, 0) == "Contrato"
+    with pytest.raises(scan.CannotScan):
+        scan.scan_image(broken)
+
+
 def test_unreadable_files_are_explained(home):
-    documents = home / "Documents"
-    write(documents / "foto.png", b"\x89PNG\0\0")
-    write(documents / "quebrado.pdf", b"nada")
-    write(documents / "quebrado.docx", b"nada")
-    blank = PdfWriter()
-    blank.add_blank_page(100, 100)
-    blank.write(documents / "imagem.pdf")
+    folder = home / "Documents"
+    write(folder / "video.mp4", b"\0\0")
+    write(folder / "foto.png", b"\x89PNG\0\0")
+    write(folder / "quebrado.pdf", b"nada")
+    write(folder / "quebrado.docx", b"nada")
+    blank_pdf(folder / "imagem.pdf")
     locked = PdfWriter()
     locked.add_blank_page(100, 100)
     locked.encrypt("senha", algorithm="RC4-128")
-    locked.write(documents / "senha.pdf")
+    locked.write(folder / "senha.pdf")
 
     for name, reason in {
-        "foto.png": "not a text file",
+        "video.mp4": "not a text file",
+        "foto.png": "could not read this image",
         "quebrado.pdf": "damaged",
         "quebrado.docx": "damaged",
         "imagem.pdf": "no text",

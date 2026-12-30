@@ -459,9 +459,11 @@ Decidido durante a parte:
 - A busca lê o disco na hora, com limite de 20 s; no computador do usuário, 77 mil itens levam uns 6 s. As pastas proibidas são calculadas uma vez por busca: por item, ela passava dos 20 s.
 - Um arquivo longo vem em partes de 20 mil caracteres, e um PDF é lido só até onde for preciso.
 - Word é lido com a biblioteca padrão; PDF usa a `pypdf`, carregada só ao usar, para não atrasar a abertura.
-- PDFs escaneados não têm texto: a Ness explica. Ler imagens depende da parte E.
+- **PDFs escaneados e fotos** são lidos com o reconhecimento de texto do próprio Windows (`actions/scan.py`): gratuito, e a imagem não sai do computador. Pedido pelo usuário depois de testar. Leva uns 2,7 s por página, e o texto vai marcado para o modelo, porque letras e números podem sair errados.
+- Essa leitura roda em **outro processo** (`ness-api --scan`): o componente do Windows derruba o processo ao ser descarregado, e na API isso levaria junto o chat e os lembretes.
+- Uma página com pouco texto também passa pela imagem: uma assinatura digital em texto sobre uma folha escaneada esconderia o resto.
 
-Para a B2: o risco depende também dos parâmetros (substituir um arquivo é mais grave que mover), então `risk` precisa aceitar uma função. Ao fim dela, empacotar a API e conferir a leitura de PDF.
+Para a B2: o risco depende também dos parâmetros (substituir um arquivo é mais grave que mover), então `risk` precisa aceitar uma função. Ao fim dela, gerar o instalador.
 
 ### 12. Extensões, agentes e automações: a planejar
 
@@ -585,6 +587,7 @@ Autonomia:
 | `ness-api/src/ness_api/actions/permission.py` | Níveis, riscos e quando perguntar |
 | `ness-api/src/ness_api/actions/folders.py` | Pastas conhecidas e proibidas; todo caminho passa por `find_path` |
 | `ness-api/src/ness_api/actions/files.py`, `documents.py` | Procurar, listar e ler; texto de PDF e Word |
+| `ness-api/src/ness_api/actions/scan.py` | Texto de imagens e páginas escaneadas, em outro processo |
 | `ness-api/src/ness_api/core/orchestrator.py` | Executa as ações, pede a permissão e limita os passos |
 | `ness-api/src/ness_api/routes/chat.py` | Recebe o nível e monta o histórico com as ações anteriores |
 
