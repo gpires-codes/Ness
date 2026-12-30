@@ -9,8 +9,8 @@ import {
 } from "@/core/actions";
 import { shouldShowThinkingLoader, type ChatTurn } from "@/core/chat";
 import { CHAT_CARD, OPEN_APP_ACTION, type Card } from "@/core/island";
-import { withoutLinks } from "@/core/links";
 import { reminderTitle, type Reminder } from "@/core/reminders";
+import { plainTurn } from "@/core/turns";
 
 export const ALLOW_ACTION = "allow";
 export const DENY_ACTION = "deny";
@@ -104,10 +104,10 @@ function chatCard(
   { messages, isLoading, error, confirmation, runningAction }: Conversation,
   t: TFunction,
 ): Card {
-  const reply = withoutLinks(
-    messages.filter((message) => message.role === "assistant").at(-1)
-      ?.content ?? "",
-  );
+  const last = messages
+    .filter((message) => message.role === "assistant")
+    .at(-1);
+  const reply = last ? plainTurn(last, isLoading, t) : "";
   const card: Card = {
     id: CHAT_CARD,
     icon: "ness",

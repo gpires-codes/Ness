@@ -28,7 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 import { ActionTrace } from "./ActionTrace";
-import { LinkedText } from "./LinkedText";
+import { Markdown } from "./Markdown";
 
 interface Props {
   messages: ChatTurn[];
@@ -52,9 +52,7 @@ function Bubble({
         isUser && "bg-background",
       )}
     >
-      <div className="whitespace-pre-wrap break-words text-[14px]">
-        {children}
-      </div>
+      {children}
     </div>
   );
 }
@@ -72,7 +70,10 @@ function ReplyBlocks({
       {blocks.map((block, index) =>
         block.type === "text" ? (
           <Bubble key={index}>
-            <LinkedText text={block.text} />
+            <Markdown
+              text={block.text}
+              isWriting={isResponding && index === blocks.length - 1}
+            />
           </Bubble>
         ) : (
           <ActionTrace
@@ -122,7 +123,7 @@ export function ChatMessageScroller({
               {messages.map((message, index) => {
                 const isUser = message.role === "user";
                 const blocks = withRunningAction(
-                  message.blocks ?? [],
+                  message.blocks,
                   message === lastReply ? runningAction : null,
                 );
                 const hasText =
@@ -143,7 +144,9 @@ export function ChatMessageScroller({
                         <MessageContent className="gap-1">
                           <MessageHeader></MessageHeader>
                           {isUser ? (
-                            <Bubble isUser>{message.content}</Bubble>
+                            <Bubble isUser>
+                              <Markdown text={message.content} />
+                            </Bubble>
                           ) : (
                             <ReplyBlocks
                               blocks={blocks}

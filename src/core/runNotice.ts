@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 
 import { describeParameters } from "./actions";
 import { actionOutcome } from "./chat";
-import { withoutLinks } from "./links";
+import { plainText } from "./markdown";
 import { NESS_SOURCE, type Notice } from "./notices";
 
 /** Uma mensagem enviada e tudo o que veio depois dela. */
@@ -77,7 +77,7 @@ export function runNotice(
     return {
       ...notice,
       title: t("notice.reply"),
-      text: beginning(withoutLinks(reply)),
+      text: beginning(plainText(reply)),
     };
   }
   // O modelo pode terminar no download, sem dizer mais nada.

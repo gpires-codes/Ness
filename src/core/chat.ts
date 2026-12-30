@@ -29,16 +29,16 @@ export type TurnBlock =
 export type ChatTurn = {
   id: string;
   role: "user" | "assistant";
-  /** Tudo em um texto só, para a ilha e para copiar. */
+  /** Tudo em um texto só, como foi escrito, para copiar. */
   content: string;
   /** O mesmo, em ordem e separado, para a conversa. */
-  blocks?: TurnBlock[];
+  blocks: TurnBlock[];
   /** O app fechou antes de a resposta terminar. */
   interrupted?: boolean;
 };
 
 export function shouldShowThinkingLoader(
-  messages: ChatTurn[],
+  messages: Omit<ChatTurn, "blocks">[],
   isLoading: boolean,
 ): boolean {
   if (!isLoading) return false;

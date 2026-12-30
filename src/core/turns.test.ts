@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { CONTROLLING } from "./actions";
 import i18n from "./i18n";
-import { toChatTurn, withRunningAction } from "./turns";
+import { plainTurn, toChatTurn, withRunningAction } from "./turns";
 
 vi.mock("./api", () => ({ apiFetch: vi.fn(), apiFetchUrl: vi.fn() }));
 
@@ -80,6 +80,17 @@ describe("toChatTurn", () => {
     const message = { id: "s", role: "system", parts: [] } as UIMessage;
     expect(toChatTurn(message, i18n.t)).toBeNull();
   });
+});
+
+it("plainTurn formats the texts, and never the name of a file", () => {
+  const result = turn(
+    text("**Vou** ler."),
+    action("read_file", { path: "a\\_b\\__init__.py" }, "done"),
+    text("Pronto: `x"),
+  );
+  expect(result && plainTurn(result, true, i18n.t)).toBe(
+    "Vou ler.\n\nLer arquivo (a\\_b\\__init__.py): feito.\n\nPronto: x",
+  );
 });
 
 describe("withRunningAction", () => {

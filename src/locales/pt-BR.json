@@ -21,6 +21,8 @@
       "failed": "{{action}}: falhou.",
       "unavailable": "{{action}}: ainda não disponível."
     },
+    "copyCode": "Copiar código",
+    "copied": "Copiado",
     "steps": "{{total}} ações",
     "stepsFailed": "{{total}} com falha",
     "stepsDenied": "{{total}} sem permissão",

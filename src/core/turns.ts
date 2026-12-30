@@ -14,6 +14,7 @@ import {
   type TurnBlock,
 } from "./chat";
 import { wasInterrupted } from "./conversations";
+import { completeMarkdown, plainText } from "./markdown";
 
 /** Uma ação logo depois de outra entra no mesmo bloco. */
 function addStep(blocks: TurnBlock[], step: ActionStep): TurnBlock[] {
@@ -21,6 +22,15 @@ function addStep(blocks: TurnBlock[], step: ActionStep): TurnBlock[] {
   return last?.type === "actions"
     ? [...blocks.slice(0, -1), { ...last, steps: [...last.steps, step] }]
     : [...blocks, { type: "actions", steps: [step] }];
+}
+
+/** Uma ação terminada, em uma frase. */
+function describeStep(
+  { name, parameters, status }: ActionStep,
+  t: TFunction,
+): string {
+  const action = describePastAction(name, parameters, t);
+  return t(`chat.action.${status}`, { action });
 }
 
 /** O que a tela mostra de uma mensagem, ou null se ela não aparece. */
@@ -39,14 +49,10 @@ export function toChatTurn(message: UIMessage, t: TFunction): ChatTurn | null {
     } else if (part.type === "tool-call") {
       const outcome = actionOutcome(part.output);
       if (!outcome) continue;
-      const { name, input } = part;
-      content.push(
-        t(`chat.action.${outcome}`, {
-          action: describePastAction(name, input, t),
-        }),
-      );
-      const parameters = actionParameters(input);
-      blocks = addStep(blocks, { name, parameters, status: outcome });
+      const parameters = actionParameters(part.input);
+      const step = { name: part.name, parameters, status: outcome };
+      content.push(describeStep(step, t));
+      blocks = addStep(blocks, step);
     }
   }
 
@@ -57,6 +63,24 @@ export function toChatTurn(message: UIMessage, t: TFunction): ChatTurn | null {
     content: content.filter(Boolean).join("\n\n"),
     blocks,
   };
+}
+
+/**
+ * O que a ilha mostra de uma resposta: sem formatação. As ações ficam de fora do
+ * Markdown, que mudaria o nome de um arquivo como `__init__.py`.
+ */
+export function plainTurn(
+  { blocks }: ChatTurn,
+  isWriting: boolean,
+  t: TFunction,
+): string {
+  return blocks
+    .flatMap((block) =>
+      block.type === "text"
+        ? [plainText(isWriting ? completeMarkdown(block.text) : block.text)]
+        : block.steps.map((step) => describeStep(step, t)),
+    )
+    .join("\n\n");
 }
 
 /** Junta a ação em andamento: ela só entra na conversa depois de terminar. */

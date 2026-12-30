@@ -1,33 +1,10 @@
 import { apiFetch } from "./api";
 
-export type TextPart = string | { label: string; url: string };
-
-/** `[nome](endereço)` ou só o endereço; um par de parênteses pode ser dele. */
-const LINK =
-  /\[([^\]\n]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)|https?:\/\/(?:[^\s()<>"]|\([^\s()]*\))+/g;
-
-/** Separa os links do resto do texto. */
-export function splitLinks(text: string): TextPart[] {
-  const parts: TextPart[] = [];
-  let end = 0;
-  for (const match of text.matchAll(LINK)) {
-    // O ponto no fim é da frase, e não do endereço.
-    const whole = match[1] ? match[0] : match[0].replace(/[.,;:!?'*\]]+$/, "");
-    const url = match[2] ?? whole;
-    if (!URL.canParse(url)) continue;
-    if (match.index > end) parts.push(text.slice(end, match.index));
-    parts.push({ label: match[1] ?? url, url });
-    end = match.index + whole.length;
-  }
-  if (end < text.length) parts.push(text.slice(end));
-  return parts;
-}
-
-/** Para onde não há como clicar, como a ilha: só os nomes dos links. */
-export function withoutLinks(text: string): string {
-  return splitLinks(text)
-    .map((part) => (typeof part === "string" ? part : part.label))
-    .join("");
+/** Só estes abrem: um `file:` executaria um programa. */
+export function isWebAddress(url: unknown): url is string {
+  return (
+    typeof url === "string" && /^https?:\/\//i.test(url) && URL.canParse(url)
+  );
 }
 
 /**

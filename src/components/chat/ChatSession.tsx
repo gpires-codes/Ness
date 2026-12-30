@@ -282,7 +282,15 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     () =>
       outgoing === null
         ? chatTurns
-        : [...chatTurns, { id: "outgoing", role: "user", content: outgoing }],
+        : [
+            ...chatTurns,
+            {
+              id: "outgoing",
+              role: "user",
+              content: outgoing,
+              blocks: [{ type: "text", text: outgoing }],
+            },
+          ],
     [chatTurns, outgoing],
   );
 

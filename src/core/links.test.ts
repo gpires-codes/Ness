@@ -1,57 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
-import { hiddenHost, splitLinks, withoutLinks } from "./links";
+import { hiddenHost, isWebAddress } from "./links";
 
-describe("splitLinks", () => {
-  it("finds named and bare links", () => {
-    expect(
-      splitLinks("Veja [o G1](https://g1.globo.com/a?b=1) e https://b.com/x."),
-    ).toEqual([
-      "Veja ",
-      { label: "o G1", url: "https://g1.globo.com/a?b=1" },
-      " e ",
-      { label: "https://b.com/x", url: "https://b.com/x" },
-      ".",
-    ]);
-  });
-
-  it("knows which parentheses belong to the address", () => {
-    const url = "https://pt.wikipedia.org/wiki/Osasco_(clube)";
-    expect(splitLinks(`([wiki](${url}))`)).toEqual([
-      "(",
-      { label: "wiki", url },
-      ")",
-    ]);
-    expect(splitLinks(`Ler site (${url}): feito.`)).toEqual([
-      "Ler site (",
-      { label: url, url },
-      "): feito.",
-    ]);
-  });
-
-  it("leaves everything else as text", () => {
-    for (const text of [
-      "",
-      "oi",
-      "[a](b)",
-      "[x](javascript:alert(1))",
-      "[x](file:///C:/a.exe)",
-      "[x](https://a.com",
-    ]) {
-      expect(
-        splitLinks(text).filter(
-          (part) => typeof part !== "string" && !part.url.startsWith("https"),
-        ),
-      ).toEqual([]);
-      expect(withoutLinks(text)).toBe(text);
-    }
-  });
-});
-
-it("withoutLinks keeps only the names", () => {
-  expect(
-    withoutLinks("Dólar a 5,10 ([bcb.gov.br](https://bcb.gov.br/x))"),
-  ).toBe("Dólar a 5,10 (bcb.gov.br)");
+it("isWebAddress accepts only what a browser opens", () => {
+  expect(isWebAddress("https://a.com/x?b=1")).toBe(true);
+  for (const url of [
+    undefined,
+    "",
+    "b",
+    "https://",
+    "javascript:alert(1)",
+    "file:///C:/a.exe",
+    "mailto:a@b.com",
+  ]) {
+    expect(isWebAddress(url)).toBe(false);
+  }
 });
 
 it("hiddenHost shows where a disguised link goes", () => {

@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas, central de notificações e autonomia (arquivos, sites e controle do computador).
-- **Próximo passo:** na seção "Melhorias antes do merge", o usuário testa a parte A no app; depois, a parte B, com a pergunta 1 respondida. O PR #12 (`feat/autonomy`) está aberto e sem conflitos, mas o usuário quer as melhorias **antes do merge e do instalador**: continuar na mesma branch e não juntar sem ele pedir.
+- **Próximo passo:** na seção "Melhorias antes do merge", o usuário testa as partes A e B no app (fechar e abrir: a API mudou); depois, a parte C. O PR #12 (`feat/autonomy`) está aberto e sem conflitos, mas o usuário quer as melhorias **antes do merge e do instalador**: continuar na mesma branch e não juntar sem ele pedir.
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -563,9 +563,9 @@ Decidido durante a parte:
 
 Pedidas pelo usuário em 30/12/2026, com a parte E1 já testada. Uma parte por vez, cada uma testada por ele no app antes da próxima. Só as telas mudam nas partes A, B e C.
 
-**Perguntas ao usuário, ainda sem resposta** (com a sugestão): a 1 antes da parte B, a 2 antes da parte D
-1. "Melhorar o texto na digitação": é a resposta aparecendo enquanto a Ness escreve, ou também o campo em que ele digita? Sugestão: formatar a resposta, inclusive enquanto chega, e as mensagens já enviadas; o campo continua em texto simples.
-2. Música na ilha: só música, ou qualquer mídia, como um vídeo no Chrome? Sugestão: qualquer uma, com uma opção nas Configurações para desligar.
+**Decidido com o usuário (30/12/2026)**
+1. Formatar as respostas, inclusive enquanto chegam, e as mensagens já enviadas. O campo de mensagem continua em texto simples.
+2. A ilha mostra qualquer mídia, e não só música, com uma opção nas Configurações para desligar.
 
 **Parte A: ações com o Trace do shadcn: feita, falta o teste do usuário**
 - [x] Cada ação vira uma linha com ícone e estado, no lugar do texto "Ver janela (Spotify): feito." ([Trace](https://ui.shadcn.com/docs/components/base/trace), `npx shadcn@latest add trace`; depende do `collapsible`; o projeto usa a versão `base`)
@@ -576,12 +576,14 @@ Pedidas pelo usuário em 30/12/2026, com a parte E1 já testada. Uma parte por v
 - A API só envia uma ação quando ela termina. A linha em andamento vem de `runningAction` (`withRunningAction`) e aparece também no `RunningActionPanel` até a parte C decidir.
 - Nada mudou no arquivo das conversas: as salvas antes abrem no formato novo.
 
-**Parte B: texto formatado (Markdown)**
-- [ ] Negrito, listas, títulos, tabelas e código nas respostas, também enquanto chegam, sem o `**` piscar antes de fechar
-- [ ] Bloco de código com botão de copiar
-- [ ] Ilha e notificações: sem formatação, mas também sem os símbolos (hoje `withoutLinks` tira só os links)
-- Opções vistas: `react-markdown` com `remark-gfm` (MIT, mais leve) ou `streamdown` (Apache-2.0, feito para texto que ainda está chegando). O [Typeset](https://ui.shadcn.com/docs/typeset), do shadcn, dá o estilo.
-- **Segurança, obrigatório:** não carregar imagens, porque o endereço de uma levaria dados embora sem ninguém clicar; não aceitar HTML; e manter nos links o que `LinkedText.tsx` faz hoje (abrir por `openLink`, sem `href`, e mostrar o site quando o nome do link não diz qual é).
+**Parte B: texto formatado (Markdown): feita, falta o teste do usuário**
+- [x] Negrito, listas, títulos, tabelas e código nas respostas e nas mensagens enviadas, também enquanto chegam, sem o `**` piscar antes de fechar
+- [x] Bloco de código com botão de copiar
+- [x] Ilha e notificações: sem formatação e sem os símbolos (`plainText`)
+- `react-markdown` com `remark-gfm`, `remark-breaks` e `remend`, que fecha o que ainda está chegando. O Typeset não existe no registro do shadcn: o estilo é a classe `message-text`, em `index.css`.
+- A API mudou em uma frase: as instruções proibiam Markdown (`brain/prompt.py`). Agora o pedem só quando ajuda a ler.
+- **Segurança, obrigatório** (em `Markdown.tsx`): imagem nunca é carregada e vira um link, porque o endereço dela levaria dados embora sem ninguém clicar; HTML aparece como texto; links só `http` e `https`, sem `href`, abertos por `openLink`, e com o site ao lado quando o nome não diz qual é.
+- O Markdown apaga a barra de `ana\.ssh`. `keepPaths`, em `core/markdown.ts`, a devolve aos caminhos do Windows, também na ilha.
 
 **Parte C: status do que está sendo feito**
 - [ ] Uma linha viva na conversa, como a da ilha: "Pensando…", "Lendo a janela do Spotify…", "Escrevendo…", com brilho no texto. Referências do usuário: o status do Orca e o do shadcn ([Marker](https://ui.shadcn.com/docs/components/base/marker) e a classe `shimmer`, que já vem no `shadcn/tailwind.css` do projeto)
@@ -735,6 +737,7 @@ Autonomia:
 | `ness-api/src/ness_api/actions/uia.py`, `keyboard.py`, `com.py` | UI Automation, teclado e mouse do Windows |
 | `ness-api/src/ness_api/search/` | Serviços de pesquisa e a escolha entre eles |
 | `src/core/links.ts` | Links nas respostas |
+| `src/core/markdown.ts`, `src/components/chat/Markdown.tsx` | Texto formatado, e o mesmo sem formatação para a ilha e as notificações |
 | `ness-api/src/ness_api/core/orchestrator.py` | Executa as ações, pede a permissão e limita os passos |
 | `ness-api/src/ness_api/routes/chat.py` | Recebe o nível e monta o histórico com as ações anteriores |
 

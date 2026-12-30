@@ -12,8 +12,12 @@ beforeAll(() => i18n.changeLanguage("pt-BR"));
 const NOW = new Date(2026, 0, 30, 14, 0).getTime();
 const MINUTE = 60_000;
 
-const question: ChatTurn = { id: "user-1", role: "user", content: "Olá" };
-const answer: ChatTurn = { id: "ness-1", role: "assistant", content: "Oi" };
+const says = (content: string): Pick<ChatTurn, "content" | "blocks"> => ({
+  content,
+  blocks: [{ type: "text", text: content }],
+});
+const question: ChatTurn = { id: "user-1", role: "user", ...says("Olá") };
+const answer: ChatTurn = { id: "ness-1", role: "assistant", ...says("Oi") };
 const nextQuestion: ChatTurn = { ...question, id: "user-2" };
 
 const cardsOf = (
@@ -64,13 +68,19 @@ describe("islandCards", () => {
 
   it("summarizes the reply with its beginning as it arrives", () => {
     const content = `\n${"palavra ".repeat(50)}`;
-    const messages = [question, { ...answer, content }];
+    const messages = [question, { ...answer, ...says(content) }];
     const [card] = cardsOf({ messages, isLoading: true });
 
-    expect(card.text).toBe(content);
+    expect(card.text).toBe(content.trim());
     expect(card.summary).toMatch(/^palavra/);
     expect(card.summary).toHaveLength(60);
     expect(card.progress).toBeUndefined();
+  });
+
+  it("shows the reply without symbols, even the ones still open", () => {
+    const messages = [question, { ...answer, ...says("## Fim\n\n- **Ana") }];
+    const [card] = cardsOf({ messages, isLoading: true });
+    expect(card.text).toBe("Fim\n\n• Ana");
   });
 
   it("shows errors only after the request ends", () => {
@@ -128,7 +138,7 @@ describe("islandCards", () => {
       parameters: { url },
       progress: 0.425,
     };
-    const messages = [question, { ...answer, content: "Vou baixar" }];
+    const messages = [question, { ...answer, ...says("Vou baixar") }];
     const cards = cardsOf({ messages, isLoading: true, runningAction });
 
     expect(cards).toMatchObject([
