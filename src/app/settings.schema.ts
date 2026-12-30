@@ -8,8 +8,16 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 
-import { defineSettings, type SettingsSchema } from "@/core/settings/types";
+import {
+  defineSettings,
+  type SettingsSchema,
+  type Values,
+} from "@/core/settings/types";
 import { NO_SOUND, WINDOWS_SOUND } from "@/core/sounds";
+
+/** No automático, qualquer uma das chaves salvas pode ser a usada. */
+const usesKeyOf = (service: string) => (values: Values) =>
+  values.search === "auto" || values.search === service;
 
 /**
  * ÚNICO arquivo de settings que muda de app pra app.
@@ -120,7 +128,7 @@ export const settingsSchema: SettingsSchema = defineSettings({
           provider: "tavily",
           label: "settings.tavilykey.label",
           description: "settings.tavilykey.description",
-          visibleIf: (values) => values.search === "tavily",
+          visibleIf: usesKeyOf("tavily"),
         },
         {
           key: "exakey",
@@ -128,7 +136,7 @@ export const settingsSchema: SettingsSchema = defineSettings({
           provider: "exa",
           label: "settings.exakey.label",
           description: "settings.exakey.description",
-          visibleIf: (values) => values.search === "exa",
+          visibleIf: usesKeyOf("exa"),
         },
         {
           key: "bravekey",
@@ -136,7 +144,7 @@ export const settingsSchema: SettingsSchema = defineSettings({
           provider: "brave",
           label: "settings.bravekey.label",
           description: "settings.bravekey.description",
-          visibleIf: (values) => values.search === "brave",
+          visibleIf: usesKeyOf("brave"),
         },
       ],
     },

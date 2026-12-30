@@ -125,7 +125,7 @@
     "search": {
       "label": "Serviço de pesquisa",
       "auto": "Automático",
-      "autoDescription": "Já funciona, sem criar conta. Custa cerca de US$ 0,01 por pesquisa, na chave de IA que você usa. Se você salvar a chave do Tavily, do Exa ou do Brave, usa ela.",
+      "autoDescription": "Usa a primeira chave salva abaixo, nesta ordem. Sem nenhuma, usa a sua chave de IA, por cerca de US$ 0,01 por pesquisa.",
       "tavilyDescription": "Grátis até 1.000 pesquisas por mês. Precisa de uma conta, sem cartão.",
       "exaDescription": "Grátis até 2.500 pesquisas por mês. Precisa de uma conta e pode pedir um cartão para confirmar.",
       "braveDescription": "Grátis até cerca de 1.000 pesquisas por mês. Precisa de uma conta com cartão.",

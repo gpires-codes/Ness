@@ -125,7 +125,7 @@
     "search": {
       "label": "Search service",
       "auto": "Automatic",
-      "autoDescription": "Works right away, with no account to create. Costs about US$ 0.01 per search, on the AI key you use. If you save a Tavily, Exa or Brave key, it uses that one.",
+      "autoDescription": "Uses the first key saved below, in this order. With none, it uses your AI key, for about US$ 0.01 per search.",
       "tavilyDescription": "Free up to 1,000 searches per month. Needs an account, no card.",
       "exaDescription": "Free up to 2,500 searches per month. Needs an account and may ask for a card to confirm it.",
       "braveDescription": "Free up to about 1,000 searches per month. Needs an account with a card.",
