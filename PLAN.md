@@ -2,8 +2,8 @@
 
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
-- **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** o usuário testar a parte E1 da etapa 11 (usar outros programas) no app e, com o resultado, decidir se a E2 é preciso. Tudo na branch `feat/autonomy`, sem push. Na pesquisa da parte C, Exa, Brave e Anthropic só foram testados com respostas de mentira.
+- **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas, central de notificações e autonomia (arquivos, sites e controle do computador).
+- **Próximo passo:** juntar o PR da etapa 11 (`feat/autonomy`) e perguntar ao usuário as outras ideias, em "Planejamento em aberto". Na pesquisa da parte C, Exa, Brave e Anthropic só foram testados com respostas de mentira.
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -389,7 +389,7 @@ Pendências que podem pesar na ordem:
 - **API não volta sozinha:** uma extensão que derrube a API levaria junto o chat e os lembretes.
 - **Instalador sem atualização automática:** pesa mais se outras pessoas forem usar a Ness.
 
-### 11. Autonomia: em andamento
+### 11. Autonomia: concluída
 
 Pedido do usuário: menos pedidos de permissão, e a Ness capaz de ler arquivos, baixar, mover, ver sites e controlar o computador. Tabela e partes aprovadas por ele. Feita na branch `feat/autonomy`, que já inclui os textos de `docs/step-11-plan`.
 
@@ -520,7 +520,7 @@ Decidido durante a parte:
 - Um programa que roda como administrador ignora a Ness. É uma proteção do Windows.
 - `control_music` não escolhe uma música nova: só controla o que já está aberto.
 
-#### Parte E: controlar outros programas: E1 pronta, falta o teste do usuário
+#### Parte E: controlar outros programas: E1 concluída, E2 em aberto
 Dois jeitos comparados em 30/12/2026, sem código no app e sem chamar nenhum modelo:
 
 - **Pela lista de botões e campos** (UI Automation, a que os leitores de tela usam): só texto, lida em até 0,2 s sem os itens fora da tela. Na maior janela aberta, 168 itens e uns 1.900 tokens. Na Calculadora e em um Chrome de teste, clicou, marcou e digitou sem usar o mouse nem o teclado. O campo de senha vem marcado, e dá para recusá-lo no código.
@@ -536,7 +536,7 @@ Decisão do usuário, em 30/12/2026: começar pela lista (**E1**).
 - [x] O chat e a ilha mostram "A Ness está no controle". Mexer no mouse interrompe até o fim da resposta
 - [x] O que a Ness viu e fez fica em `screen_log.txt`, na pasta de dados dela, para descobrir por que uma tarefa deu errado. Uma conversa anônima não deixa registro
 - [x] Testado em um navegador, com uma janela de mentira, e de verdade em um Chrome de teste e na Calculadora, sem modelo: cerca de 0,7 s por passo
-- [ ] Testado no app pelo usuário. **Só esse teste diz se o Luna escolhe bem o que clicar**
+- [x] Testado no app pelo usuário, com o Luna, na Calculadora e no Spotify
 
 Decidido durante a parte:
 - Quem decide se pergunta é o código, pelo nome do botão. Um botão de enviar com um nome fora do comum, ou só com um ícone sem nome, pode escapar. Enter em um navegador ou mensageiro conta como enviar, menos em um campo de pesquisa.
