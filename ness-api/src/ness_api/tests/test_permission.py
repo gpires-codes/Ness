@@ -9,6 +9,10 @@ from ness_api.actions.permission import find_addresses, is_known_address
         ("https://ness.app/a?b=1", "baixa https://ness.app/a?b=1 pra mim"),
         ("https://www.ness.app/a", "abre ness.app/a."),
         ("https://ness.app/", "abre https://ness.app"),
+        # Como vem ao copiar da barra do navegador.
+        ("https://www.ness.app/a/b-c/", "resuma https://www.ness.app/a/b-c/"),
+        ("https://www.ness.app/a/b-c", "resuma https://www.ness.app/a/b-c/"),
+        ("https://ness.app/a/", "resuma (www.ness.app/a)"),
         ("https://www.youtube.com", "abre o YouTube"),
         ("https://www.youtube.com/", "abre o YouTube, por favor"),
         ("https://google.com.br", "abre google.com.br"),
@@ -26,6 +30,10 @@ def test_an_address_from_the_user_is_known(url, text):
         # O endereço da pessoa com algo a mais.
         ("https://ness.app/a?d=saldo", "abre https://ness.app/a"),
         ("https://ness.app/a", "abre https://ness.app/a/b"),
+        ("https://www.ness.app/a/", "abre https://www.ness.app/a/b/"),
+        ("https://www.ness.app/a/?d=saldo", "abre https://www.ness.app/a/"),
+        ("https://ness.app/a", "abre https://www.mau-ness.app/a"),
+        ("https://ness.app/a", "abre https://mau.www.ness.app/a"),
         ("https://youtube.com/saldo", "abre o youtube"),
         ("https://youtube.com#saldo", "abre o youtube"),
         ("https://saldo-10.youtube.com", "abre o youtube"),

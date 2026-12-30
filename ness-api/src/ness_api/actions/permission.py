@@ -36,7 +36,9 @@ def is_known_address(url: str, user_text: str) -> bool:
         return False
     text = user_text.casefold()
     bare = re.sub(r"^https?://(www\.)?", "", url.casefold()).rstrip("/")
-    if re.search(rf"(?<![\w.@-]){re.escape(bare)}(?![\w/?#&=%-]|\.\w)", text):
+    # O "www." e a barra do fim podem estar no texto ou não.
+    written = rf"(?<![\w.@-])(?:https?://)?(?:www\.)?{re.escape(bare)}/?"
+    if re.search(rf"{written}(?![\w/?#&=%-]|\.\w)", text):
         return True
     has_more = address.path.strip("/") or address.query or address.fragment
     if has_more or address.username is not None or address.port:
