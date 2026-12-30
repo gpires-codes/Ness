@@ -58,12 +58,21 @@ export function actionOutcome(output: unknown): ActionOutcome | null {
 const chatModelsSchema = z.array(chatModelSchema);
 const errorSchema = z.object({ detail: z.string() });
 
+/** Quem escolheu um modelo que saiu fica com o que entrou no lugar dele. */
+const REPLACED_MODELS = new Map([
+  ["anthropic:claude-haiku-4-5", "anthropic:claude-haiku-5-5"],
+]);
+
 export function resolveSelectedModel(
   models: ChatModel[],
-  preferredModel: unknown,
+  savedModel: unknown,
 ): string {
+  const preferredModel =
+    typeof savedModel === "string"
+      ? (REPLACED_MODELS.get(savedModel) ?? savedModel)
+      : undefined;
   if (
-    typeof preferredModel === "string" &&
+    preferredModel !== undefined &&
     models.some((model) => model.id === preferredModel)
   ) {
     return preferredModel;

@@ -3,8 +3,8 @@ from anthropic import APIError, AsyncAnthropic, AuthenticationError, RateLimitEr
 from .base import Found, SearchError, Source, instructions, unique
 
 # O mais barato; quem escreve a resposta final é o modelo da conversa.
-MODEL = "claude-haiku-4-5-20251001"
-MAX_TOKENS = 1500
+MODEL = "claude-haiku-5-5"
+MAX_TOKENS = 4000  # inclui o que o modelo pensa antes de responder
 
 
 async def search(query: str, key: str) -> Found:
@@ -13,6 +13,7 @@ async def search(query: str, key: str) -> Found:
             response = await client.messages.create(
                 model=MODEL,
                 max_tokens=MAX_TOKENS,
+                output_config={"effort": "low"},
                 system=instructions(),
                 messages=[{"role": "user", "content": f"Search the web for: {query}"}],
                 # Uma pesquisa por ação: é por ela que a Anthropic cobra.

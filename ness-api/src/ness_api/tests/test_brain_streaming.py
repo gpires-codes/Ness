@@ -2,6 +2,8 @@ import asyncio
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from ness_api.brain.anthropic_brain import AnthropicBrain, _to_anthropic
 from ness_api.actions import registry
 from ness_api.brain.base import (
@@ -12,6 +14,7 @@ from ness_api.brain.base import (
     past_actions,
 )
 from ness_api.brain.openai_brain import OpenAIBrain, _to_openai
+from ness_api.core.exceptions import BrainProviderError
 
 
 class FakeAsyncStream:
@@ -279,3 +282,22 @@ def test_the_instructions_do_not_change_during_a_response(monkeypatch):
 
     assert sent == ["primeira", "primeira"]
     assert AnthropicBrain("test-key").system == "primeira"
+
+
+def test_anthropic_explains_a_refusal(monkeypatch):
+    """Sem isto, a resposta acabaria vazia, sem dizer por quê."""
+    with pytest.raises(BrainProviderError, match="recusou"):
+        anthropic_events(monkeypatch, "refusal", [])
+
+
+def test_anthropic_request_saves_where_it_can():
+    question = {"role": "user", "content": "Oi"}
+    call = ActionCall("calendar_read", {}, "call-1")
+    history = [question, past_actions("", [call]), action_result(call, "ok", True)]
+    haiku = AnthropicBrain("test-key", "claude-haiku-5-5")
+
+    assert haiku._request([question])["output_config"] == {"effort": "low"}
+    assert "cache_control" not in haiku._request([question])
+    # No meio de uma tarefa, a chamada seguinte repete esta inteira.
+    assert haiku._request(history)["cache_control"] == {"type": "ephemeral"}
+    assert "output_config" not in AnthropicBrain("test-key")._request(history)

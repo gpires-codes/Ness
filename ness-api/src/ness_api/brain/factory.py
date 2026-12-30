@@ -90,12 +90,12 @@ MODEL_REGISTRY: dict[str, ModelDefinition] = {
         capabilities=("chat",),
         brain_factory=lambda: _create("anthropic", "claude-sonnet-5"),
     ),
-    "anthropic:claude-haiku-4-5": ModelDefinition(
-        id="anthropic:claude-haiku-4-5",
-        label="Anthropic · Claude Haiku 4.5",
+    "anthropic:claude-haiku-5-5": ModelDefinition(
+        id="anthropic:claude-haiku-5-5",
+        label="Anthropic · Claude Haiku 5.5",
         provider="anthropic",
         capabilities=("chat",),
-        brain_factory=lambda: _create("anthropic", "claude-haiku-4-5-20251001"),
+        brain_factory=lambda: _create("anthropic", "claude-haiku-5-5"),
     ),
 }
 

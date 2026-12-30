@@ -46,6 +46,13 @@ describe("resolveSelectedModel", () => {
     expect(resolveSelectedModel(models, "removed:model")).toBe("openai:gpt-4o");
     expect(resolveSelectedModel([], "anthropic:claude")).toBe("");
   });
+
+  it("moves to the model that replaced the saved one", () => {
+    const haiku = { ...models[1], id: "anthropic:claude-haiku-5-5" };
+    expect(
+      resolveSelectedModel([...models, haiku], "anthropic:claude-haiku-4-5"),
+    ).toBe("anthropic:claude-haiku-5-5");
+  });
 });
 
 describe("shouldShowThinkingLoader", () => {
