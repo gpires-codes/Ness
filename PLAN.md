@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas, central de notificações e autonomia (arquivos, sites e controle do computador).
-- **Próximo passo:** juntar o PR da etapa 11 (`feat/autonomy`) e perguntar ao usuário as outras ideias, em "Planejamento em aberto". Na pesquisa da parte C, Exa, Brave e Anthropic só foram testados com respostas de mentira.
+- **Próximo passo:** a seção "Melhorias antes do merge", a começar pelas perguntas dela. O PR #12 (`feat/autonomy`) está aberto e sem conflitos, mas o usuário quer as melhorias **antes do merge e do instalador**: continuar na mesma branch e não juntar sem ele pedir.
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -558,6 +558,48 @@ Decidido durante a parte:
 - Decidir pelo `screen_log.txt`: se o item não estava na lista, a imagem ajuda. Se estava, e o modelo escolheu mal, a imagem não resolve; testar antes um modelo melhor, a começar pelo Haiku 5.5.
 
 **Haiku 5.5:** entrou no lugar do 4.5, por um décimo do preço (US$ 0,10 e US$ 0,50 por milhão de tokens). Ele pensa antes de responder, e o esforço está no mínimo (`low`). Quem usava o 4.5 passa para ele sozinho.
+
+### Melhorias antes do merge: a fazer
+
+Pedidas pelo usuário em 30/12/2026, com a parte E1 já testada. Uma parte por vez, cada uma testada por ele no app antes da próxima. Só as telas mudam nas partes A, B e C.
+
+**Perguntar antes de começar** (com a sugestão)
+1. "Melhorar o texto na digitação": é a resposta aparecendo enquanto a Ness escreve, ou também o campo em que ele digita? Sugestão: formatar a resposta, inclusive enquanto chega, e as mensagens já enviadas; o campo continua em texto simples.
+2. Música na ilha: só música, ou qualquer mídia, como um vídeo no Chrome? Sugestão: qualquer uma, com uma opção nas Configurações para desligar.
+
+**Parte A: ações com o Trace do shadcn**
+- [ ] Cada ação vira uma linha com ícone e estado, no lugar do texto "Ver janela (Spotify): feito." ([Trace](https://ui.shadcn.com/docs/components/base/trace), `npx shadcn@latest add trace`; depende do `collapsible`; o projeto usa a versão `base`)
+- [ ] Estados: em andamento, feita, falhou, negada. Ao abrir a linha, os parâmetros completos
+- [ ] Várias ações seguidas ficam juntas, recolhidas quando a resposta termina
+- [ ] "Ver janela" vira "Ler janela": o usuário achou que a Ness estava olhando a tela
+- Hoje `ChatSession.tsx` (`chatTurns`) junta tudo em um texto só, `ChatTurn.content`. Será preciso guardar também as partes (texto e ação) em ordem. O `content` continua existindo: a ilha (`cards.ts`), o botão de copiar e `shouldShowThinkingLoader` dependem dele.
+- `describePastAction` e `actionIcon`, em `core/actions.ts`, já dão o nome e o ícone. Os textos do modelo e dos sites passam por `revealInvisible`: manter.
+- Conversas salvas precisam continuar abrindo, com as ações no formato novo.
+
+**Parte B: texto formatado (Markdown)**
+- [ ] Negrito, listas, títulos, tabelas e código nas respostas, também enquanto chegam, sem o `**` piscar antes de fechar
+- [ ] Bloco de código com botão de copiar
+- [ ] Ilha e notificações: sem formatação, mas também sem os símbolos (hoje `withoutLinks` tira só os links)
+- Opções vistas: `react-markdown` com `remark-gfm` (MIT, mais leve) ou `streamdown` (Apache-2.0, feito para texto que ainda está chegando). O [Typeset](https://ui.shadcn.com/docs/typeset), do shadcn, dá o estilo.
+- **Segurança, obrigatório:** não carregar imagens, porque o endereço de uma levaria dados embora sem ninguém clicar; não aceitar HTML; e manter nos links o que `LinkedText.tsx` faz hoje (abrir por `openLink`, sem `href`, e mostrar o site quando o nome do link não diz qual é).
+
+**Parte C: status do que está sendo feito**
+- [ ] Uma linha viva na conversa, como a da ilha: "Pensando…", "Lendo a janela do Spotify…", "Escrevendo…", com brilho no texto. Referências do usuário: o status do Orca e o do shadcn ([Marker](https://ui.shadcn.com/docs/components/base/marker) e a classe `shimmer`, que já vem no `shadcn/tailwind.css` do projeto)
+- [ ] Decidir o que fica do `RunningActionPanel`, para o status não aparecer duas vezes. "Parar" e "Mexa no mouse para interromper" precisam continuar visíveis
+- Usar a mesma origem da ilha (`runningAction`, `controlling` e `shouldShowThinkingLoader`), para as duas dizerem o mesmo.
+
+**Parte D: música na ilha recolhida, como no iPhone**
+- [ ] Tocando, a ilha recolhida mostra a capa à esquerda e barrinhas animadas à direita. Pausada, elas param e, depois de um tempo, a ilha volta ao normal
+- [ ] Aberta: capa maior, título, artista e os botões de voltar, pausar e avançar
+- [ ] Opção para desligar, nas Configurações, na seção da ilha
+- Conferido neste computador: o Windows informa título, artista, capa (PNG de uns 140 KB no Spotify), duração e estado, e avisa quando mudam (`add_media_properties_changed`, `add_playback_info_changed`). Não é preciso perguntar a toda hora.
+- `actions/sound.py` já acha quem está tocando (`_find_players`) e controla (`_control`). Sugestão: a API envia as mudanças por eventos, como `routes/reminders.py`, e a janela principal monta o cartão em `cards.ts`. A ilha não tem o token da API e continua só mostrando o que recebe.
+- Diminuir a capa antes de enviar (uns 64 px). O cartão (`core/island.ts`) vai precisar de campos novos para a capa e as barrinhas.
+- Ordem de importância: abaixo de permissão, lembrete vencido, ação em andamento e contagem; acima da conversa parada. A ilha recolhida tem 160 px: medidas em "Cuidados ao mexer".
+- O nome da música fica no computador: não vai para o modelo, a não ser que a pessoa pergunte.
+- Barrinhas paradas para quem prefere menos movimento, e sem animação com a ilha escondida, para não gastar processador à toa.
+
+**No fim:** todas as verificações, atualizar o texto do PR #12, merge quando o usuário pedir e, então, o instalador, com folga antes de 14/01/2027. Testar nele o que nunca rodou empacotado: o texto de páginas escaneadas, a música e o controle de programas.
 
 ### 12. Extensões, agentes e automações: a planejar
 
