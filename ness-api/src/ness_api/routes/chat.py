@@ -298,6 +298,7 @@ async def stream_chat(request: ChatRequest):
                             "name": event.name,
                             "parameters": event.parameters,
                             "mayLeak": event.may_leak,
+                            "manyFiles": event.many_files,
                         },
                     }
                 )

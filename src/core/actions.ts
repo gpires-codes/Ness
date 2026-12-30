@@ -10,6 +10,8 @@ export const confirmationSchema = z.object({
   parameters: z.record(z.string(), z.unknown()),
   /** A Ness leu um arquivo, e o endereço não veio da pessoa. */
   mayLeak: z.boolean().optional(),
+  /** Em quantos arquivos a resposta mexeria, se for este o motivo. */
+  manyFiles: z.number().nullish(),
 });
 export type Confirmation = z.infer<typeof confirmationSchema>;
 
@@ -136,14 +138,20 @@ export function describeParameters(
 }
 
 export function describeConfirmation(
-  { name, parameters, mayLeak }: Confirmation,
+  { name, parameters, mayLeak, manyFiles }: Confirmation,
   t: TFunction,
 ): { title: string; text: string } {
-  const text = describeParameters(parameters, t);
+  const text = [
+    // Antes do endereço, que pode ser comprido e esconder o aviso.
+    mayLeak && `${t("confirmation.mayLeak")}\n`,
+    manyFiles && `${t("confirmation.manyFiles", { total: manyFiles })}\n`,
+    describeParameters(parameters, t),
+  ]
+    .filter(Boolean)
+    .join("\n");
   return {
     title: t("confirmation.title", { action: actionLabel(name, t) }),
-    // Antes do endereço, que pode ser comprido e esconder o aviso.
-    text: mayLeak ? `${t("confirmation.mayLeak")}\n\n${text}` : text,
+    text,
   };
 }
 

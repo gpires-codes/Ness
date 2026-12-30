@@ -36,6 +36,7 @@
     "title": "{{action}}?",
     "allow": "Permitir",
     "deny": "Negar",
+    "manyFiles": "São muitos arquivos: {{total}} nesta resposta.",
     "mayLeak": "Confira o endereço: a Ness leu um arquivo nesta conversa, e ele pode levar esse conteúdo."
   },
   "actions": {

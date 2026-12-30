@@ -20,6 +20,8 @@ class NeedsConfirmation:
     parameters: dict[str, Any]
     # A conversa tem conteúdo de um arquivo, e o endereço não veio da pessoa.
     may_leak: bool = False
+    # Em quantos arquivos a resposta mexeria, se for este o motivo de perguntar.
+    many_files: int | None = None
 
 
 @dataclass

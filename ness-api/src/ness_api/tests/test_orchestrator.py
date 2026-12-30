@@ -259,7 +259,19 @@ def test_changing_many_files_asks(autonomy, amounts, asks):
         autonomy=autonomy,
     )
     events = run_answering(orch, approved=True)
-    assert kinds(events).count("NeedsConfirmation") == asks
+    asked = [event for event in events if isinstance(event, NeedsConfirmation)]
+    assert len(asked) == asks
+    assert all(event.many_files > 10 for event in asked)
+
+
+def test_the_number_of_files_is_only_said_when_it_is_the_reason():
+    action = make_action(exec_final, risk="low")
+    action.changes = lambda _parameters: 11
+    orch = Orchestrator(
+        FakeBrain(reply("", call())), {"act": action}, Confirmations(), autonomy="ask"
+    )
+    asked = run_answering(orch, approved=True)[0]
+    assert isinstance(asked, NeedsConfirmation) and asked.many_files is None
 
 
 def test_an_action_that_does_not_say_its_risk_always_asks():

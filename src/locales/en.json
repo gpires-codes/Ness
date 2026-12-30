@@ -36,6 +36,7 @@
     "title": "{{action}}?",
     "allow": "Allow",
     "deny": "Deny",
+    "manyFiles": "That is many files: {{total}} in this reply.",
     "mayLeak": "Check the address: Ness read a file in this conversation, and it could carry that content."
   },
   "actions": {

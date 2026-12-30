@@ -53,9 +53,8 @@ def register_builtin_actions() -> None:
     for executor in (find_files, list_folder):
         action_register(Action(executor=executor, risk="low"))
     action_register(Action(executor=read_file, risk="low", reads_private=True))
-    action_register(
-        Action(executor=create_folder, risk="low", changes=lambda _parameters: 1)
-    )
+    # Não conta como mexer em um arquivo: criar a pasta e mover dez para ela é pouco.
+    action_register(Action(executor=create_folder, risk="low"))
     action_register(
         Action(executor=move_files, risk=_replace_risk, changes=_count_paths)
     )

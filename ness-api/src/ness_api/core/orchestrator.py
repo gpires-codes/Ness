@@ -188,14 +188,21 @@ class Orchestrator:
         )
         risk = action.risk_of(parameters)
         changes = action.changes(parameters) if action.changes else 0
+        many_files = None
         if risk == "low" and changes and self._changes + changes > MANY_CHANGES:
+            if not needs_permission(risk, self.autonomy):
+                many_files = self._changes + changes
             risk = "medium"
         if may_leak or needs_permission(risk, self.autonomy):
             approved = False
             if self.confirmations is not None:
                 with self.confirmations.request() as (confirmation_id, answer):
                     yield NeedsConfirmation(
-                        confirmation_id, call.name, call.parameters, may_leak
+                        confirmation_id,
+                        call.name,
+                        call.parameters,
+                        may_leak,
+                        many_files,
                     )
                     approved = await answer
             if not approved:

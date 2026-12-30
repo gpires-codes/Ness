@@ -64,6 +64,19 @@ describe("describeConfirmation", () => {
   });
 });
 
+describe("the reason to ask", () => {
+  it("says when it is the number of files", () => {
+    const parameters = { path: "a", new_name: "b" };
+    const { text } = describeConfirmation(
+      { id: "1", name: "rename_file", parameters, manyFiles: 12 },
+      i18n.t,
+    );
+    expect(text).toBe(
+      "São muitos arquivos: 12 nesta resposta.\n\nArquivo: a\nNovo nome: b",
+    );
+  });
+});
+
 describe("describePastAction", () => {
   const describePast = (name: string, input: unknown) =>
     describePastAction(name, input, i18n.t);

@@ -66,7 +66,6 @@ def test_replacing_is_riskier_and_files_are_counted(monkeypatch):
     assert {
         name: a.changes(parameters) for name, a in registry.ACTIONS.items() if a.changes
     } == {
-        "create_folder": 1,
         "move_files": 2,
         "rename_file": 1,
         "move_to_recycle_bin": 2,

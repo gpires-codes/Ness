@@ -469,7 +469,7 @@ Decidido durante a parte:
 #### Parte B2: mudar arquivos: pronta, falta o teste do usuário
 - [x] `create_folder`, `move_files`, `rename_file`, `move_to_recycle_bin` e `undo_file_changes`, em `actions/changes.py`
 - [x] `risk` aceita uma função dos parâmetros: substituir um arquivo é médio, e só mover é baixo
-- [x] Mexer em mais de 10 arquivos em uma resposta pede permissão no Equilibrado (`MANY_CHANGES`), também quando o modelo mexe em um por vez. Uma permissão recomeça a contagem
+- [x] Mexer em mais de 10 arquivos em uma resposta pede permissão no Equilibrado (`MANY_CHANGES`), também quando o modelo mexe em um por vez. Uma permissão recomeça a contagem. Criar pasta não conta, e o pedido diz quantos arquivos são
 - [x] Desfazer: as últimas 50 mudanças ficam em `file_changes.json` e valem depois de fechar o app
 - [x] O pedido de permissão lista os arquivos, e a conversa diz de onde para onde: "Mover arquivos (a.pdf e mais 2 → Documents): feito."
 - [x] Testado em um navegador, com a API de verdade, um modelo falso e a Lixeira de verdade
