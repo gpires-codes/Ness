@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas, central de notificações e autonomia (arquivos, sites e controle do computador).
-- **Próximo passo:** na seção "Melhorias antes do merge", o usuário testa a parte C no app; depois, a parte D. O PR #12 (`feat/autonomy`) está aberto e sem conflitos, mas o usuário quer as melhorias **antes do merge e do instalador**: continuar na mesma branch e não juntar sem ele pedir.
+- **Próximo passo:** na seção "Melhorias antes do merge", o usuário testa a parte D no app; depois, o "No fim" da mesma seção. O PR #12 (`feat/autonomy`) está aberto e sem conflitos, mas o usuário quer as melhorias **antes do merge e do instalador**: continuar na mesma branch e não juntar sem ele pedir.
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -572,35 +572,37 @@ Pedidas pelo usuário em 30/12/2026, com a parte E1 já testada. Uma parte por v
 - [x] Estados: feita, falhou, negada (em andamento, é a linha de status da parte C). Ao abrir a linha, os parâmetros completos
 - [x] Várias ações seguidas ficam juntas, recolhidas quando a resposta termina. O grupo recolhido diz quantas falharam ou foram negadas
 - [x] "Ver janela" vira "Ler janela": o usuário achou que a Ness estava olhando a tela
-- `core/turns.ts` monta `ChatTurn.blocks` (textos e ações, em ordem) e `ActionTrace.tsx` desenha as ações. O `content` continua sendo tudo em um texto só: a ilha (`cards.ts`), o botão de copiar e `shouldShowThinkingLoader` dependem dele.
+- `core/turns.ts` monta `ChatTurn.blocks` (textos e ações, em ordem) e `ActionTrace.tsx` desenha as ações. O `content` continua sendo tudo em um texto só: a pergunta na ilha (`cards.ts`), o botão de copiar e `shouldShowThinkingLoader` dependem dele.
 - A API só envia uma ação quando ela termina. Até lá, só existe `runningAction`.
 - Nada mudou no arquivo das conversas: as salvas antes abrem no formato novo.
 
 **Parte B: texto formatado (Markdown): concluída**
 - [x] Negrito, listas, títulos, tabelas e código nas respostas e nas mensagens enviadas, também enquanto chegam, sem o `**` piscar antes de fechar
 - [x] Bloco de código com botão de copiar: o [Code Block](https://ui.shadcn.com/docs/components/base/code-block) do shadcn, pedido pelo usuário, com cores do Shiki. Cada linguagem carrega no primeiro uso; a lista está em `lib/highlighter.tsx`
-- [x] Ilha e notificações: sem formatação e sem os símbolos (`plainText`)
+- [x] Notificações: sem formatação e sem os símbolos (`plainText`). A ilha mostra o texto formatado desde a parte D
 - `react-markdown` com `remark-gfm`, `remark-breaks` e `remend`, que fecha o que ainda está chegando. O Typeset não existe no registro do shadcn: o estilo é a classe `message-text`, em `index.css`.
 - A API mudou em uma frase: as instruções proibiam Markdown (`brain/prompt.py`). Agora o pedem só quando ajuda a ler.
 - **Segurança, obrigatório** (em `Markdown.tsx`): imagem nunca é carregada e vira um link, porque o endereço dela levaria dados embora sem ninguém clicar; HTML aparece como texto; links só `http` e `https`, sem `href`, abertos por `openLink`, e com o site ao lado quando o nome não diz qual é.
 - O Markdown apaga a barra de `ana\.ssh`. `keepPaths`, em `core/markdown.ts`, a devolve aos caminhos do Windows, também na ilha.
 
-**Parte C: status do que está sendo feito: feita, falta o teste do usuário**
+**Parte C: status do que está sendo feito: concluída**
 - [x] Uma linha viva no fim da conversa: "Pensando…", "Lendo a janela · Spotify", "Escrevendo…", "Esperando sua permissão", com brilho no texto (`StatusLine.tsx`, com o [Marker](https://ui.shadcn.com/docs/components/base/marker))
 - [x] O `RunningActionPanel` saiu, para o status não aparecer duas vezes. "Parar" fica no lugar do botão de enviar e agora serve para qualquer resposta, também só de texto. "Mexa no mouse para interromper" fica em uma faixa acima do campo (`ControlNotice.tsx`), porque a conversa pode estar rolada
 - `chatStatus`, em `core/turns.ts`, decide o status para a conversa e para a ilha. A ilha também passou a dizer "Pensando…" depois de uma ação, e "Lendo a janela…" no lugar de "Ler janela…".
 - Uma ação nova precisa do nome em `actions` e em `doing`, nos dois idiomas; um teste confere.
 
-**Parte D: música na ilha recolhida, como no iPhone**
-- [ ] Tocando, a ilha recolhida mostra a capa à esquerda e barrinhas animadas à direita. Pausada, elas param e, depois de um tempo, a ilha volta ao normal
-- [ ] Aberta: capa maior, título, artista e os botões de voltar, pausar e avançar
-- [ ] Opção para desligar, nas Configurações, na seção da ilha
-- Conferido neste computador: o Windows informa título, artista, capa (PNG de uns 140 KB no Spotify), duração e estado, e avisa quando mudam (`add_media_properties_changed`, `add_playback_info_changed`). Não é preciso perguntar a toda hora.
-- `actions/sound.py` já acha quem está tocando (`_find_players`) e controla (`_control`). Sugestão: a API envia as mudanças por eventos, como `routes/reminders.py`, e a janela principal monta o cartão em `cards.ts`. A ilha não tem o token da API e continua só mostrando o que recebe.
-- Diminuir a capa antes de enviar (uns 64 px). O cartão (`core/island.ts`) vai precisar de campos novos para a capa e as barrinhas.
-- Ordem de importância: abaixo de permissão, lembrete vencido, ação em andamento e contagem; acima da conversa parada. A ilha recolhida tem 160 px: medidas em "Cuidados ao mexer".
-- O nome da música fica no computador: não vai para o modelo, a não ser que a pessoa pergunte.
-- Barrinhas paradas para quem prefere menos movimento, e sem animação com a ilha escondida, para não gastar processador à toa.
+**Parte D: mídia na ilha e textos do mini chat: feita, falta o teste do usuário**
+- [x] Tocando, a ilha recolhida mostra a capa, o título e barrinhas animadas. Pausada, elas param e, depois de um minuto, a ilha volta ao normal
+- [x] Aberta: capa maior, título, artista, os botões de voltar, pausar e avançar, e o campo de mensagem. Enviar dali passa para a conversa
+- [x] Opção "mídia" nas Configurações, na seção da ilha (`islandMedia`). Desligada, a janela nem acompanha a mídia
+- [x] Mini chat, pedido pelo usuário em 30/12/2026: a pergunta em um balão, a resposta formatada e as ações em uma linha ("2 ações · 1 com falha"). A ilha cresce com o texto, até 260 px, e o que não cabe rola e esmaece na borda
+- `core/media.py` acompanha os avisos do Windows, sem perguntar a toda hora, e `routes/media.py` os envia como eventos. A janela principal monta o cartão, em `cards.ts`; a ilha continua sem o token da API.
+- Ordem: abaixo de permissão, lembrete vencido, ação em andamento e contagem; acima da conversa parada. Durante uma resposta, ou pausada há mais de um minuto, a mídia vai para o fim.
+- A capa sai da API com o lado menor de 128 px (uns 10 KB, no lugar de 210 KB).
+- O nome da mídia fica no computador: não vai para o modelo, a não ser que a pessoa pergunte.
+- As barrinhas ficam paradas para quem prefere menos movimento e com a ilha escondida (`island:visible`).
+- Na ilha, links e imagens da resposta são só texto (`ChatExchange.tsx`).
+- Pausar e pular só foram testados com um programa falso, para não mexer na música do usuário. A leitura foi testada com o Spotify de verdade.
 
 **No fim:** todas as verificações, atualizar o texto do PR #12, merge quando o usuário pedir e, então, o instalador, com folga antes de 14/01/2027. Testar nele o que nunca rodou empacotado: o texto de páginas escaneadas, a música e o controle de programas.
 
@@ -659,12 +661,12 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 **Técnica**
 - **A janela principal é a dona do chat** (`ChatSessionProvider`). A ilha é só uma visão remota, sem segundo `useChat` nem token da API.
 - **Página separada** (`island.html`), fora das rotas. O layout de `__root.tsx` criaria outro ícone na bandeja e outro chat.
-- **A janela da ilha nunca muda de tamanho** (380x150). Redimensionar um webview pisca. A animação é CSS, e um recorte (`SetWindowRgn`) libera os cliques em volta.
+- **A janela da ilha nunca muda de tamanho** (380x260, a maior ilha). Redimensionar um webview pisca. A animação é CSS, e um recorte (`SetWindowRgn`) libera os cliques em volta.
 - **O desfoque fica em uma janela nativa atrás** ("pane"), animada pelo Rust em sincronia com o CSS, porque o efeito do Windows sempre preenche a janela inteira.
 
 ## Cuidados ao mexer
 - O `.gitignore` ignora pastas `lib/`, e o Tailwind não lê o que ele ignora: as classes de lá não são geradas. `src/lib/` é uma exceção nele; manter.
-- Tamanhos e duração (160x32, 380x150, 280 ms) estão duplicados em `island.rs` e `island.css` e **precisam bater**. Aumentar a ilha exige mudar os dois.
+- Tamanhos e duração (160x32, 380 de largura, 280 ms) estão duplicados em `island.rs` e `island.css` e **precisam bater**. A altura aberta (150, 205 ou 260) é escolhida pela página (`HEIGHTS`, em `CardView.tsx`), e o Rust a limita entre 150 e 260: passar disso exige mudar os dois.
 - O Windows só recorta o desfoque com cantos de 8px (ou 4px).
 - `hide_title_bar` evita que o Windows pinte uma barra de título branca sobre a ilha a cada troca de foco.
 - `pane_proc` faz a pane parecer ativa; sem isso o desfoque vira cor sólida.
@@ -682,7 +684,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 
 | Arquivo | Papel |
 |---|---|
-| `src-tauri/src/island.rs` | Janelas, posição, animação, recorte, desfoque, tela cheia; comandos `set_island_expanded`, `set_island_appearance` e `is_island_open` |
+| `src-tauri/src/island.rs` | Janelas, posição, animação, recorte, desfoque, tela cheia; comandos `set_island_height`, `set_island_appearance` e `is_island_open` |
 | `src-tauri/src/lib.rs` | Cria a ilha, registra os comandos, encerra o app com a janela principal |
 | `src-tauri/Cargo.toml` | Crate `windows` |
 | `island.html`, `vite.config.ts` | Segunda página do build |
@@ -690,7 +692,8 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 | `src/island/Island.tsx` | Componente da ilha e campo de mensagem |
 | `src/components/chat/cards.ts` | Monta todos os cartões, em ordem de importância |
 | `src/island/panel.ts` | Qual cartão a ilha mostra e quais são novos |
-| `src/island/CardView.tsx` | Desenho de um cartão qualquer |
+| `src/island/CardView.tsx` | Desenho de um cartão qualquer, e a altura da ilha |
+| `src/island/ChatExchange.tsx`, `src/island/MediaView.tsx` | A pergunta e a resposta; a capa, as barrinhas e o nome da mídia |
 | `src/island/island.css` | Tamanhos, temas e animação |
 | `src-tauri/src/api_process.rs`, `ness-api/src/ness_api/main.py` | Encerramento da API junto com o app |
 
@@ -707,6 +710,14 @@ Ligação com a conversa:
 | `src/pages/__root.tsx` | Onde o `ChatSessionProvider` e o `IslandBridge` são montados |
 | `src/app/settings.schema.ts` | Seção "Ilha" das configurações |
 | `src/core/shell/showCurrentWindow.ts` | Mostra a janela principal; usado pela bandeja e pela ilha |
+
+Mídia:
+
+| Arquivo | Papel |
+|---|---|
+| `ness-api/src/ness_api/core/media.py`, `routes/media.py` | Acompanha e controla o que está tocando no Windows |
+| `src/core/media.ts`, `src/components/chat/useMedia.ts` | Lê os eventos e diz se a mídia é recente |
+| `src/core/events.ts` | Lê qualquer lista de eventos da API e reconecta; usado também pelos lembretes |
 
 Lembretes:
 

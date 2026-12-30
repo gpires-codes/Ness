@@ -20,6 +20,7 @@ import {
   describeParameters,
 } from "@/core/actions";
 import type { ActionStep } from "@/core/chat";
+import { stepProblems } from "@/core/turns";
 
 /** Uma ação: o que foi feito, em quê e como acabou. Aberta, tudo o que ela recebeu. */
 function ActionLine({ step }: { step: ActionStep }) {
@@ -86,15 +87,8 @@ export function ActionTrace({
   ));
   if (steps.length === 1) return <Trace>{lines}</Trace>;
 
-  const total = (...statuses: ActionStep["status"][]) =>
-    steps.filter(({ status }) => statuses.includes(status)).length;
-  const failed = total("failed", "unavailable");
-  const denied = total("denied");
   // Recolhido, o grupo não pode esconder que algo deu errado.
-  const problems = [
-    failed > 0 && t("chat.stepsFailed", { total: failed }),
-    denied > 0 && t("chat.stepsDenied", { total: denied }),
-  ].filter(Boolean);
+  const problems = stepProblems(steps, t);
 
   return (
     <Trace>
@@ -105,8 +99,8 @@ export function ActionTrace({
               <ListChecks />
             </TraceIcon>
             <TraceTitle>{t("chat.steps", { total: steps.length })}</TraceTitle>
-            {problems.length > 0 && (
-              <TraceDescription>· {problems.join(" · ")}</TraceDescription>
+            {problems && (
+              <TraceDescription>· {problems}</TraceDescription>
             )}
           </TraceLine>
         </TraceCollapsibleTrigger>

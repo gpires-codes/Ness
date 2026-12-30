@@ -9,8 +9,9 @@ import {
 } from "@/core/actions";
 import { shouldShowThinkingLoader, type ChatTurn } from "@/core/chat";
 import { CHAT_CARD, OPEN_APP_ACTION, type Card } from "@/core/island";
+import type { Media, MediaCommand } from "@/core/media";
 import { reminderTitle, type Reminder } from "@/core/reminders";
-import { chatStatus, plainTurn } from "@/core/turns";
+import { chatStatus, plainTurn, shortReply } from "@/core/turns";
 
 export const ALLOW_ACTION = "allow";
 export const DENY_ACTION = "deny";
@@ -21,6 +22,11 @@ export const CANCEL_ACTION = "cancel";
 
 /** Um só cartão: as ações de uma resposta são executadas uma de cada vez. */
 export const RUNNING_ACTION_CARD = "running-action";
+
+export const MEDIA_CARD = "media";
+
+/** A ilha mostra só o começo da pergunta. */
+const QUESTION_LENGTH = 300;
 
 /** A ilha recolhida corta o resto; assim ela não mede o texto inteiro. */
 const SUMMARY_LENGTH = 60;
@@ -103,53 +109,94 @@ function dueCard(reminder: Reminder, now: number, t: TFunction): Card {
 function chatCard(conversation: Conversation, t: TFunction): Card {
   const { messages, isLoading, error, confirmation, runningAction } =
     conversation;
+  /** Nada chegou ainda: a última resposta é a da pergunta anterior. */
+  const noReply = shouldShowThinkingLoader(messages, isLoading);
   const last = messages
     .filter((message) => message.role === "assistant")
     .at(-1);
-  const reply = last ? plainTurn(last, isLoading, t) : "";
+  const question = messages.filter(({ role }) => role === "user").at(-1);
   const card: Card = {
     id: CHAT_CARD,
     icon: "ness",
     title: "Ness",
-    text: reply,
+    text: "",
+    chat: (question || last) && {
+      question: question?.content.trim().slice(0, QUESTION_LENGTH) ?? "",
+      reply: last && !noReply ? shortReply(last, isLoading, t) : [],
+    },
     actions: [{ id: OPEN_APP_ACTION, label: t("island.openApp") }],
     message: isLoading ? "busy" : "ready",
   };
-  /** Nada chegou ainda: a última resposta é a da pergunta anterior. */
-  const noReply = shouldShowThinkingLoader(messages, isLoading);
 
   if (confirmation || runningAction) {
     return {
       ...card,
       title: confirmation ? t("island.waiting") : t("island.acting"),
-      text: noReply ? "" : reply,
     };
   }
   if (chatStatus(conversation)?.type === "thinking") {
     return {
       ...card,
       title: t("island.thinking"),
-      text: noReply ? "" : reply,
       progress: "indeterminate",
     };
   }
   if (isLoading) {
+    const reply = last ? plainTurn(last, true, t) : "";
     return { ...card, summary: reply.trimStart().slice(0, SUMMARY_LENGTH) };
   }
   if (error) {
-    return { ...card, icon: "error", title: t("island.error"), text: error };
+    return {
+      ...card,
+      icon: "error",
+      title: t("island.error"),
+      text: error,
+      chat: undefined,
+    };
   }
-  return { ...card, text: reply || t("chat.empty") };
+  return { ...card, text: card.chat ? "" : t("chat.empty") };
+}
+
+/** O campo de mensagem também fica aqui: com música, é este que abre primeiro. */
+function mediaCard(
+  { program, title, artist, cover, state, canGoBack, canSkip }: Media,
+  isLoading: boolean,
+  t: TFunction,
+): Card {
+  const isPlaying = state === "playing";
+  const button = (command: MediaCommand, disabled = false) => ({
+    id: command,
+    icon: command,
+    label: t(`media.${command}`),
+    disabled,
+  });
+  return {
+    id: MEDIA_CARD,
+    icon: "sound",
+    title: program,
+    // Alguns sites e programas não dizem o nome do que toca.
+    summary: title || program,
+    text: "",
+    media: { title: title || program, artist, cover, isPlaying },
+    actions: [
+      button("previous", !canGoBack),
+      button(isPlaying ? "pause" : "play"),
+      button("next", !canSkip),
+    ],
+    message: isLoading ? "busy" : "ready",
+  };
 }
 
 /** Tudo o que a ilha mostra, do mais para o menos importante. */
 export function islandCards(
   conversation: Conversation,
   { due, countdowns, now }: Reminders,
+  { media, isRecent }: { media: Media | null; isRecent: boolean },
   t: TFunction,
 ): Card[] {
   const { confirmation, runningAction, isLoading, error } = conversation;
   const chat = chatCard(conversation, t);
+  const mediaCards = media ? [mediaCard(media, isLoading, t)] : [];
   const dueCards = due
     .slice(0, MAX_REMINDER_CARDS)
     .map((reminder) => dueCard(reminder, now, t));
@@ -164,7 +211,9 @@ export function islandCards(
     ...(runningAction ? [runningActionCard(runningAction, t)] : []),
     // Parada, a conversa dá lugar ao que está correndo.
     ...(isLoading || error
-      ? [chat, ...countdownCards]
-      : [...countdownCards, chat]),
+      ? [chat, ...countdownCards, ...mediaCards]
+      : isRecent
+        ? [...countdownCards, ...mediaCards, chat]
+        : [...countdownCards, chat, ...mediaCards]),
   ];
 }

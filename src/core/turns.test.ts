@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { CONTROLLING } from "./actions";
 import type { ChatTurn, TurnBlock } from "./chat";
 import i18n from "./i18n";
-import { chatStatus, plainTurn, toChatTurn } from "./turns";
+import { chatStatus, plainTurn, shortReply, toChatTurn } from "./turns";
 
 vi.mock("./api", () => ({ apiFetch: vi.fn(), apiFetchUrl: vi.fn() }));
 
@@ -92,6 +92,21 @@ it("plainTurn formats the texts, and never the name of a file", () => {
   expect(result && plainTurn(result, true, i18n.t)).toBe(
     "Vou ler.\n\nLer arquivo (a\\_b\\__init__.py): feito.\n\nPronto: x",
   );
+});
+
+it("shortReply says a group of actions in one line, with what went wrong", () => {
+  const result = turn(
+    text("**Vou"),
+    action("read_file", { path: "a.txt" }, "done"),
+    action("read_file", { path: "b.txt" }, "failed"),
+    action("open_website", { url: "x" }, "denied"),
+    text("**Pronto"),
+  );
+  expect(result && shortReply(result, true, i18n.t)).toEqual([
+    { type: "text", text: "**Vou" },
+    { type: "note", text: "3 ações · 1 com falha · 1 sem permissão" },
+    { type: "text", text: "**Pronto**" },
+  ]);
 });
 
 describe("chatStatus", () => {

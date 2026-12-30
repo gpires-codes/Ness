@@ -84,6 +84,43 @@ export function plainTurn(
     .join("\n\n");
 }
 
+/** O que não deu certo entre várias ações, ou "". */
+export function stepProblems(steps: ActionStep[], t: TFunction): string {
+  const total = (...statuses: ActionStep["status"][]) =>
+    steps.filter(({ status }) => statuses.includes(status)).length;
+  const failed = total("failed", "unavailable");
+  const denied = total("denied");
+  return [
+    failed > 0 && t("chat.stepsFailed", { total: failed }),
+    denied > 0 && t("chat.stepsDenied", { total: denied }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** A resposta para a ilha: textos em Markdown, e cada grupo de ações em uma linha. */
+export function shortReply(
+  { blocks }: ChatTurn,
+  isWriting: boolean,
+  t: TFunction,
+): { type: "text" | "note"; text: string }[] {
+  return blocks.map((block, index) => {
+    if (block.type === "text") {
+      const isLast = isWriting && index === blocks.length - 1;
+      const text = isLast ? completeMarkdown(block.text) : block.text;
+      return { type: "text", text };
+    }
+    const { steps } = block;
+    const text =
+      steps.length === 1
+        ? describeStep(steps[0], t)
+        : [t("chat.steps", { total: steps.length }), stepProblems(steps, t)]
+            .filter(Boolean)
+            .join(" · ");
+    return { type: "note", text };
+  });
+}
+
 /** O que a Ness está fazendo agora. */
 export type ChatStatus =
   | { type: "thinking" | "writing" | "waiting" }

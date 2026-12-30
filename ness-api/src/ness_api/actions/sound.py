@@ -101,20 +101,23 @@ async def _describe(session: Any) -> dict[str, str]:
     return description
 
 
-async def _find_players() -> list[Any]:
+def sort_players(manager: Any) -> list[Any]:
     """O que o usuário ouve vem antes; depois, o que ele usou por último."""
-    # Só ao usar, para não atrasar a abertura da API.
-    from winrt.windows.media.control import (
-        GlobalSystemMediaTransportControlsSessionManager as Manager,
-    )
-
-    manager = await Manager.request_async()
     current = manager.get_current_session()
     last = current.source_app_user_model_id if current else None
     return sorted(
         manager.get_sessions(),
         key=lambda s: (_state(s) != _PLAYING, s.source_app_user_model_id != last),
     )
+
+
+async def _find_players() -> list[Any]:
+    # Só ao usar, para não atrasar a abertura da API.
+    from winrt.windows.media.control import (
+        GlobalSystemMediaTransportControlsSessionManager as Manager,
+    )
+
+    return sort_players(await Manager.request_async())
 
 
 async def _control(command: str, program: str) -> dict[str, str]:

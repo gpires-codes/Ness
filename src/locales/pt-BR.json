@@ -201,6 +201,12 @@
     "reply": "A Ness respondeu",
     "replyFailed": "A resposta falhou"
   },
+  "media": {
+    "previous": "Voltar",
+    "play": "Continuar",
+    "pause": "Pausar",
+    "next": "Avançar"
+  },
   "island": {
     "thinking": "Pensando…",
     "acting": "Executando uma ação",
@@ -319,6 +325,10 @@
     "islandDescription": "Janela pequena no topo da tela que mostra a conversa e recebe mensagens.",
     "islandEnabled": {
       "label": "Mostrar a ilha"
+    },
+    "islandMedia": {
+      "label": "Mostrar o que está tocando",
+      "description": "A capa, o título e os botões da música ou do vídeo aberto em outro programa. A Ness não envia isso a ninguém, a não ser que você pergunte."
     },
     "islandTheme": {
       "app": "Igual ao app",

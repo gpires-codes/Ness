@@ -201,6 +201,12 @@
     "reply": "Ness replied",
     "replyFailed": "The reply failed"
   },
+  "media": {
+    "previous": "Back",
+    "play": "Play",
+    "pause": "Pause",
+    "next": "Skip"
+  },
   "island": {
     "thinking": "Thinking…",
     "acting": "Working on it",
@@ -319,6 +325,10 @@
     "islandDescription": "A small window at the top of the screen that shows the conversation and takes messages.",
     "islandEnabled": {
       "label": "Show the island"
+    },
+    "islandMedia": {
+      "label": "Show what is playing",
+      "description": "The cover, the title and the buttons of the song or video open in another program. Ness does not send this to anyone, unless you ask about it."
     },
     "islandTheme": {
       "app": "Same as the app",

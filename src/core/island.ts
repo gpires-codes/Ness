@@ -3,6 +3,7 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { z } from "zod";
 
 import { actionIconNames } from "./actions";
+import { mediaCommands } from "./media";
 
 /**
  * Troca de mensagens entre a janela principal, dona do chat, e a ilha.
@@ -13,6 +14,8 @@ const ISLAND_WINDOW = "island";
 const CARDS_EVENT = "island:cards";
 const SETTINGS_EVENT = "island:settings";
 const REQUEST_EVENT = "island:request";
+/** Vem do Rust: ela some com um programa em tela cheia. */
+const VISIBLE_EVENT = "island:visible";
 
 /** O campo de mensagem é da conversa, e não de um cartão qualquer. */
 export const CHAT_CARD = "chat";
@@ -37,6 +40,28 @@ const cardSchema = z.object({
   /** Texto curto para a ilha recolhida; sem ele, aparece o título. */
   summary: z.string().optional(),
   text: z.string(),
+  /** A última pergunta e a resposta, no lugar do texto. */
+  chat: z
+    .object({
+      question: z.string(),
+      reply: z.array(
+        z.object({
+          /** "text" é Markdown; "note", uma linha sobre o que foi feito. */
+          type: z.enum(["text", "note"]),
+          text: z.string(),
+        }),
+      ),
+    })
+    .optional(),
+  /** O que está tocando, no lugar do texto. */
+  media: z
+    .object({
+      title: z.string(),
+      artist: z.string(),
+      cover: z.string().startsWith("data:image/jpeg;base64,").nullable(),
+      isPlaying: z.boolean(),
+    })
+    .optional(),
   /** Espera uma resposta da pessoa: aparece na hora com a ilha aberta. */
   urgent: z.boolean().optional(),
   /** Quando vence, em milissegundos; a ilha calcula e mostra o que falta. */
@@ -51,6 +76,9 @@ const cardSchema = z.object({
       label: z.string(),
       /** Destaca o botão. */
       primary: z.boolean().optional(),
+      /** O botão mostra só o ícone. */
+      icon: z.enum(mediaCommands).optional(),
+      disabled: z.boolean().optional(),
     }),
   ),
   /** Mostra o campo de mensagem; "busy" deixa escrever, mas não enviar. */
@@ -175,6 +203,13 @@ export function onIslandSettings(
     handler,
     () => requestFromIsland({ type: "settings" }),
   );
+}
+
+/** Avisa quando a ilha some ou volta, para não animar à toa. */
+export function onIslandVisible(
+  handler: (visible: boolean) => void,
+): () => void {
+  return subscribe(ISLAND_WINDOW, VISIBLE_EVENT, z.boolean(), handler);
 }
 
 /** Expandida e à vista. Pergunta ao Rust, porque um evento pode atrasar. */

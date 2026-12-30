@@ -9,6 +9,7 @@ import {
   OPEN_APP_ACTION,
   type IslandSettings,
 } from "@/core/island";
+import { controlMedia, mediaCommands } from "@/core/media";
 import { useSetting } from "@/core/settings/SettingsProvider";
 import { showCurrentWindow } from "@/core/shell/showCurrentWindow";
 
@@ -21,11 +22,13 @@ import {
   DISMISS_ACTION,
   dueCardId,
   islandCards,
+  MEDIA_CARD,
   RUNNING_ACTION_CARD,
   SNOOZE_ACTION,
   STOP_ACTION,
 } from "./cards";
 import { useChatSession } from "./ChatSession";
+import { useMedia } from "./useMedia";
 
 /** Configurações da ilha, com o "igual ao app" já resolvido. */
 function useIslandSettings(): IslandSettings {
@@ -63,6 +66,8 @@ export function IslandBridge() {
   const [publishCards] = useState(createCardsPublisher);
   const [publishSettings] = useState(createSettingsPublisher);
   const settings = useIslandSettings();
+  const showsMedia = useSetting<boolean>("islandMedia");
+  const { media, isRecent } = useMedia(settings.enabled && showsMedia);
 
   // Um erro já visto no app sai da ilha, até a próxima mensagem.
   const [seenError, setSeenError] = useState<string>();
@@ -74,6 +79,7 @@ export function IslandBridge() {
       islandCards(
         { messages, isLoading, error: newError, confirmation, runningAction },
         { due, countdowns, now },
+        { media, isRecent },
         t,
       ),
     [
@@ -85,6 +91,8 @@ export function IslandBridge() {
       due,
       countdowns,
       now,
+      media,
+      isRecent,
       t,
     ],
   );
@@ -97,6 +105,11 @@ export function IslandBridge() {
     }
     if (card === RUNNING_ACTION_CARD) {
       if (action === STOP_ACTION && runningAction) stop();
+      return;
+    }
+    if (card === MEDIA_CARD) {
+      const command = mediaCommands.find((name) => name === action);
+      if (command && media) controlMedia(media.id, command).catch(console.error);
       return;
     }
     // Se o lembrete venceu enquanto o clique chegava, o cartão já é outro.

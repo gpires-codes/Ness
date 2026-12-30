@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { z } from "zod";
 
 import { apiFetch } from "./api";
+import { watchEvents } from "./events";
 import { NESS_SOURCE, type Notice } from "./notices";
 
 const reminderSchema = z
@@ -21,76 +22,20 @@ export type Reminder = z.infer<typeof reminderSchema>;
 
 const remindersEventSchema = z.object({ reminders: z.array(reminderSchema) });
 
-const FIRST_WAIT = 1_000;
-const MAX_WAIT = 30_000;
-
 /** Um lembrete para daqui a dias não pode ocupar a ilha o tempo todo. */
 const COUNTDOWN_WINDOW = 60 * 60 * 1_000;
 
-function sleep(time: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const finish = () => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", finish);
-      resolve();
-    };
-    const timer = setTimeout(finish, time);
-    signal.addEventListener("abort", finish);
-  });
-}
-
-/** Dados de cada evento, que pode chegar dividido ou junto de outros. */
-async function* readEvents(
-  body: ReadableStream<Uint8Array>,
-): AsyncGenerator<unknown> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) return;
-      buffer += decoder.decode(value, { stream: true });
-      const events = buffer.split("\n\n");
-      buffer = events.pop() ?? "";
-      for (const event of events) {
-        if (event.startsWith("data: ")) yield JSON.parse(event.slice(6));
-      }
-    }
-  } finally {
-    reader.cancel().catch(() => {});
-  }
-}
-
-/**
- * Entrega a lista inteira ao conectar e a cada mudança, reconectando até o
- * `signal` ser abortado. `EventSource` não serve: ele não envia o token.
- */
-export async function watchReminders(
+/** Entrega a lista inteira ao conectar e a cada mudança. */
+export function watchReminders(
   onChange: (reminders: Reminder[]) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  let wait = FIRST_WAIT;
-  while (!signal.aborted) {
-    try {
-      const response = await apiFetch("reminders/events", { signal });
-      if (!response.ok || !response.body) {
-        throw new Error(`Could not follow the reminders (${response.status})`);
-      }
-      for await (const data of readEvents(response.body)) {
-        if (signal.aborted) return;
-        wait = FIRST_WAIT;
-        const result = remindersEventSchema.safeParse(data);
-        if (result.success) onChange(result.data.reminders);
-        else console.error("Invalid reminders event", result.error);
-      }
-    } catch (error) {
-      if (signal.aborted) return;
-      console.error(error);
-    }
-    await sleep(wait, signal);
-    wait = Math.min(wait * 2, MAX_WAIT);
-  }
+  const receive = (data: unknown) => {
+    const result = remindersEventSchema.safeParse(data);
+    if (result.success) onChange(result.data.reminders);
+    else console.error("Invalid reminders event", result.error);
+  };
+  return watchEvents("reminders/events", receive, signal);
 }
 
 async function changeReminder(path: string, method: string): Promise<void> {

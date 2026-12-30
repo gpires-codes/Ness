@@ -175,6 +175,15 @@ export const settingsSchema: SettingsSchema = defineSettings({
           platforms: ["desktop"],
           visibleIf: (values) => values.islandEnabled === true,
         },
+        {
+          key: "islandMedia",
+          type: "toggle",
+          label: "settings.islandMedia.label",
+          description: "settings.islandMedia.description",
+          default: true,
+          platforms: ["desktop"],
+          visibleIf: (values) => values.islandEnabled === true,
+        },
       ],
     },
     {
