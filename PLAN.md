@@ -3,7 +3,8 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** o usuário testar no app a parte B2 da etapa 11 (criar pasta, mover, renomear, Lixeira e desfazer), na branch `feat/autonomy`. Depois, gerar o instalador e começar a parte C (sites).
+- **Próximo passo:** parte C da etapa 11 (pesquisar e ler sites), na branch `feat/autonomy`. Antes de começar, o usuário escolhe o serviço de pesquisa.
+- **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
 
@@ -466,15 +467,15 @@ Decidido durante a parte:
 - Um PDF ou uma imagem sem texto não é uma falha: a ação termina bem e diz que deve ser só uma foto.
 - O reconhecimento do Windows lê mal letra de mão. Para isso, seria preciso enviar a imagem ao modelo; não fazer sem perguntar, pelo custo e pela privacidade.
 
-#### Parte B2: mudar arquivos: pronta, falta o teste do usuário
+#### Parte B2: mudar arquivos: concluída
 - [x] `create_folder`, `move_files`, `rename_file`, `move_to_recycle_bin` e `undo_file_changes`, em `actions/changes.py`
 - [x] `risk` aceita uma função dos parâmetros: substituir um arquivo é médio, e só mover é baixo
 - [x] Mexer em mais de 10 arquivos em uma resposta pede permissão no Equilibrado (`MANY_CHANGES`), também quando o modelo mexe em um por vez. Uma permissão recomeça a contagem. Criar pasta não conta, e o pedido diz quantos arquivos são
 - [x] Desfazer: as últimas 50 mudanças ficam em `file_changes.json` e valem depois de fechar o app
 - [x] O pedido de permissão lista os arquivos, e a conversa diz de onde para onde: "Mover arquivos (a.pdf e mais 2 → Documents): feito."
 - [x] Testado em um navegador, com a API de verdade, um modelo falso e a Lixeira de verdade
-- [ ] Testado no app pelo usuário
-- [ ] Instalador gerado
+- [x] Testado no app pelo usuário
+- [ ] Instalador gerado (adiado)
 
 Decidido durante a parte:
 - **A Lixeira usa o `IFileOperation` do Windows** (`actions/trash.py`), por `ctypes`. Em um pendrive ou com um arquivo grande demais, o Windows apagaria de vez; ele avisa antes, e a Ness recusa. Ele também diz onde o item ficou, e por isso dá para trazê-lo de volta.
