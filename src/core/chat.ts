@@ -14,10 +14,25 @@ const chatModelSchema = z.object({
 });
 
 export type ChatModel = z.infer<typeof chatModelSchema>;
+/** Uma ação da Ness como a conversa a mostra. */
+export type ActionStep = {
+  name: string;
+  parameters: Record<string, unknown>;
+  status: ActionOutcome | "running";
+  /** Só em andamento: de 0 a 1, ou null se a ação não sabe medir. */
+  progress?: number | null;
+};
+/** Um pedaço da resposta: um texto, ou ações feitas uma logo após a outra. */
+export type TurnBlock =
+  | { type: "text"; text: string }
+  | { type: "actions"; steps: ActionStep[] };
 export type ChatTurn = {
   id: string;
   role: "user" | "assistant";
+  /** Tudo em um texto só, para a ilha e para copiar. */
   content: string;
+  /** O mesmo, em ordem e separado, para a conversa. */
+  blocks?: TurnBlock[];
   /** O app fechou antes de a resposta terminar. */
   interrupted?: boolean;
 };

@@ -15,7 +15,6 @@ import { useChat } from "@tanstack/ai-react";
 
 import { API_BASE_URL } from "@/core/api";
 import {
-  actionOutcome,
   answerConfirmation,
   CONFIRMATION_EVENT,
   createChatConnection,
@@ -28,7 +27,6 @@ import {
 import {
   confirmationSchema,
   CONTROLLING,
-  describePastAction,
   isControlling,
   runningActionSchema,
   type Confirmation,
@@ -40,13 +38,13 @@ import {
   deleteConversation,
   listConversations,
   readConversation,
-  wasInterrupted,
   type ConversationSummary,
 } from "@/core/conversations";
 import i18n from "@/core/i18n";
 import { openKV, type KV } from "@/core/platform";
 import { useSetting } from "@/core/settings/SettingsProvider";
 import type { Run } from "@/core/runNotice";
+import { toChatTurn } from "@/core/turns";
 
 const chatConnection = createChatConnection(`${API_BASE_URL}chat`, () =>
   i18n.t("chat.unknownError"),
@@ -276,30 +274,7 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
 
   const chatTurns = useMemo<ChatTurn[]>(
     () =>
-      chat.messages.flatMap((message) => {
-        if (message.role !== "user" && message.role !== "assistant") return [];
-        return [
-          {
-            id: message.id,
-            role: message.role,
-            interrupted: wasInterrupted(message),
-            content: message.parts
-              .map((part) => {
-                if (part.type === "text") return part.content;
-                if (part.type === "tool-call") {
-                  const outcome = actionOutcome(part.output);
-                  if (!outcome) return "";
-                  return t(`chat.action.${outcome}`, {
-                    action: describePastAction(part.name, part.input, t),
-                  });
-                }
-                return "";
-              })
-              .filter(Boolean)
-              .join("\n\n"),
-          },
-        ];
-      }),
+      chat.messages.flatMap((message) => toChatTurn(message, t) ?? []),
     [chat.messages, t],
   );
   // Aparece na hora, mesmo que a última conversa ainda esteja abrindo.

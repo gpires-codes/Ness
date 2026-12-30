@@ -21,6 +21,16 @@
       "failed": "{{action}}: falhou.",
       "unavailable": "{{action}}: ainda não disponível."
     },
+    "steps": "{{total}} ações",
+    "stepsFailed": "{{total}} com falha",
+    "stepsDenied": "{{total}} sem permissão",
+    "status": {
+      "running": "em andamento",
+      "done": "feito",
+      "denied": "não autorizado",
+      "failed": "falhou",
+      "unavailable": "ainda não disponível"
+    },
     "unknownError": "Não foi possível enviar a mensagem.",
     "moveMouse": "Mexa no mouse para interromper."
   },
@@ -80,7 +90,7 @@
     "control_music_next": "Próxima música",
     "control_music_previous": "Música anterior",
     "control_music_status": "Ver o que está tocando",
-    "see_window": "Ver janela",
+    "see_window": "Ler janela",
     "click_item": "Clicar",
     "type_text": "Escrever",
     "press_key": "Apertar tecla",

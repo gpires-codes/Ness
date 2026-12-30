@@ -154,19 +154,21 @@ function describeSubject(value: unknown, t: TFunction): string {
     : subject;
 }
 
+/** Os parâmetros de uma ação da conversa; vazio se vieram ilegíveis. */
+export function actionParameters(input: unknown): Record<string, unknown> {
+  return z.record(z.string(), z.unknown()).safeParse(input).data ?? {};
+}
+
 /**
- * O nome da ação e em que ela mexeu. Sem pedido de permissão, a linha dela na
- * conversa é o único registro do que foi feito.
+ * Em que a ação mexeu, ou "" se não há o que dizer. Sem pedido de permissão, a
+ * linha dela na conversa é o único registro do que foi feito.
  */
-export function describePastAction(
+export function actionSubject(
   name: string,
-  input: unknown,
+  parameters: Record<string, unknown>,
   t: TFunction,
 ): string {
-  const parameters =
-    z.record(z.string(), z.unknown()).safeParse(input).data ?? {};
-  const label = actionLabel(name, parameters, t);
-  const subjects = (ACTION_SUBJECTS.get(name) ?? [])
+  return (ACTION_SUBJECTS.get(name) ?? [])
     .map((parameter) => {
       const subject = describeSubject(parameters[parameter], t);
       // Quanto o volume mudou, e não como ele ficou.
@@ -174,8 +176,20 @@ export function describePastAction(
         ? `+${subject}`
         : subject;
     })
-    .filter(Boolean);
-  return subjects.length ? `${label} (${subjects.join(" → ")})` : label;
+    .filter(Boolean)
+    .join(" → ");
+}
+
+/** O nome da ação e em que ela mexeu, em um texto só. */
+export function describePastAction(
+  name: string,
+  input: unknown,
+  t: TFunction,
+): string {
+  const parameters = actionParameters(input);
+  const label = actionLabel(name, parameters, t);
+  const subject = actionSubject(name, parameters, t);
+  return subject ? `${label} (${subject})` : label;
 }
 
 /** Os dados reais e completos: é com eles que a ação é executada. */

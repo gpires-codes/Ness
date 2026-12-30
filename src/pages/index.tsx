@@ -72,6 +72,7 @@ function Index() {
               : t(isAnonymous ? "chat.anonymousEmpty" : "chat.empty")
           }
           isLoading={chat.isLoading}
+          runningAction={chat.runningAction}
         />
 
         {confirmation && (

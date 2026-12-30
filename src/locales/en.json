@@ -21,6 +21,16 @@
       "failed": "{{action}}: failed.",
       "unavailable": "{{action}}: not available yet."
     },
+    "steps": "{{total}} actions",
+    "stepsFailed": "{{total}} failed",
+    "stepsDenied": "{{total}} not allowed",
+    "status": {
+      "running": "in progress",
+      "done": "done",
+      "denied": "not allowed",
+      "failed": "failed",
+      "unavailable": "not available yet"
+    },
     "unknownError": "Could not send the message.",
     "moveMouse": "Move the mouse to interrupt."
   },
@@ -80,7 +90,7 @@
     "control_music_next": "Next song",
     "control_music_previous": "Previous song",
     "control_music_status": "Check what is playing",
-    "see_window": "View window",
+    "see_window": "Read window",
     "click_item": "Click",
     "type_text": "Type",
     "press_key": "Press key",

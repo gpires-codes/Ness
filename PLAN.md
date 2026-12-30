@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas, central de notificações e autonomia (arquivos, sites e controle do computador).
-- **Próximo passo:** a seção "Melhorias antes do merge", a começar pelas perguntas dela. O PR #12 (`feat/autonomy`) está aberto e sem conflitos, mas o usuário quer as melhorias **antes do merge e do instalador**: continuar na mesma branch e não juntar sem ele pedir.
+- **Próximo passo:** na seção "Melhorias antes do merge", o usuário testa a parte A no app; depois, a parte B, com a pergunta 1 respondida. O PR #12 (`feat/autonomy`) está aberto e sem conflitos, mas o usuário quer as melhorias **antes do merge e do instalador**: continuar na mesma branch e não juntar sem ele pedir.
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -563,18 +563,18 @@ Decidido durante a parte:
 
 Pedidas pelo usuário em 30/12/2026, com a parte E1 já testada. Uma parte por vez, cada uma testada por ele no app antes da próxima. Só as telas mudam nas partes A, B e C.
 
-**Perguntar antes de começar** (com a sugestão)
+**Perguntas ao usuário, ainda sem resposta** (com a sugestão): a 1 antes da parte B, a 2 antes da parte D
 1. "Melhorar o texto na digitação": é a resposta aparecendo enquanto a Ness escreve, ou também o campo em que ele digita? Sugestão: formatar a resposta, inclusive enquanto chega, e as mensagens já enviadas; o campo continua em texto simples.
 2. Música na ilha: só música, ou qualquer mídia, como um vídeo no Chrome? Sugestão: qualquer uma, com uma opção nas Configurações para desligar.
 
-**Parte A: ações com o Trace do shadcn**
-- [ ] Cada ação vira uma linha com ícone e estado, no lugar do texto "Ver janela (Spotify): feito." ([Trace](https://ui.shadcn.com/docs/components/base/trace), `npx shadcn@latest add trace`; depende do `collapsible`; o projeto usa a versão `base`)
-- [ ] Estados: em andamento, feita, falhou, negada. Ao abrir a linha, os parâmetros completos
-- [ ] Várias ações seguidas ficam juntas, recolhidas quando a resposta termina
-- [ ] "Ver janela" vira "Ler janela": o usuário achou que a Ness estava olhando a tela
-- Hoje `ChatSession.tsx` (`chatTurns`) junta tudo em um texto só, `ChatTurn.content`. Será preciso guardar também as partes (texto e ação) em ordem. O `content` continua existindo: a ilha (`cards.ts`), o botão de copiar e `shouldShowThinkingLoader` dependem dele.
-- `describePastAction` e `actionIcon`, em `core/actions.ts`, já dão o nome e o ícone. Os textos do modelo e dos sites passam por `revealInvisible`: manter.
-- Conversas salvas precisam continuar abrindo, com as ações no formato novo.
+**Parte A: ações com o Trace do shadcn: feita, falta o teste do usuário**
+- [x] Cada ação vira uma linha com ícone e estado, no lugar do texto "Ver janela (Spotify): feito." ([Trace](https://ui.shadcn.com/docs/components/base/trace), `npx shadcn@latest add trace`; depende do `collapsible`; o projeto usa a versão `base`)
+- [x] Estados: em andamento, feita, falhou, negada. Ao abrir a linha, os parâmetros completos
+- [x] Várias ações seguidas ficam juntas, recolhidas quando a resposta termina. O grupo recolhido diz quantas falharam ou foram negadas
+- [x] "Ver janela" vira "Ler janela": o usuário achou que a Ness estava olhando a tela
+- `core/turns.ts` monta `ChatTurn.blocks` (textos e ações, em ordem) e `ActionTrace.tsx` desenha as ações. O `content` continua sendo tudo em um texto só: a ilha (`cards.ts`), o botão de copiar e `shouldShowThinkingLoader` dependem dele.
+- A API só envia uma ação quando ela termina. A linha em andamento vem de `runningAction` (`withRunningAction`) e aparece também no `RunningActionPanel` até a parte C decidir.
+- Nada mudou no arquivo das conversas: as salvas antes abrem no formato novo.
 
 **Parte B: texto formatado (Markdown)**
 - [ ] Negrito, listas, títulos, tabelas e código nas respostas, também enquanto chegam, sem o `**` piscar antes de fechar
@@ -698,6 +698,7 @@ Ligação com a conversa:
 | `src/components/chat/IslandBridge.tsx` | Na janela principal: envia o estado e as configurações, e atende os pedidos da ilha |
 | `src-tauri/capabilities/island.json` | Permissões da ilha |
 | `src/components/chat/ChatSession.tsx` | Dono da conversa: `messages`, `isLoading`, `error`, `sendMessage` |
+| `src/core/turns.ts`, `src/components/chat/ActionTrace.tsx` | A resposta em blocos de texto e de ações, e o desenho das ações |
 | `src/core/chat.ts` | Tipos do chat, `shouldShowThinkingLoader` e resposta às confirmações |
 | `src/pages/__root.tsx` | Onde o `ChatSessionProvider` e o `IslandBridge` são montados |
 | `src/app/settings.schema.ts` | Seção "Ilha" das configurações |
