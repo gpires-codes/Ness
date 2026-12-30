@@ -15,6 +15,7 @@ from pydantic import Field
 from .documents import NoText, Unreadable, read_text
 from .folders import (
     Blocked,
+    NotDone,
     entry_filter,
     find_path,
     home,
@@ -49,12 +50,14 @@ FilePath = Annotated[
 ]
 
 
-async def _in_thread(work: Callable[..., Any], *arguments: Any) -> ActionResult:
-    """Cancelar a tarefa não para a thread; ela mesma confere o sinal."""
+async def in_thread(work: Callable[..., Any], *arguments: Any) -> ActionResult:
+    """Faz o trabalho sem parar o resto da API, e traduz os erros para o modelo.
+
+    Cancelar a tarefa não para a thread; ela mesma confere o sinal."""
     cancelled = threading.Event()
     try:
         content = await asyncio.to_thread(work, *arguments, cancelled)
-    except (Blocked, Unreadable) as error:
+    except (Blocked, NotDone, Unreadable) as error:
         problem = str(error)
     except FileNotFoundError:
         problem = "This path does not exist. Use find_files to look for it."
@@ -153,7 +156,7 @@ async def find_files(
     """Procura arquivos e pastas do usuário pelo nome, do mais recente para o mais
     antigo. Não procura no conteúdo. Sem folder, procura em toda a pasta do usuário;
     outro disco precisa ser dito, como D:/."""
-    return await _in_thread(_search, words, folder)
+    return await in_thread(_search, words, folder)
 
 
 def _list(folder: str, cancelled: threading.Event) -> Any:
@@ -172,7 +175,7 @@ def _list(folder: str, cancelled: threading.Event) -> Any:
 async def list_folder(folder: FolderPath) -> ActionResult:
     """Mostra o que há em uma pasta, do mais recente para o mais antigo. Serve também
     para saber qual foi o último arquivo baixado ou alterado."""
-    return await _in_thread(_list, folder)
+    return await in_thread(_list, folder)
 
 
 def _read(file: str, start: int, cancelled: threading.Event) -> Any:
@@ -218,4 +221,4 @@ async def read_file(
     """Lê o texto de um arquivo: texto simples, código, planilha CSV, PDF, Word (.docx)
     ou imagem, inclusive fotos e documentos escaneados. Um arquivo longo vem em partes;
     leia as seguintes só se precisar."""
-    return await _in_thread(_read, path, start)
+    return await in_thread(_read, path, start)

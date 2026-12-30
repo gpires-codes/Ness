@@ -44,9 +44,27 @@
     "find_files": "Find files",
     "list_folder": "View folder",
     "read_file": "Read file",
+    "create_folder": "Create folder",
+    "move_files": "Move files",
+    "rename_file": "Rename",
+    "move_to_recycle_bin": "Move to the Recycle Bin",
+    "undo_file_changes": "Undo file change",
     "create_reminder": "Create reminder",
     "list_reminders": "Check reminders",
     "cancel_reminder": "Cancel reminder"
+  },
+  "parameters": {
+    "andMore": "{{first}} and {{total}} more",
+    "true": "yes",
+    "false": "no",
+    "path": "File",
+    "paths": "Files",
+    "folder": "Folder",
+    "new_name": "New name",
+    "replace": "Replace if it already exists",
+    "changes": "Changes",
+    "words": "Words",
+    "start": "Starting at character"
   },
   "reminder": {
     "title": "Reminder ({{when, datetime}})",

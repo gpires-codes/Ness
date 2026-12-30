@@ -38,6 +38,8 @@ logger = logging.getLogger(__name__)
 # Chamadas ao modelo em uma resposta. Só existe para uma tarefa que nunca acaba não
 # gastar sem limite.
 MAX_STEPS = 25
+# Mexer em mais arquivos que isso em uma resposta pede permissão no Equilibrado.
+MANY_CHANGES = 10
 
 
 class BrainLike(Protocol):
@@ -89,6 +91,9 @@ class Orchestrator:
         self.max_steps = max_steps
         self.autonomy = autonomy
         self.has_private = has_private
+        # Arquivos em que a resposta já mexeu desde a última permissão. Sem somar, um
+        # por vez passaria do limite sem perguntar.
+        self._changes = 0
 
     async def handle(self, messages: list[dict[str, Any]]) -> AsyncIterator[CoreEvent]:
         history = list(messages)
@@ -162,6 +167,7 @@ class Orchestrator:
             yield FrontendAction(call.id, call.name, call.parameters)
             return
 
+        # Um risco que depende dos parâmetros nunca é "blocked": a ação os recusa.
         if action.risk == "blocked":
             reply("This action is blocked and cannot be executed.", ok=False)
             yield finished(ok=False, denied=True)
@@ -180,7 +186,11 @@ class Orchestrator:
             and action.address is not None
             and not is_known_address(str(parameters[action.address]), user_text)
         )
-        if may_leak or needs_permission(action.risk, self.autonomy):
+        risk = action.risk_of(parameters)
+        changes = action.changes(parameters) if action.changes else 0
+        if risk == "low" and changes and self._changes + changes > MANY_CHANGES:
+            risk = "medium"
+        if may_leak or needs_permission(risk, self.autonomy):
             approved = False
             if self.confirmations is not None:
                 with self.confirmations.request() as (confirmation_id, answer):
@@ -192,6 +202,9 @@ class Orchestrator:
                 reply("The user denied this action. Do not try it again.", ok=False)
                 yield finished(ok=False, denied=True)
                 return
+            self._changes = 0
+        else:
+            self._changes += changes
 
         assert action.executor is not None  # garantido por location == "backend"
         self.has_private = self.has_private or action.reads_private

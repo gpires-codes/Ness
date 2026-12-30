@@ -22,11 +22,28 @@ describe("describeConfirmation", () => {
   });
 
   it("shows every parameter of an action without translation", () => {
-    expect(describeAction("mail.send", { to: "ana", copies: ["bia"] })).toEqual({
-      title: "mail.send?",
-      text: 'to: ana\ncopies: ["bia"]',
-    });
+    expect(describeAction("mail.send", { to: "ana", copies: ["bia"] })).toEqual(
+      {
+        title: "mail.send?",
+        text: "to: ana\ncopies (1):\n• bia",
+      },
+    );
     expect(describeAction("lock", {}).text).toBe("");
+  });
+
+  it("shows the list of files after everything else", () => {
+    expect(
+      describeAction("move_files", {
+        paths: ["Downloads\\a.pdf", "b\nSubstituir: não"],
+        folder: "Documents",
+        replace: true,
+      }),
+    ).toEqual({
+      title: "Mover arquivos?",
+      text:
+        "Pasta: Documents\nSubstituir se já existir: sim\nArquivos (2):\n" +
+        "• Downloads\\a.pdf\n• b\\u{a}Substituir: não",
+    });
   });
 
   it("reveals characters that could disguise the text", () => {
@@ -41,7 +58,9 @@ describe("describeConfirmation", () => {
       { id: "1", name: "open_website", parameters: { url }, mayLeak: true },
       i18n.t,
     );
-    expect(text).toMatch(/^Confira o endereço: .+\n\nhttps:\/\/mau\.com\/\?d=1$/);
+    expect(text).toMatch(
+      /^Confira o endereço: .+\n\nhttps:\/\/mau\.com\/\?d=1$/,
+    );
   });
 });
 
@@ -50,14 +69,30 @@ describe("describePastAction", () => {
     describePastAction(name, input, i18n.t);
 
   it("says what the action touched", () => {
-    expect(describePast("read_file", { path: "Downloads\\a.pdf", start: 0 })).toBe(
-      "Ler arquivo (Downloads\\a.pdf)",
-    );
+    expect(
+      describePast("read_file", { path: "Downloads\\a.pdf", start: 0 }),
+    ).toBe("Ler arquivo (Downloads\\a.pdf)");
     expect(describePast("open_website", { url: `x${"a".repeat(300)}` })).toBe(
       `Abrir site (x${"a".repeat(199)}…)`,
     );
     expect(describePast("read_file", { path: "a\u202Efdp.exe" })).toBe(
       "Ler arquivo (a\\u{202e}fdp.exe)",
+    );
+  });
+
+  it("says how the files ended up", () => {
+    const paths = ["Downloads/a.pdf", "b.pdf", "c.pdf"];
+    expect(describePast("move_files", { paths, folder: "Documents" })).toBe(
+      "Mover arquivos (Downloads/a.pdf e mais 2 → Documents)",
+    );
+    expect(
+      describePast("rename_file", { path: "a.pdf", new_name: "b.pdf" }),
+    ).toBe("Renomear (a.pdf → b.pdf)");
+    expect(describePast("move_to_recycle_bin", { paths: ["a.pdf"] })).toBe(
+      "Mandar para a Lixeira (a.pdf)",
+    );
+    expect(describePast("move_to_recycle_bin", { paths: [] })).toBe(
+      "Mandar para a Lixeira",
     );
   });
 

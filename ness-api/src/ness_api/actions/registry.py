@@ -24,9 +24,10 @@ class Action:
         location: Literal["backend", "frontend"] = "backend",
         name: str | None = None,
         description: str | None = None,
-        risk: Risk = "high",
+        risk: Risk | Callable[[dict[str, Any]], Risk] = "high",
         address: str | None = None,
         reads_private: bool = False,
+        changes: Callable[[dict[str, Any]], int] | None = None,
     ):
         """O risco e o nível de autonomia decidem se a Ness pede permissão. O padrão
         é o maior: uma ação que esqueça de dizer o seu sempre pergunta.
@@ -34,6 +35,10 @@ class Action:
         `address` é o parâmetro com o endereço que a ação acessa, e `reads_private`
         diz que o resultado traz conteúdo da pessoa. Juntos, eles evitam que um
         endereço leve esse conteúdo embora.
+
+        O risco pode depender dos parâmetros: substituir um arquivo é mais grave que
+        mover. `changes` diz em quantos arquivos a ação mexe, para a Ness perguntar
+        antes de mexer em muitos.
         """
         if location == "backend" and executor is None:
             raise ValueError("location='backend' requires an executor")
@@ -65,6 +70,11 @@ class Action:
         self.risk = risk
         self.address = address
         self.reads_private = reads_private
+        self.changes = changes
+
+    def risk_of(self, parameters: dict[str, Any]) -> Risk:
+        """Com os parâmetros já conferidos por `parse`."""
+        return self.risk(parameters) if callable(self.risk) else self.risk
 
     def parse(self, parameters: dict[str, Any]) -> dict[str, Any]:
         """Parâmetros com os tipos do executor; ValueError se não servirem."""

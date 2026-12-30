@@ -34,6 +34,10 @@ class Blocked(ValueError):
     """A Ness não alcança este caminho. O texto é para o modelo."""
 
 
+class NotDone(ValueError):
+    """Não deu para fazer. O texto diz ao modelo o motivo."""
+
+
 def simplify(text: str) -> str:
     """Sem acentos nem maiúsculas, para comparar nomes."""
     if text.isascii():
@@ -78,8 +82,7 @@ def _named(name: str) -> Path | None:
     return None
 
 
-def find_path(text: str) -> Path:
-    """O caminho real, já sem atalhos nem "..", ou `Blocked`."""
+def _absolute(text: str) -> Path:
     text = text.strip().strip('"')
     # Antes de tocar no disco: só de abrir uma pasta de rede, o Windows manda a ela
     # as credenciais da pessoa.
@@ -97,9 +100,26 @@ def find_path(text: str) -> Path:
     # "arquivo.txt:outro" é um conteúdo escondido dentro do arquivo.
     if "\0" in text or any(":" in part for part in path.parts[1:]):
         raise Blocked("This path is not valid.")
-    real = Path(os.path.realpath(path))
+    return path
+
+
+def find_path(text: str) -> Path:
+    """O caminho real, já sem atalhos nem "..", ou `Blocked`."""
+    real = Path(os.path.realpath(_absolute(text)))
     check(real)
     return real
+
+
+def find_item(text: str) -> Path:
+    """Como `find_path`, para mudar o próprio item. Um atalho é recusado: a mudança
+    cairia em outro lugar, para onde ele aponta."""
+    path = _absolute(text)
+    if path.is_symlink() or path.is_junction():
+        raise Blocked("This is a link to another place, and Ness does not change it.")
+    item = find_path(text)
+    if not os.path.lexists(item):
+        raise FileNotFoundError(str(item))
+    return item
 
 
 def _off_limits() -> list[Path]:
@@ -145,6 +165,19 @@ def check(path: Path) -> None:
             "Ness never opens this place: it belongs to the system or to other "
             "programs, or it may hold passwords and keys. Tell the user."
         )
+
+
+def check_movable(path: Path) -> None:
+    """`Blocked` se o item for, ou tiver dentro, uma pasta que não pode sair do lugar:
+    a do usuário, Documentos, a do Windows..."""
+    fixed = [home(), *known_folders().values()]
+    if cloud := os.environ.get("OneDrive"):
+        fixed.append(Path(cloud))
+    fixed = [Path(os.path.realpath(folder)) for folder in fixed]
+    if path == path.parent or any(
+        folder.is_relative_to(path) for folder in (*fixed, *_off_limits())
+    ):
+        raise Blocked("This is a main folder of the computer, and it must stay there.")
 
 
 def entry_filter() -> Callable[[os.DirEntry[str]], bool]:

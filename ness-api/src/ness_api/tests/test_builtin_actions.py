@@ -36,15 +36,40 @@ def test_only_reminders_never_ask(monkeypatch):
     monkeypatch.setattr(registry, "ACTIONS", {})
     builtin.register_builtin_actions()
 
-    assert {name: action.risk for name, action in registry.ACTIONS.items()} == {
+    parameters = {"paths": ["a"]}
+    risks = {name: a.risk_of(parameters) for name, a in registry.ACTIONS.items()}
+    assert risks == {
         "open_website": "low",
         "download_file": "low",
         "find_files": "low",
         "list_folder": "low",
         "read_file": "low",
+        "create_folder": "low",
+        "move_files": "low",
+        "rename_file": "low",
+        "move_to_recycle_bin": "medium",
+        "undo_file_changes": "low",
         "create_reminder": "none",
         "list_reminders": "none",
         "cancel_reminder": "none",
+    }
+
+
+def test_replacing_is_riskier_and_files_are_counted(monkeypatch):
+    monkeypatch.setattr(registry, "ACTIONS", {})
+    builtin.register_builtin_actions()
+    parameters = {"paths": ["a", "b"], "replace": True}
+
+    for name in ("move_files", "rename_file"):
+        assert registry.ACTIONS[name].risk_of(parameters) == "medium"
+        assert registry.ACTIONS[name].risk_of({"replace": False}) == "low"
+    assert {
+        name: a.changes(parameters) for name, a in registry.ACTIONS.items() if a.changes
+    } == {
+        "create_folder": 1,
+        "move_files": 2,
+        "rename_file": 1,
+        "move_to_recycle_bin": 2,
     }
 
 

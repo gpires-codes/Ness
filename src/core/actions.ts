@@ -31,15 +31,24 @@ const ACTION_ICONS = new Map<string, ActionIconName>([
   ["find_files", "file"],
   ["list_folder", "file"],
   ["read_file", "file"],
+  ["create_folder", "file"],
+  ["move_files", "file"],
+  ["rename_file", "file"],
+  ["move_to_recycle_bin", "file"],
+  ["undo_file_changes", "file"],
 ]);
 
-/** O parâmetro que diz em que a ação mexeu. */
+/** Os parâmetros que dizem em que a ação mexeu e, depois, como ficou. */
 const ACTION_SUBJECTS = new Map([
-  ["download_file", "url"],
-  ["open_website", "url"],
-  ["find_files", "words"],
-  ["list_folder", "folder"],
-  ["read_file", "path"],
+  ["download_file", ["url"]],
+  ["open_website", ["url"]],
+  ["find_files", ["words"]],
+  ["list_folder", ["folder"]],
+  ["read_file", ["path"]],
+  ["create_folder", ["folder"]],
+  ["move_files", ["paths", "folder"]],
+  ["rename_file", ["path", "new_name"]],
+  ["move_to_recycle_bin", ["paths"]],
 ]);
 const SUBJECT_LENGTH = 200;
 
@@ -64,6 +73,19 @@ function revealInvisible(text: string): string {
   );
 }
 
+/** Uma lista mostra o primeiro item e quantos são os outros. */
+function describeSubject(value: unknown, t: TFunction): string {
+  const [first, ...others]: unknown[] = Array.isArray(value) ? value : [value];
+  if (typeof first !== "string" || !first.trim()) return "";
+  const characters = Array.from(first.trim());
+  const text = characters.slice(0, SUBJECT_LENGTH).join("");
+  const end = characters.length > SUBJECT_LENGTH ? "…" : "";
+  const subject = `${revealInvisible(text)}${end}`;
+  return others.length
+    ? t("parameters.andMore", { first: subject, total: others.length })
+    : subject;
+}
+
 /**
  * O nome da ação e em que ela mexeu. Sem pedido de permissão, a linha dela na
  * conversa é o único registro do que foi feito.
@@ -75,33 +97,49 @@ export function describePastAction(
 ): string {
   const label = actionLabel(name, t);
   const parameters = z.record(z.string(), z.unknown()).safeParse(input);
-  const subject = parameters.data?.[ACTION_SUBJECTS.get(name) ?? ""];
-  if (typeof subject !== "string" || !subject.trim()) return label;
-  const characters = Array.from(subject.trim());
-  const text = characters.slice(0, SUBJECT_LENGTH).join("");
-  const end = characters.length > SUBJECT_LENGTH ? "…" : "";
-  return `${label} (${revealInvisible(text)}${end})`;
+  const subjects = (ACTION_SUBJECTS.get(name) ?? [])
+    .map((parameter) => describeSubject(parameters.data?.[parameter], t))
+    .filter(Boolean);
+  return subjects.length ? `${label} (${subjects.join(" → ")})` : label;
 }
 
 /** Os dados reais e completos: é com eles que a ação é executada. */
-export function describeParameters(parameters: Record<string, unknown>): string {
-  const entries = Object.entries(parameters).map(([key, value]) => [
-    key,
-    typeof value === "string" ? value : JSON.stringify(value),
-  ]);
-  const lines =
-    entries.length === 1
-      ? [entries[0][1]]
-      : entries.map(([key, value]) => `${key}: ${value}`);
+export function describeParameters(
+  parameters: Record<string, unknown>,
+  t: TFunction,
+): string {
+  const entries = Object.entries(parameters);
+  const label = (key: string) =>
+    revealInvisible(t(`parameters.${key}`, { defaultValue: key }));
+  const show = (value: unknown) => {
+    if (typeof value === "boolean") return t(`parameters.${value}`);
+    return revealInvisible(
+      typeof value === "string" ? value : JSON.stringify(value),
+    );
+  };
 
-  return lines.map(revealInvisible).join("\n");
+  const single = entries
+    .filter(([, value]) => !Array.isArray(value))
+    .map(([key, value]) =>
+      entries.length === 1 ? show(value) : `${label(key)}: ${show(value)}`,
+    );
+  // No fim: uma lista comprida esconderia o resto, como o aviso de substituir.
+  const lists = entries.flatMap(([key, value]) =>
+    Array.isArray(value)
+      ? [
+          `${label(key)} (${value.length}):`,
+          ...value.map((item) => `• ${show(item)}`),
+        ]
+      : [],
+  );
+  return [...single, ...lists].join("\n");
 }
 
 export function describeConfirmation(
   { name, parameters, mayLeak }: Confirmation,
   t: TFunction,
 ): { title: string; text: string } {
-  const text = describeParameters(parameters);
+  const text = describeParameters(parameters, t);
   return {
     title: t("confirmation.title", { action: actionLabel(name, t) }),
     // Antes do endereço, que pode ser comprido e esconder o aviso.
@@ -131,6 +169,6 @@ export function describeRunningAction(
     title: percent ? `${label} · ${percent}` : `${label}…`,
     // Na ilha recolhida o fim do texto é cortado, e o número importa mais.
     summary: percent ? `${percent} · ${label}` : `${label}…`,
-    text: describeParameters(parameters),
+    text: describeParameters(parameters, t),
   };
 }

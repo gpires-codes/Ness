@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** o usuário testar no app a parte B1 da etapa 11 (procurar e ler arquivos), na branch `feat/autonomy`. Depois, a B2 (mover, renomear, Lixeira e desfazer).
+- **Próximo passo:** o usuário testar no app a parte B2 da etapa 11 (criar pasta, mover, renomear, Lixeira e desfazer), na branch `feat/autonomy`. Depois, gerar o instalador e começar a parte C (sites).
 
 ## Continuar em outro computador
 
@@ -443,14 +443,14 @@ Para as próximas partes:
 - **C:** uma página lida também conta como conteúdo que pode vazar ou dar ordens (`reads_private`), e os endereços dos resultados de pesquisa passam a ser conhecidos. Endereços da rede local (roteador, `localhost`) também devem perguntar.
 - **OpenAI:** o GPT-6 Luna está sem raciocínio, porque o Chat Completions só aceita ações assim. O usuário escolhe o modelo pelo preço (usava o 4o mini por isso): não adicionar um caro como padrão nem ligar o raciocínio sem perguntar. Se o Luna se perder em tarefas longas, trocar `openai_brain.py` para a Responses API, com o raciocínio opcional e desligado.
 
-#### Parte B1: procurar e ler arquivos: pronta, falta o teste do usuário
+#### Parte B1: procurar e ler arquivos: concluída
 - [x] Arquivos são nativos, e não uma extensão: as proteções precisam valer sempre, e as extensões vão usar as mesmas ações
 - [x] `find_files` (pelo nome, sem acentos, do mais recente para o mais antigo), `list_folder` e `read_file` (texto, PDF e Word), em `actions/files.py`
 - [x] Pastas proibidas em `actions/folders.py`, conferidas no caminho real, depois de resolver atalhos e `..`: Windows, programas, `AppData`, dados da Ness, nomes que começam com ponto (`.ssh`, `.env`), arquivos de chaves e senhas, e pastas de rede
 - [x] Depois de ler um arquivo, um endereço que não veio da pessoa pede permissão em qualquer nível, com um aviso no pedido (`is_known_address`, em `actions/permission.py`)
 - [x] A conversa diz em que a ação mexeu: "Ler arquivo (Downloads\conta.pdf): feito."
 - [x] Testado em um navegador, com a API de verdade e um modelo falso
-- [ ] Testado no app pelo usuário
+- [x] Testado no app pelo usuário
 
 Decidido durante a parte:
 - Uma pasta de rede é recusada antes de tocar no disco: só de abri-la, o Windows envia as credenciais da pessoa.
@@ -466,7 +466,23 @@ Decidido durante a parte:
 - Um PDF ou uma imagem sem texto não é uma falha: a ação termina bem e diz que deve ser só uma foto.
 - O reconhecimento do Windows lê mal letra de mão. Para isso, seria preciso enviar a imagem ao modelo; não fazer sem perguntar, pelo custo e pela privacidade.
 
-Para a B2: o risco depende também dos parâmetros (substituir um arquivo é mais grave que mover), então `risk` precisa aceitar uma função. Ao fim dela, gerar o instalador.
+#### Parte B2: mudar arquivos: pronta, falta o teste do usuário
+- [x] `create_folder`, `move_files`, `rename_file`, `move_to_recycle_bin` e `undo_file_changes`, em `actions/changes.py`
+- [x] `risk` aceita uma função dos parâmetros: substituir um arquivo é médio, e só mover é baixo
+- [x] Mexer em mais de 10 arquivos em uma resposta pede permissão no Equilibrado (`MANY_CHANGES`), também quando o modelo mexe em um por vez. Uma permissão recomeça a contagem
+- [x] Desfazer: as últimas 50 mudanças ficam em `file_changes.json` e valem depois de fechar o app
+- [x] O pedido de permissão lista os arquivos, e a conversa diz de onde para onde: "Mover arquivos (a.pdf e mais 2 → Documents): feito."
+- [x] Testado em um navegador, com a API de verdade, um modelo falso e a Lixeira de verdade
+- [ ] Testado no app pelo usuário
+- [ ] Instalador gerado
+
+Decidido durante a parte:
+- **A Lixeira usa o `IFileOperation` do Windows** (`actions/trash.py`), por `ctypes`. Em um pendrive ou com um arquivo grande demais, o Windows apagaria de vez; ele avisa antes, e a Ness recusa. Ele também diz onde o item ficou, e por isso dá para trazê-lo de volta.
+- Mover não faz nada se um dos itens não puder ir: metade movida confundiria mais. Só um arquivo aberto em outro programa, que não dá para prever, deixa os outros irem.
+- O arquivo substituído vai para a Lixeira, e uma pasta nunca é substituída.
+- Desfazer nunca põe um arquivo por cima de outro nem apaga uma pasta com algo dentro.
+- Não saem do lugar: a pasta do usuário, Documentos e as outras conhecidas, e qualquer pasta que tenha uma proibida dentro. Um atalho também é recusado, porque a mudança cairia no destino dele.
+- Entre dois discos, a Ness copia com outro nome e só tira o original no fim. Um arquivo só, muito grande, não mostra a porcentagem.
 
 ### 12. Extensões, agentes e automações: a planejar
 
@@ -591,6 +607,9 @@ Autonomia:
 | `ness-api/src/ness_api/actions/folders.py` | Pastas conhecidas e proibidas; todo caminho passa por `find_path` |
 | `ness-api/src/ness_api/actions/files.py`, `documents.py` | Procurar, listar e ler; texto de PDF e Word |
 | `ness-api/src/ness_api/actions/scan.py` | Texto de imagens e páginas escaneadas, em outro processo |
+| `ness-api/src/ness_api/actions/changes.py` | Criar pasta, mover, renomear, Lixeira e desfazer |
+| `ness-api/src/ness_api/actions/trash.py` | A Lixeira do Windows, sem nunca apagar de vez |
+| `ness-api/src/ness_api/core/file_changes.py` | O que a Ness mudou, para desfazer |
 | `ness-api/src/ness_api/core/orchestrator.py` | Executa as ações, pede a permissão e limita os passos |
 | `ness-api/src/ness_api/routes/chat.py` | Recebe o nível e monta o histórico com as ações anteriores |
 

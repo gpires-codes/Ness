@@ -50,7 +50,10 @@ export function runNotice(
         title: t(
           outcome === "done" ? "notice.downloadDone" : "notice.downloadFailed",
         ),
-        text: describeParameters((part.input ?? {}) as Record<string, unknown>),
+        text: describeParameters(
+          (part.input ?? {}) as Record<string, unknown>,
+          t,
+        ),
       });
     }
   }

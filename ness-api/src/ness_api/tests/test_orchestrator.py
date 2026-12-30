@@ -223,6 +223,45 @@ def test_the_risk_and_the_autonomy_decide_if_it_asks(risk, autonomy, asks):
     ]
 
 
+def test_the_risk_may_depend_on_the_parameters():
+    action = make_action(
+        exec_final, risk=lambda parameters: "medium" if parameters else "low"
+    )
+    for parameters, asks in (({}, False), ({"replace": True}, True)):
+        brain = FakeBrain(reply("", call(**parameters)))
+        orch = Orchestrator(
+            brain, {"act": action}, Confirmations(), autonomy="balanced"
+        )
+        events = run_answering(orch, approved=True)
+        assert ("NeedsConfirmation" in kinds(events)) is asks
+
+
+@pytest.mark.parametrize(
+    ("autonomy", "amounts", "asks"),
+    [
+        ("balanced", [10], 0),
+        ("balanced", [11], 1),
+        # Um por vez também conta, e a permissão começa outra contagem.
+        ("balanced", [1] * 11, 1),
+        ("balanced", [6, 6, 6], 1),
+        ("balanced", [1] * 22, 2),
+        ("autonomous", [200], 0),
+    ],
+)
+def test_changing_many_files_asks(autonomy, amounts, asks):
+    action = make_action(exec_final, risk="low")
+    action.changes = lambda parameters: parameters["amount"]
+    calls = [call(id=str(i), amount=amount) for i, amount in enumerate(amounts)]
+    orch = Orchestrator(
+        FakeBrain(reply("", *calls)),
+        {"act": action},
+        Confirmations(),
+        autonomy=autonomy,
+    )
+    events = run_answering(orch, approved=True)
+    assert kinds(events).count("NeedsConfirmation") == asks
+
+
 def test_an_action_that_does_not_say_its_risk_always_asks():
     action = Action(name="act", parameters_schema=SCHEMA, executor=exec_must_not_run)
     brain = FakeBrain(reply("", call()), reply("ok, não faço"))

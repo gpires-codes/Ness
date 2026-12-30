@@ -44,9 +44,27 @@
     "find_files": "Procurar arquivos",
     "list_folder": "Ver pasta",
     "read_file": "Ler arquivo",
+    "create_folder": "Criar pasta",
+    "move_files": "Mover arquivos",
+    "rename_file": "Renomear",
+    "move_to_recycle_bin": "Mandar para a Lixeira",
+    "undo_file_changes": "Desfazer mudança em arquivos",
     "create_reminder": "Criar lembrete",
     "list_reminders": "Ver lembretes",
     "cancel_reminder": "Cancelar lembrete"
+  },
+  "parameters": {
+    "andMore": "{{first}} e mais {{total}}",
+    "true": "sim",
+    "false": "não",
+    "path": "Arquivo",
+    "paths": "Arquivos",
+    "folder": "Pasta",
+    "new_name": "Novo nome",
+    "replace": "Substituir se já existir",
+    "changes": "Mudanças",
+    "words": "Palavras",
+    "start": "A partir do caractere"
   },
   "reminder": {
     "title": "Lembrete ({{when, datetime}})",
