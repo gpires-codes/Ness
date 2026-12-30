@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** o usuário testar no app a parte C da etapa 11 (pesquisar e ler sites), na branch `feat/autonomy`. Todos os serviços de pesquisa só foram testados com respostas de mentira: falta uma de verdade em cada um. Depois, a parte D (abrir programas, janelas, volume e música).
+- **Próximo passo:** o usuário testar no app a parte C da etapa 11 (pesquisar e ler sites), na branch `feat/autonomy`. A pesquisa pela OpenAI já funcionou de verdade; Tavily, Exa, Brave e Anthropic só foram testados com respostas de mentira. Depois, a parte D (abrir programas, janelas, volume e música).
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
