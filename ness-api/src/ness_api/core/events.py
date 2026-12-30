@@ -18,6 +18,8 @@ class NeedsConfirmation:
     confirmation_id: str
     name: str
     parameters: dict[str, Any]
+    # A conversa tem conteúdo de um arquivo, e o endereço não veio da pessoa.
+    may_leak: bool = False
 
 
 @dataclass

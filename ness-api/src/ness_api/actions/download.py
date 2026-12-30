@@ -17,6 +17,7 @@ from urllib.request import HTTPHandler, HTTPSHandler, Request, build_opener
 
 from pydantic import Field
 
+from .folders import known_folder
 from .progress import report_progress
 from .registry import ActionResult
 
@@ -76,22 +77,7 @@ async def download_file(
 
 
 def downloads_folder() -> Path:
-    """No Windows a pasta pode ter sido movida para outro disco."""
-    if sys.platform == "win32":
-        import winreg
-
-        try:
-            with winreg.OpenKey(
-                winreg.HKEY_CURRENT_USER,
-                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
-            ) as key:
-                value, _ = winreg.QueryValueEx(
-                    key, "{374DE290-123F-4565-9164-39C4925E467B}"
-                )
-            return Path(os.path.expandvars(value))
-        except OSError:
-            pass  # nunca foi movida
-    return Path.home() / "Downloads"
+    return known_folder("Downloads")
 
 
 def _connect(

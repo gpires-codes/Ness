@@ -1,8 +1,8 @@
-import { Download, Globe } from "lucide-react";
+import { Download, FileText, Globe } from "lucide-react";
 
 import type { ActionIconName } from "@/core/actions";
 
-const ICONS = { download: Download, website: Globe };
+const ICONS = { download: Download, website: Globe, file: FileText };
 
 /** Ícone de uma ação em andamento, na ilha e na janela do app. */
 export function ActionIcon({ name }: { name: ActionIconName }) {

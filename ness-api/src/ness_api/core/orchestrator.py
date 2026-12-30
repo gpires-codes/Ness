@@ -5,7 +5,11 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from ness_api.actions.permission import Autonomy, needs_permission
+from ness_api.actions.permission import (
+    Autonomy,
+    is_known_address,
+    needs_permission,
+)
 from ness_api.actions.progress import progress_listener
 from ness_api.actions.registry import ACTIONS, Action
 from ness_api.brain.base import (
@@ -76,15 +80,21 @@ class Orchestrator:
         confirmations: Confirmations | None = None,
         max_steps: int = MAX_STEPS,
         autonomy: Autonomy = "ask",
+        has_private: bool = False,
     ) -> None:
+        """`has_private`: a conversa já tem conteúdo de um arquivo da pessoa."""
         self.brain = brain
         self.actions = actions if actions is not None else ACTIONS
         self.confirmations = confirmations
         self.max_steps = max_steps
         self.autonomy = autonomy
+        self.has_private = has_private
 
     async def handle(self, messages: list[dict[str, Any]]) -> AsyncIterator[CoreEvent]:
         history = list(messages)
+        user_text = "\n".join(
+            str(message["content"]) for message in messages if message["role"] == "user"
+        )
 
         for _ in range(self.max_steps):
             request: ToolCalls | None = None
@@ -111,7 +121,7 @@ class Orchestrator:
             needs_reply = False
             for call in request.actions:
                 outcome = _Outcome()
-                async for event in self._run_action(call, outcome):
+                async for event in self._run_action(call, outcome, user_text):
                     yield event
                 history.append(action_result(call, outcome.content, outcome.ok))
                 needs_reply = needs_reply or outcome.needs_reply
@@ -126,7 +136,7 @@ class Orchestrator:
         )
 
     async def _run_action(
-        self, call: ActionCall, outcome: _Outcome
+        self, call: ActionCall, outcome: _Outcome, user_text: str
     ) -> AsyncIterator[CoreEvent]:
         def finished(ok: bool, **details: Any) -> ActionFinished:
             return ActionFinished(
@@ -165,12 +175,17 @@ class Orchestrator:
             yield finished(ok=False, error=str(error))
             return
 
-        if needs_permission(action.risk, self.autonomy):
+        may_leak = (
+            self.has_private
+            and action.address is not None
+            and not is_known_address(str(parameters[action.address]), user_text)
+        )
+        if may_leak or needs_permission(action.risk, self.autonomy):
             approved = False
             if self.confirmations is not None:
                 with self.confirmations.request() as (confirmation_id, answer):
                     yield NeedsConfirmation(
-                        confirmation_id, call.name, call.parameters
+                        confirmation_id, call.name, call.parameters, may_leak
                     )
                     approved = await answer
             if not approved:
@@ -179,6 +194,7 @@ class Orchestrator:
                 return
 
         assert action.executor is not None  # garantido por location == "backend"
+        self.has_private = self.has_private or action.reads_private
         yield ActionStarted(call.id, call.name, call.parameters)
         updates: asyncio.Queue[float | None] = asyncio.Queue()
         with progress_listener(_percent_listener(updates)):

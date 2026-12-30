@@ -1,0 +1,278 @@
+import asyncio
+import os
+import subprocess
+import sys
+import threading
+import zipfile
+
+import pytest
+from pypdf import PdfWriter
+
+from ness_api.actions import files, folders
+
+
+@pytest.fixture
+def home(monkeypatch, tmp_path):
+    """Uma pasta de usuário de mentira. As pastas proibidas de verdade incluem a
+    temporária, onde os testes rodam."""
+    home = tmp_path / "ana"
+    (home / "Downloads").mkdir(parents=True)
+    (home / "Documents").mkdir()
+    monkeypatch.setattr(folders, "home", lambda: home)
+    monkeypatch.setattr(files, "home", lambda: home)
+    monkeypatch.setattr(
+        folders, "known_folder", lambda name: home / folders._FOLDERS[name][1]
+    )
+    for name in ("APPDATA", "LOCALAPPDATA", "NESS_DATA_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    return home
+
+
+def run(action, *arguments, **options):
+    result = asyncio.run(action(*arguments, **options))
+    assert result.type == "requires_response"
+    return result.status, result.content
+
+
+def write(path, content="texto", age=0):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content if isinstance(content, bytes) else content.encode())
+    os.utime(path, (1_700_000_000 - age, 1_700_000_000 - age))
+
+
+def paths(items):
+    return [item["path"].replace("\\", "/") for item in items]
+
+
+def test_find_matches_every_word_without_accents_and_the_newest_first(home):
+    write(home / "Downloads/Relatório final.PDF", age=10)
+    write(home / "Documents/trabalho/relatorio-final-2.pdf")
+    write(home / "Documents/relatorio.txt")
+
+    ok, content = run(files.find_files, "relatorio pdf")
+
+    assert ok
+    assert paths(content["found"]) == [
+        "Documents/trabalho/relatorio-final-2.pdf",
+        "Downloads/Relatório final.PDF",
+    ]
+    assert content["total"] == 2
+    assert "incomplete" not in content
+
+
+def test_find_skips_what_ness_cannot_reach(home):
+    for place in (
+        "AppData/Roaming/nota.txt",
+        ".ssh/nota",
+        "projeto/node_modules/nota.js",
+        "Documents/nota.kdbx",
+        "Documents/nota.txt",
+    ):
+        write(home / place)
+
+    _, content = run(files.find_files, "nota")
+
+    assert paths(content["found"]) == ["Documents/nota.txt"]
+
+
+def test_find_says_when_it_did_not_finish(home, monkeypatch):
+    write(home / "nota.txt")
+    monkeypatch.setattr(files, "SEARCH_SECONDS", -1)
+
+    _, content = run(files.find_files, "nota")
+
+    assert "incomplete" in content
+
+
+def test_list_shows_the_newest_first(home):
+    write(home / "Downloads/velho.txt", "abc", age=10)
+    write(home / "Downloads/novo.txt")
+    write(home / "Downloads/.oculto")
+
+    _, content = run(files.list_folder, "downloads")
+
+    assert paths(content["items"]) == ["Downloads/novo.txt", "Downloads/velho.txt"]
+    assert content["items"][1]["bytes"] == 3
+    assert content["total"] == 2
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "~/AppData/Local/x.txt",
+        "Downloads/../AppData/x.txt",
+        "~/.ssh/config",
+        "Documents/.env",
+        "Documents/banco.kdbx",
+        "Documents/servidor.PEM",
+        "//servidor/pasta/x.txt",
+        "\\\\servidor\\pasta\\x.txt",
+        "\\\\?\\C:\\x.txt",
+        "x.txt",
+        "",
+        "Documents/a\0.txt",
+    ],
+)
+def test_forbidden_paths_are_refused(home, path):
+    for place in ("AppData/x.txt", "Documents/.env", "Documents/banco.kdbx"):
+        write(home / place, "segredo")
+
+    ok, content = run(files.read_file, path)
+
+    assert not ok
+    assert "segredo" not in content
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="regras do Windows")
+@pytest.mark.parametrize(
+    "path",
+    ["C:/Windows/win.ini", "c:\\WINDOWS\\win.ini", "Documents/a.txt:b", "Documents/NUL"],
+)
+def test_forbidden_windows_paths_are_refused(home, path):
+    write(home / "Documents/a.txt")
+
+    ok, _ = run(files.read_file, path)
+
+    assert not ok
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="junções são do Windows")
+def test_a_junction_does_not_lead_to_a_forbidden_folder(home):
+    write(home / "AppData/segredo.txt", "segredo")
+    link = home / "Documents/atalho"
+    subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(home / "AppData")],
+        check=True,
+        capture_output=True,
+    )
+
+    assert run(files.read_file, "Documents/atalho/segredo.txt")[0] is False
+    assert run(files.list_folder, "Documents/atalho")[0] is False
+    assert run(files.find_files, "segredo")[1]["total"] == 0
+
+
+@pytest.mark.parametrize(
+    ("content", "text"),
+    [
+        ("maçã".encode(), "maçã"),
+        ("maçã".encode("utf-8-sig"), "maçã"),
+        ("maçã".encode("utf-16"), "maçã"),
+        ("maçã".encode("cp1252"), "maçã"),
+        # Uma letra cortada no fim da amostra não muda a codificação.
+        (("a" * 8191 + "ção").encode(), "a" * 8191 + "ção"),
+        (b"", ""),
+    ],
+)
+def test_read_finds_the_encoding(home, content, text):
+    write(home / "Documents/a.txt", content)
+
+    ok, result = run(files.read_file, "Documentos/a.txt")
+
+    assert ok
+    assert result["text"] == text
+    assert paths([result]) == ["Documents/a.txt"]
+
+
+def test_a_long_file_is_read_in_parts(home):
+    text = "".join(str(number % 10) for number in range(150_000))
+    write(home / "Documents/a.txt", text)
+
+    parts, start = [], 0
+    while start is not None:
+        ok, result = run(files.read_file, "Documents/a.txt", start=start)
+        assert ok and len(result["text"]) <= files.PAGE_LENGTH
+        parts.append(result["text"])
+        start = result.get("next_start")
+
+    assert "".join(parts) == text
+    assert run(files.read_file, "Documents/a.txt", start=150_000)[0] is False
+
+
+def test_a_file_with_the_exact_size_of_a_part_has_no_next(home):
+    write(home / "Documents/a.txt", "a" * files.PAGE_LENGTH)
+
+    assert "next_start" not in run(files.read_file, "Documents/a.txt")[1]
+
+
+def word_file(path, body, **options):
+    space = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(
+            "word/document.xml",
+            f'<w:document xmlns:w="{space}"><w:body>{body}</w:body></w:document>',
+        )
+
+
+def test_read_word(home):
+    word_file(
+        home / "Documents/a.docx",
+        "<w:p><w:r><w:t>Olá, </w:t></w:r><w:r><w:t>Ana</w:t></w:r></w:p>"
+        "<w:p><w:r><w:t>Nome</w:t><w:tab/><w:t>Valor</w:t></w:r></w:p>",
+    )
+
+    assert run(files.read_file, "Documents/a.docx")[1]["text"] == (
+        "Olá, Ana\nNome\tValor\n"
+    )
+
+
+def pdf_with_text(text):
+    stream = f"BT /F1 12 Tf 20 100 Td ({text}) Tj ET".encode()
+    objects = [
+        b"<</Type/Catalog/Pages 2 0 R>>",
+        b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R"
+        b"/Resources<</Font<</F1 5 0 R>>>>>>",
+        b"<</Length %d>>stream\n%s\nendstream" % (len(stream), stream),
+        b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    ]
+    data, offsets = b"%PDF-1.4\n", []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(data))
+        data += b"%d 0 obj%s endobj\n" % (number, body)
+    table = b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    return data + (
+        b"xref\n0 6\n0000000000 65535 f \n%strailer<</Size 6/Root 1 0 R>>\n"
+        b"startxref\n%d\n%%%%EOF" % (table, len(data))
+    )
+
+
+def test_read_pdf(home):
+    write(home / "Documents/a.pdf", pdf_with_text("Total: 42"))
+
+    assert run(files.read_file, "Documents/a.pdf")[1]["text"].strip() == "Total: 42"
+
+
+def test_unreadable_files_are_explained(home):
+    documents = home / "Documents"
+    write(documents / "foto.png", b"\x89PNG\0\0")
+    write(documents / "quebrado.pdf", b"nada")
+    write(documents / "quebrado.docx", b"nada")
+    blank = PdfWriter()
+    blank.add_blank_page(100, 100)
+    blank.write(documents / "imagem.pdf")
+    locked = PdfWriter()
+    locked.add_blank_page(100, 100)
+    locked.encrypt("senha", algorithm="RC4-128")
+    locked.write(documents / "senha.pdf")
+
+    for name, reason in {
+        "foto.png": "not a text file",
+        "quebrado.pdf": "damaged",
+        "quebrado.docx": "damaged",
+        "imagem.pdf": "no text",
+        "senha.pdf": "password",
+        "nada.txt": "does not exist",
+    }.items():
+        ok, problem = run(files.read_file, f"Documents/{name}")
+        assert not ok
+        assert reason in problem, name
+    assert "list_folder" in run(files.read_file, "Documents")[1]
+    assert "read_file" in run(files.list_folder, "Documents/foto.png")[1]
+
+
+def test_a_stopped_search_ends(home):
+    cancelled = threading.Event()
+    cancelled.set()
+    write(home / "nota.txt")
+
+    assert files._search("nota", None, cancelled)["total"] == 0

@@ -139,6 +139,7 @@ def test_chat_waits_for_the_confirmation_of_an_action(monkeypatch, approved, out
     assert confirmation["name"] == "ness.confirmation"
     assert confirmation["value"]["name"] == "open_page"
     assert confirmation["value"]["parameters"] == {"url": "https://ness.app"}
+    assert confirmation["value"]["mayLeak"] is False
     result = next(e for e in events if e["type"] == "TOOL_CALL_RESULT")
     assert json.loads(result["content"]) == (
         {"outcome": "done", "result": "https://ness.app"}
@@ -411,6 +412,19 @@ def test_history_does_not_mix_actions_with_the_same_id():
         ("past_0", "Aberto.", True),
         ("past_1", "Sem internet.", False),
     ]
+
+
+def test_a_file_read_long_ago_is_remembered(monkeypatch):
+    read = Action(
+        executor=None, location="frontend", name="read_it", reads_private=True
+    )
+    monkeypatch.setattr(chat, "ACTIONS", {"read_it": read})
+    chatter = [{"role": "user", "content": "Oi"}] * 200
+    old = {"role": "assistant", "toolCalls": [past_call("c1", "read_it")]}
+    other = {"role": "assistant", "toolCalls": [past_call("c1", "outra")]}
+
+    assert chat._has_private(make_request(messages=[old, *chatter]).messages)
+    assert not chat._has_private(make_request(messages=[other, *chatter]).messages)
 
 
 def test_history_has_a_limit_of_past_actions():

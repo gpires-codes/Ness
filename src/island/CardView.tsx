@@ -124,6 +124,7 @@ const DOT_COLORS: Record<Card["icon"], string> = {
   alarm: "bg-amber-500",
   download: "bg-emerald-500",
   website: "bg-emerald-500",
+  file: "bg-emerald-500",
 };
 
 /** Troca de cartão. O que chegou durante a leitura pulsa até ser visto. */

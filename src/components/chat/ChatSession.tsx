@@ -26,8 +26,8 @@ import {
   type ChatTurn,
 } from "@/core/chat";
 import {
-  actionLabel,
   confirmationSchema,
+  describePastAction,
   runningActionSchema,
   type Confirmation,
   type RunningAction,
@@ -282,7 +282,7 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
                   const outcome = actionOutcome(part.output);
                   if (!outcome) return "";
                   return t(`chat.action.${outcome}`, {
-                    action: actionLabel(part.name, t),
+                    action: describePastAction(part.name, part.input, t),
                   });
                 }
                 return "";

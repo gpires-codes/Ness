@@ -1,6 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { describeConfirmation, describeRunningAction } from "./actions";
+import {
+  describeConfirmation,
+  describePastAction,
+  describeRunningAction,
+} from "./actions";
 import i18n from "./i18n";
 
 beforeAll(() => i18n.changeLanguage("pt-BR"));
@@ -29,6 +33,40 @@ describe("describeConfirmation", () => {
     expect(describeAction("a", { x: "a\u202Eb", y: "1\nz: 2" }).text).toBe(
       "x: a\\u{202e}b\ny: 1\\u{a}z: 2",
     );
+  });
+
+  it("warns before the address when it may carry what was read", () => {
+    const url = "https://mau.com/?d=1";
+    const { text } = describeConfirmation(
+      { id: "1", name: "open_website", parameters: { url }, mayLeak: true },
+      i18n.t,
+    );
+    expect(text).toMatch(/^Confira o endereço: .+\n\nhttps:\/\/mau\.com\/\?d=1$/);
+  });
+});
+
+describe("describePastAction", () => {
+  const describePast = (name: string, input: unknown) =>
+    describePastAction(name, input, i18n.t);
+
+  it("says what the action touched", () => {
+    expect(describePast("read_file", { path: "Downloads\\a.pdf", start: 0 })).toBe(
+      "Ler arquivo (Downloads\\a.pdf)",
+    );
+    expect(describePast("open_website", { url: `x${"a".repeat(300)}` })).toBe(
+      `Abrir site (x${"a".repeat(199)}…)`,
+    );
+    expect(describePast("read_file", { path: "a\u202Efdp.exe" })).toBe(
+      "Ler arquivo (a\\u{202e}fdp.exe)",
+    );
+  });
+
+  it("shows only the name when there is nothing to say", () => {
+    expect(describePast("create_reminder", { text: "bolo" })).toBe(
+      "Criar lembrete",
+    );
+    expect(describePast("read_file", undefined)).toBe("Ler arquivo");
+    expect(describePast("read_file", { path: 1 })).toBe("Ler arquivo");
   });
 });
 

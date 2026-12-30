@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from starlette.responses import StreamingResponse
 
 from ness_api.actions.permission import parse_autonomy
+from ness_api.actions.registry import ACTIONS
 from ness_api.brain.base import ActionCall, action_result, past_actions
 from ness_api.brain.factory import (
     Capability,
@@ -155,6 +156,13 @@ def _recent_history(messages: list[ChatMessage]) -> list[dict[str, Any]]:
     return [message for group in groups for message in group]
 
 
+def _has_private(messages: list[ChatMessage]) -> bool:
+    """Na conversa toda: a Ness pode ter repetido em uma resposta o que leu antes das
+    mensagens que ainda vão ao modelo."""
+    names = {call.function.name for message in messages for call in message.tool_calls}
+    return any(ACTIONS[name].reads_private for name in names & ACTIONS.keys())
+
+
 def _shorten(text: str) -> str:
     if len(text) <= MAX_RESULT_LENGTH:
         return text
@@ -246,6 +254,7 @@ async def stream_chat(request: ChatRequest):
         brain,
         confirmations=confirmations,
         autonomy=parse_autonomy(request.forwarded_props.get("autonomy")),
+        has_private=_has_private(request.messages),
     )
     messages = _recent_history(request.messages)
     run = {"threadId": request.thread_id, "runId": request.run_id}
@@ -288,6 +297,7 @@ async def stream_chat(request: ChatRequest):
                             "id": event.confirmation_id,
                             "name": event.name,
                             "parameters": event.parameters,
+                            "mayLeak": event.may_leak,
                         },
                     }
                 )

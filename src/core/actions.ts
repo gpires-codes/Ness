@@ -8,6 +8,8 @@ export const confirmationSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   parameters: z.record(z.string(), z.unknown()),
+  /** A Ness leu um arquivo, e o endereço não veio da pessoa. */
+  mayLeak: z.boolean().optional(),
 });
 export type Confirmation = z.infer<typeof confirmationSchema>;
 
@@ -20,13 +22,26 @@ export const runningActionSchema = z.object({
 });
 export type RunningAction = z.infer<typeof runningActionSchema>;
 
-export const actionIconNames = ["download", "website"] as const;
+export const actionIconNames = ["download", "website", "file"] as const;
 export type ActionIconName = (typeof actionIconNames)[number];
 
 const ACTION_ICONS = new Map<string, ActionIconName>([
   ["download_file", "download"],
   ["open_website", "website"],
+  ["find_files", "file"],
+  ["list_folder", "file"],
+  ["read_file", "file"],
 ]);
+
+/** O parâmetro que diz em que a ação mexeu. */
+const ACTION_SUBJECTS = new Map([
+  ["download_file", "url"],
+  ["open_website", "url"],
+  ["find_files", "words"],
+  ["list_folder", "folder"],
+  ["read_file", "path"],
+]);
+const SUBJECT_LENGTH = 200;
 
 /** Uma ação sem ícone próprio usa o da Ness. */
 export function actionIcon(name: string): ActionIconName | undefined {
@@ -49,6 +64,25 @@ function revealInvisible(text: string): string {
   );
 }
 
+/**
+ * O nome da ação e em que ela mexeu. Sem pedido de permissão, a linha dela na
+ * conversa é o único registro do que foi feito.
+ */
+export function describePastAction(
+  name: string,
+  input: unknown,
+  t: TFunction,
+): string {
+  const label = actionLabel(name, t);
+  const parameters = z.record(z.string(), z.unknown()).safeParse(input);
+  const subject = parameters.data?.[ACTION_SUBJECTS.get(name) ?? ""];
+  if (typeof subject !== "string" || !subject.trim()) return label;
+  const characters = Array.from(subject.trim());
+  const text = characters.slice(0, SUBJECT_LENGTH).join("");
+  const end = characters.length > SUBJECT_LENGTH ? "…" : "";
+  return `${label} (${revealInvisible(text)}${end})`;
+}
+
 /** Os dados reais e completos: é com eles que a ação é executada. */
 export function describeParameters(parameters: Record<string, unknown>): string {
   const entries = Object.entries(parameters).map(([key, value]) => [
@@ -64,12 +98,14 @@ export function describeParameters(parameters: Record<string, unknown>): string 
 }
 
 export function describeConfirmation(
-  { name, parameters }: Confirmation,
+  { name, parameters, mayLeak }: Confirmation,
   t: TFunction,
 ): { title: string; text: string } {
+  const text = describeParameters(parameters);
   return {
     title: t("confirmation.title", { action: actionLabel(name, t) }),
-    text: describeParameters(parameters),
+    // Antes do endereço, que pode ser comprido e esconder o aviso.
+    text: mayLeak ? `${t("confirmation.mayLeak")}\n\n${text}` : text,
   };
 }
 

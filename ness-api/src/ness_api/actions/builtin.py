@@ -7,6 +7,7 @@ from typing import Annotated
 from pydantic import Field
 
 from .download import download_file, is_web_address
+from .files import find_files, list_folder, read_file
 from .registry import Action, ActionResult, action_register
 from .reminders import cancel_reminder, create_reminder, list_reminders
 
@@ -31,7 +32,10 @@ async def open_website(
 
 
 def register_builtin_actions() -> None:
-    action_register(Action(executor=open_website, risk="low"))
-    action_register(Action(executor=download_file, risk="low"))
+    for executor in (open_website, download_file):
+        action_register(Action(executor=executor, risk="low", address="url"))
+    for executor in (find_files, list_folder):
+        action_register(Action(executor=executor, risk="low"))
+    action_register(Action(executor=read_file, risk="low", reads_private=True))
     for executor in (create_reminder, list_reminders, cancel_reminder):
         action_register(Action(executor=executor, risk="none"))

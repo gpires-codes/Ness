@@ -35,11 +35,15 @@
   "confirmation": {
     "title": "{{action}}?",
     "allow": "Permitir",
-    "deny": "Negar"
+    "deny": "Negar",
+    "mayLeak": "Confira o endereço: a Ness leu um arquivo nesta conversa, e ele pode levar esse conteúdo."
   },
   "actions": {
     "open_website": "Abrir site",
     "download_file": "Baixar arquivo",
+    "find_files": "Procurar arquivos",
+    "list_folder": "Ver pasta",
+    "read_file": "Ler arquivo",
     "create_reminder": "Criar lembrete",
     "list_reminders": "Ver lembretes",
     "cancel_reminder": "Cancelar lembrete"
@@ -84,7 +88,7 @@
       "system": "Sistema",
       "brain": "Provedores de IA"
     },
-    "autonomyDescription": "Perguntar sempre: a Ness pede permissão antes de qualquer ação fora dela, como abrir um site ou baixar um arquivo.\nEquilibrado: ela faz o que é simples ou fácil de desfazer e pergunta no resto.\nAutônomo: ela só pergunta quando não dá para desfazer.",
+    "autonomyDescription": "Perguntar sempre: a Ness pede permissão antes de qualquer ação fora dela, como abrir um site ou baixar um arquivo.\nEquilibrado: ela faz o que é simples ou fácil de desfazer e pergunta no resto.\nAutônomo: ela só pergunta quando não dá para desfazer.\nO que a Ness lê, como um arquivo, é enviado ao provedor do modelo escolhido.",
     "autonomy": {
       "label": "Quando pedir permissão",
       "description": "Vale a partir da próxima mensagem.",

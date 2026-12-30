@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** o usuário testar no app a parte A da etapa 11 (autonomia), na branch `feat/autonomy`. Depois, a parte B (arquivos).
+- **Próximo passo:** o usuário testar no app a parte B1 da etapa 11 (procurar e ler arquivos), na branch `feat/autonomy`. Depois, a B2 (mover, renomear, Lixeira e desfazer).
 
 ## Continuar em outro computador
 
@@ -421,7 +421,7 @@ Não há ação de apagar de vez, nem de executar comandos livres no terminal.
 
 O download em segundo plano, das Pendências, pode entrar depois da A.
 
-#### Parte A: níveis de autonomia: pronta, falta o teste do usuário
+#### Parte A: níveis de autonomia: concluída
 - [x] Cada ação diz o seu risco (`risk`), e `needs_permission` (`actions/permission.py`) o cruza com o nível escolhido. Uma ação que não diz o risco sempre pergunta
 - [x] Seção "Autonomia" nas Configurações, com o Equilibrado como padrão. O nível vai junto de cada mensagem, e a API trata um valor desconhecido como "Perguntar sempre"
 - [x] Limite de 25 chamadas ao modelo por resposta; eram 6. Ao parar, a Ness diz que dá para pedir que continue
@@ -429,7 +429,7 @@ O download em segundo plano, das Pendências, pode entrar depois da A.
 - [x] As instruções dizem para fazer sem perguntar no texto se pode, porque o aplicativo pede quando precisa
 - [x] GPT-6 Luna no lugar do GPT-4o e do GPT-4o mini, que a OpenAI desliga em **14/01/2027**
 - [x] Testado em um navegador, com a API de verdade e um modelo falso
-- [ ] Testado no app pelo usuário, com o GPT-6 Luna e com um modelo da Anthropic
+- [x] Testado no app pelo usuário
 
 Decidido durante a parte:
 - Lembretes não perguntam nem no "Perguntar sempre": só mexem na própria Ness, como combinado na etapa 8.
@@ -440,9 +440,28 @@ Decidido durante a parte:
 - A hora das instruções é a do começo da resposta. Mudar o texto a cada ação faria o provedor cobrar tudo de novo, e os modelos mais novos da Anthropic recusariam a conversa.
 
 Para as próximas partes:
-- **B:** o risco depende também dos parâmetros (mover por cima de outro arquivo é mais grave), então `risk` precisa aceitar uma função. Mostrar no chat em que arquivo a ação mexeu: sem o pedido de permissão, a linha "feito" é o único registro.
-- **C:** a regra do vazamento pelo endereço entra junto com a leitura. Endereços da rede local (roteador, `localhost`) também devem perguntar.
-- **OpenAI:** o GPT-6 Luna está sem raciocínio, porque o Chat Completions só aceita ações assim. Para tarefas longas, ou para usar o GPT-6.2 Sol, trocar `openai_brain.py` para a Responses API. Recomendado antes da parte B.
+- **C:** uma página lida também conta como conteúdo que pode vazar ou dar ordens (`reads_private`), e os endereços dos resultados de pesquisa passam a ser conhecidos. Endereços da rede local (roteador, `localhost`) também devem perguntar.
+- **OpenAI:** o GPT-6 Luna está sem raciocínio, porque o Chat Completions só aceita ações assim. O usuário escolhe o modelo pelo preço (usava o 4o mini por isso): não adicionar um caro como padrão nem ligar o raciocínio sem perguntar. Se o Luna se perder em tarefas longas, trocar `openai_brain.py` para a Responses API, com o raciocínio opcional e desligado.
+
+#### Parte B1: procurar e ler arquivos: pronta, falta o teste do usuário
+- [x] Arquivos são nativos, e não uma extensão: as proteções precisam valer sempre, e as extensões vão usar as mesmas ações
+- [x] `find_files` (pelo nome, sem acentos, do mais recente para o mais antigo), `list_folder` e `read_file` (texto, PDF e Word), em `actions/files.py`
+- [x] Pastas proibidas em `actions/folders.py`, conferidas no caminho real, depois de resolver atalhos e `..`: Windows, programas, `AppData`, dados da Ness, nomes que começam com ponto (`.ssh`, `.env`), arquivos de chaves e senhas, e pastas de rede
+- [x] Depois de ler um arquivo, um endereço que não veio da pessoa pede permissão em qualquer nível, com um aviso no pedido (`is_known_address`, em `actions/permission.py`)
+- [x] A conversa diz em que a ação mexeu: "Ler arquivo (Downloads\conta.pdf): feito."
+- [x] Testado em um navegador, com a API de verdade e um modelo falso
+- [ ] Testado no app pelo usuário
+
+Decidido durante a parte:
+- Uma pasta de rede é recusada antes de tocar no disco: só de abri-la, o Windows envia as credenciais da pessoa.
+- `AppData` inteiro é proibido, e não só os navegadores: quase todo programa guarda senhas ali.
+- O modelo usa nomes curtos (`Downloads/conta.pdf`), sem o nome de usuário do Windows no caminho.
+- A busca lê o disco na hora, com limite de 20 s; no computador do usuário, 77 mil itens levam uns 6 s. As pastas proibidas são calculadas uma vez por busca: por item, ela passava dos 20 s.
+- Um arquivo longo vem em partes de 20 mil caracteres, e um PDF é lido só até onde for preciso.
+- Word é lido com a biblioteca padrão; PDF usa a `pypdf`, carregada só ao usar, para não atrasar a abertura.
+- PDFs escaneados não têm texto: a Ness explica. Ler imagens depende da parte E.
+
+Para a B2: o risco depende também dos parâmetros (substituir um arquivo é mais grave que mover), então `risk` precisa aceitar uma função. Ao fim dela, empacotar a API e conferir a leitura de PDF.
 
 ### 12. Extensões, agentes e automações: a planejar
 
@@ -564,6 +583,8 @@ Autonomia:
 | Arquivo | Papel |
 |---|---|
 | `ness-api/src/ness_api/actions/permission.py` | Níveis, riscos e quando perguntar |
+| `ness-api/src/ness_api/actions/folders.py` | Pastas conhecidas e proibidas; todo caminho passa por `find_path` |
+| `ness-api/src/ness_api/actions/files.py`, `documents.py` | Procurar, listar e ler; texto de PDF e Word |
 | `ness-api/src/ness_api/core/orchestrator.py` | Executa as ações, pede a permissão e limita os passos |
 | `ness-api/src/ness_api/routes/chat.py` | Recebe o nível e monta o histórico com as ações anteriores |
 
