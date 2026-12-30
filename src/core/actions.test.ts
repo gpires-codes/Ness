@@ -65,6 +65,15 @@ describe("describeConfirmation", () => {
 });
 
 describe("the reason to ask", () => {
+  it("says when the address is in the user's own network", () => {
+    const parameters = { url: "http://192.168.0.1" };
+    const { text } = describeConfirmation(
+      { id: "1", name: "read_website", parameters, isLocal: true },
+      i18n.t,
+    );
+    expect(text).toMatch(/da sua rede.+\n\nhttp:\/\/192\.168\.0\.1$/);
+  });
+
   it("says when it is the number of files", () => {
     const parameters = { path: "a", new_name: "b" };
     const { text } = describeConfirmation(

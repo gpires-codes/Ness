@@ -9,7 +9,8 @@ from ness_api.actions import registry
 from ness_api.actions.registry import Action, ActionResult
 from ness_api.brain.base import ActionCall, TextDelta, ToolCalls
 from ness_api.core.exceptions import InvalidApiKeyError
-from ness_api.routes import chat
+from ness_api.routes import chat, links
+from ness_api.search import factory
 
 
 def make_request(**overrides):
@@ -191,6 +192,58 @@ def test_a_long_result_is_shortened_for_the_conversation(monkeypatch):
     text = json.loads(result["content"])["result"]
     assert text.startswith("é" * 1000 + "… [cut")
     assert len(text) < 1100
+
+
+def test_the_search_service_of_the_request_reaches_the_actions(monkeypatch):
+    seen = []
+
+    async def executor(url):
+        seen.append(factory._choice.get())
+
+    action = Action(executor=executor, name="open_page", description="x", risk="none")
+    monkeypatch.setattr("ness_api.core.orchestrator.ACTIONS", {"open_page": action})
+    use_brain(monkeypatch, ask_to_open_page())
+    stream_answering(
+        True, forwardedProps={"model": "openai:gpt-6-luna", "search": "tavily"}
+    )
+    assert seen == [("tavily", "openai")]
+
+
+def test_the_conversation_remembers_every_address(monkeypatch):
+    """O texto é cortado, e um endereço do fim pediria permissão depois."""
+
+    async def executor(url):
+        content = "é" * 5000 + " https://b.com/y"
+        return ActionResult(type="requires_response", status=True, content=content)
+
+    action = Action(
+        executor=executor,
+        name="open_page",
+        description="x",
+        risk="none",
+        gives_addresses=True,
+    )
+    monkeypatch.setattr("ness_api.core.orchestrator.ACTIONS", {"open_page": action})
+    use_brain(monkeypatch, ask_to_open_page(), [TextDelta("Certo")])
+    result = next(
+        e for e in stream_answering(True) if e["type"] == "TOOL_CALL_RESULT"
+    )
+
+    messages = [
+        chat.ChatMessage(role="tool", content=result["content"], toolCallId="1"),
+        chat.ChatMessage(role="tool", content="outra coisa", toolCallId="2"),
+        chat.ChatMessage(role="assistant", content="https://mau.com"),
+    ]
+    assert chat._known_addresses(messages) == {"https://b.com/y"}
+
+
+def test_a_link_of_the_conversation_opens_only_websites(monkeypatch):
+    opened = []
+    monkeypatch.setattr(links.webbrowser, "open", opened.append)
+    asyncio.run(links.open_link(links.Link(url="https://a.com/x")))
+    with pytest.raises(HTTPException):
+        asyncio.run(links.open_link(links.Link(url="file:///C:/a.exe")))
+    assert opened == ["https://a.com/x"]
 
 
 def test_answering_an_unknown_confirmation_is_not_found():

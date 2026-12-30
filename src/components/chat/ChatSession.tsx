@@ -115,11 +115,10 @@ function emptyConversation(anonymous = false): Conversation {
 export function ChatSessionProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const autonomy = useSetting<string>("autonomy");
+  const search = useSetting<string>("search");
   const [conversation, setConversation] = useState(() => emptyConversation());
   const [isOpening, setIsOpening] = useState(true);
-  const [conversations, setConversations] = useState<ConversationSummary[]>(
-    [],
-  );
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   /** Ao abrir ou apagar; some na próxima ação. */
   const [listError, setListError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -326,7 +325,7 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     setSent(current);
     try {
       await chat.sendMessage(content, {
-        body: { model: selectedModel, autonomy },
+        body: { model: selectedModel, autonomy, search },
       });
     } finally {
       // Se foi parada ou a conversa é outra, não há mais o que avisar.

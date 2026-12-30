@@ -8,8 +8,10 @@ export const confirmationSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   parameters: z.record(z.string(), z.unknown()),
-  /** A Ness leu um arquivo, e o endereço não veio da pessoa. */
+  /** A Ness leu um arquivo ou site, e o endereço não veio da pessoa. */
   mayLeak: z.boolean().optional(),
+  /** Um aparelho da rede da pessoa, que ela não citou. */
+  isLocal: z.boolean().optional(),
   /** Em quantos arquivos a resposta mexeria, se for este o motivo. */
   manyFiles: z.number().nullish(),
 });
@@ -30,6 +32,8 @@ export type ActionIconName = (typeof actionIconNames)[number];
 const ACTION_ICONS = new Map<string, ActionIconName>([
   ["download_file", "download"],
   ["open_website", "website"],
+  ["search_web", "website"],
+  ["read_website", "website"],
   ["find_files", "file"],
   ["list_folder", "file"],
   ["read_file", "file"],
@@ -44,6 +48,8 @@ const ACTION_ICONS = new Map<string, ActionIconName>([
 const ACTION_SUBJECTS = new Map([
   ["download_file", ["url"]],
   ["open_website", ["url"]],
+  ["search_web", ["query"]],
+  ["read_website", ["url"]],
   ["find_files", ["words"]],
   ["list_folder", ["folder"]],
   ["read_file", ["path"]],
@@ -138,12 +144,13 @@ export function describeParameters(
 }
 
 export function describeConfirmation(
-  { name, parameters, mayLeak, manyFiles }: Confirmation,
+  { name, parameters, mayLeak, isLocal, manyFiles }: Confirmation,
   t: TFunction,
 ): { title: string; text: string } {
   const text = [
     // Antes do endereço, que pode ser comprido e esconder o aviso.
     mayLeak && `${t("confirmation.mayLeak")}\n`,
+    isLocal && `${t("confirmation.isLocal")}\n`,
     manyFiles && `${t("confirmation.manyFiles", { total: manyFiles })}\n`,
     describeParameters(parameters, t),
   ]

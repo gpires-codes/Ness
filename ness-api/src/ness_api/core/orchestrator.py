@@ -1,12 +1,14 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from ness_api.actions.network import is_local_address
 from ness_api.actions.permission import (
     Autonomy,
+    find_addresses,
     is_known_address,
     needs_permission,
 )
@@ -83,14 +85,17 @@ class Orchestrator:
         max_steps: int = MAX_STEPS,
         autonomy: Autonomy = "ask",
         has_private: bool = False,
+        addresses: Iterable[str] = (),
     ) -> None:
-        """`has_private`: a conversa já tem conteúdo de um arquivo da pessoa."""
+        """`has_private`: a conversa já tem conteúdo de um arquivo ou de um site.
+        `addresses`: os que vieram de resultados anteriores."""
         self.brain = brain
         self.actions = actions if actions is not None else ACTIONS
         self.confirmations = confirmations
         self.max_steps = max_steps
         self.autonomy = autonomy
         self.has_private = has_private
+        self.addresses = set(addresses)
         # Arquivos em que a resposta já mexeu desde a última permissão. Sem somar, um
         # por vez passaria do limite sem perguntar.
         self._changes = 0
@@ -181,11 +186,13 @@ class Orchestrator:
             yield finished(ok=False, error=str(error))
             return
 
-        may_leak = (
-            self.has_private
-            and action.address is not None
-            and not is_known_address(str(parameters[action.address]), user_text)
-        )
+        may_leak = is_local = False
+        if action.address is not None:
+            url = str(parameters[action.address])
+            if not is_known_address(url, user_text):
+                # Um site também pode ter um link para o roteador.
+                is_local = is_local_address(url)
+                may_leak = self.has_private and url.rstrip("/") not in self.addresses
         risk = action.risk_of(parameters)
         changes = action.changes(parameters) if action.changes else 0
         many_files = None
@@ -193,7 +200,7 @@ class Orchestrator:
             if not needs_permission(risk, self.autonomy):
                 many_files = self._changes + changes
             risk = "medium"
-        if may_leak or needs_permission(risk, self.autonomy):
+        if may_leak or is_local or needs_permission(risk, self.autonomy):
             approved = False
             if self.confirmations is not None:
                 with self.confirmations.request() as (confirmation_id, answer):
@@ -202,6 +209,7 @@ class Orchestrator:
                         call.name,
                         call.parameters,
                         may_leak,
+                        is_local,
                         many_files,
                     )
                     approved = await answer
@@ -241,4 +249,8 @@ class Orchestrator:
             if not isinstance(content, str):
                 content = json.dumps(content, ensure_ascii=False)
             reply(content, ok=result.status)
-        yield finished(ok=result.status)
+        addresses: list[str] = []
+        if action.gives_addresses and result.status:
+            addresses = find_addresses(outcome.content)
+            self.addresses.update(addresses)
+        yield finished(ok=result.status, addresses=addresses)

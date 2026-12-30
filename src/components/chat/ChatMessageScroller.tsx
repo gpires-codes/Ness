@@ -20,6 +20,8 @@ import {
 } from "@/components/ui/message";
 import { Button } from "@/components/ui/button";
 
+import { LinkedText } from "./LinkedText";
+
 interface Props {
   messages: ChatTurn[];
   emptyMessage: string;
@@ -77,7 +79,11 @@ export function ChatMessageScroller({
                           )}
                         >
                           <div className="whitespace-pre-wrap break-words text-[14px]">
-                            {message.content}
+                            {message.role === "user" ? (
+                              message.content
+                            ) : (
+                              <LinkedText text={message.content} />
+                            )}
                           </div>
                         </div>
 

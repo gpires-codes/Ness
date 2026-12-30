@@ -29,6 +29,7 @@ from ness_api.core import (
     Orchestrator,
     Say,
 )
+from ness_api.search import use_search
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
@@ -36,6 +37,7 @@ MAX_HISTORY_MESSAGES = 50
 # As ações anteriores vão de novo ao modelo em toda mensagem, e isso custa.
 MAX_PAST_ACTIONS = 20
 MAX_RESULT_LENGTH = 1000
+MAX_SAVED_ADDRESSES = 60
 
 # Nome do evento que o front reconhece como pedido de confirmação.
 CONFIRMATION_EVENT = "ness.confirmation"
@@ -70,6 +72,8 @@ class ActionOutcome(BaseModel):
     outcome: Literal["done", "denied", "failed", "unavailable"]
     # Conversas salvas antes de a Ness lembrar das ações não têm este campo.
     result: str = ""
+    # À parte: o resultado é cortado, e um deles poderia sumir.
+    addresses: list[str] = []
 
     def for_model(self) -> str:
         if self.outcome == "denied":
@@ -163,6 +167,19 @@ def _has_private(messages: list[ChatMessage]) -> bool:
     return any(ACTIONS[name].reads_private for name in names & ACTIONS.keys())
 
 
+def _known_addresses(messages: list[ChatMessage]) -> set[str]:
+    """Os que vieram de pesquisas e de páginas lidas em toda a conversa."""
+    found: set[str] = set()
+    for message in messages:
+        if message.role == "tool":
+            try:
+                outcome = ActionOutcome.model_validate_json(message.content or "")
+            except ValidationError:
+                continue
+            found.update(outcome.addresses)
+    return found
+
+
 def _shorten(text: str) -> str:
     if len(text) <= MAX_RESULT_LENGTH:
         return text
@@ -182,7 +199,9 @@ def _action_events(event: ActionFinished | FrontendAction) -> str:
         outcome = ActionOutcome(outcome="denied")
     else:
         outcome = ActionOutcome(
-            outcome="done" if event.ok else "failed", result=_shorten(event.result)
+            outcome="done" if event.ok else "failed",
+            result=_shorten(event.result),
+            addresses=event.addresses[:MAX_SAVED_ADDRESSES],
         )
 
     call = {"toolCallId": event.call_id}
@@ -255,11 +274,14 @@ async def stream_chat(request: ChatRequest):
         confirmations=confirmations,
         autonomy=parse_autonomy(request.forwarded_props.get("autonomy")),
         has_private=_has_private(request.messages),
+        addresses=_known_addresses(request.messages),
     )
     messages = _recent_history(request.messages)
     run = {"threadId": request.thread_id, "runId": request.run_id}
 
     async def events() -> AsyncIterator[str]:
+        # Aqui dentro: vale só para esta resposta e para as ações dela.
+        use_search(request.forwarded_props.get("search"), model_id.partition(":")[0])
         yield _sse({"type": "RUN_STARTED", **run})
         message_id: str | None = None
 
@@ -298,6 +320,7 @@ async def stream_chat(request: ChatRequest):
                             "name": event.name,
                             "parameters": event.parameters,
                             "mayLeak": event.may_leak,
+                            "isLocal": event.is_local,
                             "manyFiles": event.many_files,
                         },
                     }

@@ -36,12 +36,15 @@
     "title": "{{action}}?",
     "allow": "Allow",
     "deny": "Deny",
+    "isLocal": "This address is in your own network or computer, not on the internet.",
     "manyFiles": "That is many files: {{total}} in this reply.",
-    "mayLeak": "Check the address: Ness read a file in this conversation, and it could carry that content."
+    "mayLeak": "Check the address: Ness read a file or website in this conversation, and it could carry that content."
   },
   "actions": {
     "open_website": "Open website",
     "download_file": "Download file",
+    "search_web": "Search the web",
+    "read_website": "Read website",
     "find_files": "Find files",
     "list_folder": "View folder",
     "read_file": "Read file",
@@ -65,6 +68,8 @@
     "replace": "Replace if it already exists",
     "changes": "Changes",
     "words": "Words",
+    "query": "Search",
+    "url": "Address",
     "start": "Starting at character"
   },
   "reminder": {
@@ -102,6 +107,7 @@
     "sections": {
       "general": "General",
       "autonomy": "Autonomy",
+      "search": "Internet search",
       "island": "Island",
       "notifications": "Notifications",
       "system": "System",
@@ -114,6 +120,15 @@
       "ask": "Always ask",
       "balanced": "Balanced",
       "autonomous": "Autonomous"
+    },
+    "searchDescription": "Prices per search, as of December 2026. One question may need more than one.\nTavily: 1,000 free per month, with a free account and no card.\nOpenAI and Anthropic: US$ 0.01, plus the text of the results, on your key for each.\nAutomatic: uses Tavily if there is a key for it. Otherwise, the provider of the chat model.\nWhat is searched is sent to the service in use. Reading a website from its link uses none of them.",
+    "search": {
+      "label": "Search service",
+      "auto": "Automatic"
+    },
+    "tavilykey": {
+      "label": "Tavily API key",
+      "description": "Optional. Create one at tavily.com."
     },
     "openaikey": { "label": "OpenAI API key" },
     "anthropickey": { "label": "Anthropic API key" },

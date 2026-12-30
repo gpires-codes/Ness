@@ -50,6 +50,12 @@ def is_known_address(url: str, user_text: str) -> bool:
     )
 
 
+def find_addresses(text: str) -> list[str]:
+    """Os endereços de um resultado, sem repetir."""
+    found = re.findall(r"""https?://[^\s"'<>\\\])]+""", text)
+    return list(dict.fromkeys(url.rstrip(".,;/") for url in found))
+
+
 def parse_autonomy(value: object) -> Autonomy:
     """Na dúvida, pergunta: um valor desconhecido não pode liberar nada."""
     return next((level for level in get_args(Autonomy) if level == value), "ask")

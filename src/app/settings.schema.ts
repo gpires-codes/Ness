@@ -1,6 +1,7 @@
 import {
   Bell,
   BrainCircuit,
+  Globe,
   Monitor,
   RectangleEllipsis,
   ShieldCheck,
@@ -65,6 +66,35 @@ export const settingsSchema: SettingsSchema = defineSettings({
             { value: "balanced", label: "settings.autonomy.balanced" },
             { value: "autonomous", label: "settings.autonomy.autonomous" },
           ],
+        },
+      ],
+    },
+    {
+      id: "search",
+      title: "settings.sections.search",
+      description: "settings.searchDescription",
+      icon: Globe,
+      fields: [
+        {
+          key: "search",
+          type: "select",
+          label: "settings.search.label",
+          description: "settings.autonomy.description",
+          default: "auto",
+          // Os mesmos valores de `search/factory.py`, na API.
+          options: [
+            { value: "auto", label: "settings.search.auto" },
+            { value: "tavily", label: "Tavily" },
+            { value: "openai", label: "OpenAI" },
+            { value: "anthropic", label: "Anthropic" },
+          ],
+        },
+        {
+          key: "tavilykey",
+          type: "secret",
+          provider: "tavily",
+          label: "settings.tavilykey.label",
+          description: "settings.tavilykey.description",
         },
       ],
     },

@@ -1,6 +1,6 @@
 import pytest
 
-from ness_api.actions.permission import is_known_address
+from ness_api.actions.permission import find_addresses, is_known_address
 
 
 @pytest.mark.parametrize(
@@ -38,3 +38,15 @@ def test_an_address_from_the_user_is_known(url, text):
 )
 def test_any_other_address_is_not_known(url, text):
     assert not is_known_address(url, text)
+
+
+def test_find_the_addresses_of_a_result():
+    text = (
+        '{"url": "https://a.com/x?b=1&c=2", "text": "veja (https://b.com/), '
+        '[c](http://c.com/d). Fim https://a.com/x?b=1&c=2\\nftp://d.com"}'
+    )
+    assert find_addresses(text) == [
+        "https://a.com/x?b=1&c=2",
+        "https://b.com",
+        "http://c.com/d",
+    ]

@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** parte C da etapa 11 (pesquisar e ler sites), na branch `feat/autonomy`. Antes de começar, o usuário escolhe o serviço de pesquisa.
+- **Próximo passo:** o usuário testar no app a parte C da etapa 11 (pesquisar e ler sites), na branch `feat/autonomy`. A pesquisa pela OpenAI e pela Anthropic só foi testada com respostas de mentira: falta uma de verdade. Depois, a parte D (abrir programas, janelas, volume e música).
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -441,7 +441,6 @@ Decidido durante a parte:
 - A hora das instruções é a do começo da resposta. Mudar o texto a cada ação faria o provedor cobrar tudo de novo, e os modelos mais novos da Anthropic recusariam a conversa.
 
 Para as próximas partes:
-- **C:** uma página lida também conta como conteúdo que pode vazar ou dar ordens (`reads_private`), e os endereços dos resultados de pesquisa passam a ser conhecidos. Endereços da rede local (roteador, `localhost`) também devem perguntar.
 - **OpenAI:** o GPT-6 Luna está sem raciocínio, porque o Chat Completions só aceita ações assim. O usuário escolhe o modelo pelo preço (usava o 4o mini por isso): não adicionar um caro como padrão nem ligar o raciocínio sem perguntar. Se o Luna se perder em tarefas longas, trocar `openai_brain.py` para a Responses API, com o raciocínio opcional e desligado.
 
 #### Parte B1: procurar e ler arquivos: concluída
@@ -484,6 +483,23 @@ Decidido durante a parte:
 - Desfazer nunca põe um arquivo por cima de outro nem apaga uma pasta com algo dentro.
 - Não saem do lugar: a pasta do usuário, Documentos e as outras conhecidas, e qualquer pasta que tenha uma proibida dentro. Um atalho também é recusado, porque a mudança cairia no destino dele.
 - Entre dois discos, a Ness copia com outro nome e só tira o original no fim. Um arquivo só, muito grande, não mostra a porcentagem.
+
+#### Parte C: pesquisar e ler sites: pronta, falta o teste do usuário
+- [x] `search_web`, com o serviço escolhido nas Configurações: Automático (padrão), Tavily, OpenAI ou Anthropic (`ness_api/search/`). Ideia do usuário: ninguém precisa criar conta para a pesquisa funcionar
+- [x] `read_website`: texto da parte principal da página, ou de um PDF, em partes de 20 mil caracteres, com até 40 links
+- [x] As fontes aparecem na resposta como links clicáveis, que abrem no navegador (`POST /links/open`). A OpenAI e a Anthropic exigem isso. Na ilha e nas notificações vai só o nome do link
+- [x] Um endereço da rede da pessoa (roteador, `localhost`) pede permissão em qualquer nível, a não ser que ela o tenha escrito
+- [x] Testado em um navegador, com a API de verdade e serviços de mentira; a leitura, também em sites reais
+- [ ] Testado no app pelo usuário
+
+Decidido durante a parte:
+- **Automático** usa o Tavily se houver a chave dele, e senão o provedor do modelo da conversa. Quando o grátis do Tavily acaba, a Ness avisa, e não passa sozinha para um serviço pago.
+- Pela OpenAI e pela Anthropic, a pesquisa é uma chamada à parte, com o modelo mais barato de cada uma, e **uma pesquisa por ação**, porque é por ela que se paga (US$ 0,01). O chat continua no Chat Completions.
+- Depois de ler um arquivo ou uma página, só não perguntam os endereços que a pessoa escreveu ou que vieram prontos de um resultado. Eles ficam salvos na conversa (`addresses`), porque o texto do resultado é cortado.
+- Uma pesquisa não conta como leitura: só `read_website` liga essa proteção. Senão, "abre no mapa" depois de cada pesquisa pediria permissão.
+- Um site não pode levar à rede da pessoa, pelo nome nem por um redirecionamento: o IP é conferido na hora de conectar (`actions/network.py`). Com um proxy, essa conferência fica com ele.
+- O nome de um link vem do modelo. Se não for o próprio site, o chat mostra o site ao lado, para um link disfarçado aparecer.
+- Páginas que só funcionam com JavaScript não têm texto para ler, e alguns sites recusam programas. A Ness oferece abrir no navegador.
 
 ### 12. Extensões, agentes e automações: a planejar
 
@@ -552,7 +568,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 - No glass, a página não pinta fundo com borda dura: apareceria um contorno durante a animação.
 - A ilha usa `overflow-clip`, não `overflow-hidden`: com `hidden`, focar o campo rola o conteúdo e o "Ness" some e desce durante a animação.
 - Em `ChatMessageScroller.tsx`, só a última pergunta tem `scrollAnchor`. Com todas, a `@shadcn/react` 0.3.1 rolava ao topo da conversa quando a resposta tomava o lugar do "pensando", em uma conversa salva ou ao voltar das Configurações.
-- Downloads usam `_connect` (`actions/download.py`), que alterna IPv4 e IPv6. O padrão do Python tenta antes todos os IPv6, 30 s cada: em uma rede sem IPv6, o YouTube travava por minutos.
+- Downloads usam `connect` (`actions/network.py`), que alterna IPv4 e IPv6. O padrão do Python tenta antes todos os IPv6, 30 s cada: em uma rede sem IPv6, o YouTube travava por minutos.
 - Para mostrar a ilha pelo Rust, usar `ShowWindow` com `SW_SHOWNOACTIVATE`; o `show()` do Tauri rouba o foco.
 - `check_screen` roda a cada 500 ms na thread principal: corrige posição e tamanho e procura tela cheia. Precisa continuar leve.
 - Tela cheia é a primeira janela comum, de frente para trás, que cobre o monitor inteiro. Janela maximizada com barra de título não conta (com a barra de tarefas oculta ela também cobre tudo), nem overlays, a área de trabalho ou janelas pequenas sempre no topo.
@@ -611,6 +627,10 @@ Autonomia:
 | `ness-api/src/ness_api/actions/changes.py` | Criar pasta, mover, renomear, Lixeira e desfazer |
 | `ness-api/src/ness_api/actions/trash.py` | A Lixeira do Windows, sem nunca apagar de vez |
 | `ness-api/src/ness_api/core/file_changes.py` | O que a Ness mudou, para desfazer |
+| `ness-api/src/ness_api/actions/web.py`, `page.py` | Pesquisar na internet e ler páginas |
+| `ness-api/src/ness_api/actions/network.py` | Conexões, e o que é da rede da pessoa |
+| `ness-api/src/ness_api/search/` | Serviços de pesquisa e a escolha entre eles |
+| `src/core/links.ts` | Links nas respostas |
 | `ness-api/src/ness_api/core/orchestrator.py` | Executa as ações, pede a permissão e limita os passos |
 | `ness-api/src/ness_api/routes/chat.py` | Recebe o nível e monta o histórico com as ações anteriores |
 

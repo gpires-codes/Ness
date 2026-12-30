@@ -19,7 +19,7 @@ def keys(monkeypatch):
 def loaded(monkeypatch):
     """Quais provedores foram carregados, sem carregá-los."""
     providers = []
-    monkeypatch.setattr(factory, "_load_brain", providers.append)
+    monkeypatch.setattr(factory, "load_brain", providers.append)
     return providers
 
 
@@ -79,6 +79,6 @@ def test_a_failed_preload_does_not_stop_the_next(
         if provider == "openai":
             raise ImportError("broken")
 
-    monkeypatch.setattr(factory, "_load_brain", load)
+    monkeypatch.setattr(factory, "load_brain", load)
     factory.preload_configured_brains()
     assert loaded == ["openai", "anthropic"]

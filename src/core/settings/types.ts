@@ -23,7 +23,7 @@ export type TextField = FieldBase & {
   placeholder?: string;
   maxLength?: number;
 };
-export type SecretProvider = "openai" | "anthropic";
+export type SecretProvider = "openai" | "anthropic" | "tavily";
 export type SecretField = FieldBase & {
   type: "secret";
   provider: SecretProvider;

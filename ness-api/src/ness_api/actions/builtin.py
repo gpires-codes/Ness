@@ -13,17 +13,20 @@ from .changes import (
     rename_file,
     undo_file_changes,
 )
-from .download import download_file, is_web_address
+from .download import download_file
 from .files import find_files, list_folder, read_file
+from .network import is_web_address
 from .permission import Risk
 from .registry import Action, ActionResult, action_register
 from .reminders import cancel_reminder, create_reminder, list_reminders
+from .web import read_website, search_web
 
 
 async def open_website(
     url: Annotated[str, Field(description="Endereço completo, começando com https://")],
 ) -> ActionResult:
-    """Abre um site no navegador do usuário."""
+    """Abre um site no navegador do usuário, para ele ver. Para você ler uma página,
+    use read_website."""
     # Outros esquemas (file:, ms-settings:...) abririam programas, não sites.
     if not is_web_address(url):
         return ActionResult(
@@ -50,6 +53,17 @@ def _count_paths(parameters: dict[str, Any]) -> int:
 def register_builtin_actions() -> None:
     for executor in (open_website, download_file):
         action_register(Action(executor=executor, risk="low", address="url"))
+    action_register(Action(executor=search_web, risk="low", gives_addresses=True))
+    # O que se lê pode dar ordens escondidas, como a de levar a conversa embora.
+    action_register(
+        Action(
+            executor=read_website,
+            risk="low",
+            address="url",
+            reads_private=True,
+            gives_addresses=True,
+        )
+    )
     for executor in (find_files, list_folder):
         action_register(Action(executor=executor, risk="low"))
     action_register(Action(executor=read_file, risk="low", reads_private=True))

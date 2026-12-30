@@ -28,13 +28,16 @@ class Action:
         address: str | None = None,
         reads_private: bool = False,
         changes: Callable[[dict[str, Any]], int] | None = None,
+        gives_addresses: bool = False,
     ):
         """O risco e o nível de autonomia decidem se a Ness pede permissão. O padrão
         é o maior: uma ação que esqueça de dizer o seu sempre pergunta.
 
         `address` é o parâmetro com o endereço que a ação acessa, e `reads_private`
-        diz que o resultado traz conteúdo da pessoa. Juntos, eles evitam que um
-        endereço leve esse conteúdo embora.
+        diz que o resultado traz conteúdo da pessoa, ou de um site, que pode dar
+        ordens. Juntos, eles evitam que um endereço leve a conversa embora.
+        `gives_addresses` diz que os endereços do resultado podem ser acessados: eles
+        vieram prontos, e não do modelo.
 
         O risco pode depender dos parâmetros: substituir um arquivo é mais grave que
         mover. `changes` diz em quantos arquivos a ação mexe, para a Ness perguntar
@@ -71,6 +74,7 @@ class Action:
         self.address = address
         self.reads_private = reads_private
         self.changes = changes
+        self.gives_addresses = gives_addresses
 
     def risk_of(self, parameters: dict[str, Any]) -> Risk:
         """Com os parâmetros já conferidos por `parse`."""

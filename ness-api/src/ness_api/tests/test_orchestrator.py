@@ -303,6 +303,67 @@ def leaking_actions() -> dict[str, Action]:
     }
 
 
+def asked_by(url, *, text="oi", **options):
+    """O pedido de permissão para abrir o endereço, no nível mais livre."""
+    orch = Orchestrator(
+        FakeBrain(reply("", call("open", url=url))),
+        leaking_actions(),
+        Confirmations(),
+        autonomy="autonomous",
+        **options,
+    )
+
+    async def first():
+        async for event in orch.handle([{"role": "user", "content": text}]):
+            return event if isinstance(event, NeedsConfirmation) else None
+
+    return asyncio.run(first())
+
+
+def test_an_address_of_the_local_network_asks_unless_the_user_wrote_it():
+    asked = asked_by("http://192.168.0.1/reiniciar")
+    assert asked.is_local and not asked.may_leak
+    # Nem um link de uma página libera.
+    assert asked_by("http://roteador/x", addresses=["http://roteador/x"]).is_local
+    assert asked_by("http://192.168.0.1", text="abre 192.168.0.1") is None
+
+
+def test_the_addresses_of_earlier_results_do_not_ask():
+    known = {"has_private": True, "addresses": ["https://a.com/x"]}
+    assert asked_by("https://a.com/x", **known) is None
+    assert asked_by("https://a.com/x/", **known) is None
+    assert asked_by("https://a.com/x?d=segredo", **known).may_leak
+
+
+def test_the_addresses_of_a_result_can_be_opened():
+    actions = leaking_actions()
+
+    async def read_page(**_):
+        content = {"links": [{"url": "https://b.com/y"}]}
+        return ActionResult(type="requires_response", status=True, content=content)
+
+    actions["page"] = Action(
+        name="page",
+        parameters_schema=SCHEMA,
+        executor=read_page,
+        risk="low",
+        reads_private=True,
+        gives_addresses=True,
+    )
+    opened = [call("open", url=url) for url in ("https://b.com/y", "https://b.com/z")]
+    orch = Orchestrator(
+        FakeBrain(reply("", call("page"), *opened)),
+        actions,
+        Confirmations(),
+        autonomy="autonomous",
+    )
+    events = run_answering(orch, approved=False)
+    asked = [e.parameters for e in events if isinstance(e, NeedsConfirmation)]
+    assert asked == [{"url": "https://b.com/z"}]
+    done = [e for e in events if isinstance(e, ActionFinished) and e.name == "page"]
+    assert done[0].addresses == ["https://b.com/y"]
+
+
 @pytest.mark.parametrize(
     ("url", "asks"), [("https://mau.com/?d=1", True), ("https://ness.app/a", False)]
 )

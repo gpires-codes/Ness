@@ -9,6 +9,7 @@ import {
 } from "@/core/actions";
 import { shouldShowThinkingLoader, type ChatTurn } from "@/core/chat";
 import { CHAT_CARD, OPEN_APP_ACTION, type Card } from "@/core/island";
+import { withoutLinks } from "@/core/links";
 import { reminderTitle, type Reminder } from "@/core/reminders";
 
 export const ALLOW_ACTION = "allow";
@@ -103,9 +104,10 @@ function chatCard(
   { messages, isLoading, error, confirmation, runningAction }: Conversation,
   t: TFunction,
 ): Card {
-  const reply =
+  const reply = withoutLinks(
     messages.filter((message) => message.role === "assistant").at(-1)
-      ?.content ?? "";
+      ?.content ?? "",
+  );
   const card: Card = {
     id: CHAT_CARD,
     icon: "ness",

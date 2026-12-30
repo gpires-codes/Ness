@@ -36,12 +36,15 @@
     "title": "{{action}}?",
     "allow": "Permitir",
     "deny": "Negar",
+    "isLocal": "Este endereço é da sua rede ou do seu computador, e não da internet.",
     "manyFiles": "São muitos arquivos: {{total}} nesta resposta.",
-    "mayLeak": "Confira o endereço: a Ness leu um arquivo nesta conversa, e ele pode levar esse conteúdo."
+    "mayLeak": "Confira o endereço: a Ness leu um arquivo ou site nesta conversa, e ele pode levar esse conteúdo."
   },
   "actions": {
     "open_website": "Abrir site",
     "download_file": "Baixar arquivo",
+    "search_web": "Pesquisar na internet",
+    "read_website": "Ler site",
     "find_files": "Procurar arquivos",
     "list_folder": "Ver pasta",
     "read_file": "Ler arquivo",
@@ -65,6 +68,8 @@
     "replace": "Substituir se já existir",
     "changes": "Mudanças",
     "words": "Palavras",
+    "query": "Pesquisa",
+    "url": "Endereço",
     "start": "A partir do caractere"
   },
   "reminder": {
@@ -102,6 +107,7 @@
     "sections": {
       "general": "Geral",
       "autonomy": "Autonomia",
+      "search": "Pesquisa na internet",
       "island": "Ilha",
       "notifications": "Notificações",
       "system": "Sistema",
@@ -114,6 +120,15 @@
       "ask": "Perguntar sempre",
       "balanced": "Equilibrado",
       "autonomous": "Autônomo"
+    },
+    "searchDescription": "Preços por pesquisa, em dezembro de 2026. Uma pergunta pode gerar mais de uma.\nTavily: 1.000 grátis por mês, com uma conta grátis e sem cartão.\nOpenAI e Anthropic: US$ 0,01, mais o texto dos resultados, na sua chave de cada uma.\nAutomático: usa o Tavily se houver uma chave dele. Senão, usa o provedor do modelo da conversa.\nO que for pesquisado é enviado ao serviço usado. Ler um site a partir do link não usa nenhum deles.",
+    "search": {
+      "label": "Serviço de pesquisa",
+      "auto": "Automático"
+    },
+    "tavilykey": {
+      "label": "Chave da API do Tavily",
+      "description": "Opcional. Crie em tavily.com."
     },
     "openaikey": { "label": "Chave da API da OpenAI" },
     "anthropickey": { "label": "Chave da API da Anthropic" },
