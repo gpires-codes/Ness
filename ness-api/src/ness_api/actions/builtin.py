@@ -1,6 +1,7 @@
 """Ações que já vêm com a Ness."""
 
 import asyncio
+import sys
 import webbrowser
 from typing import Annotated, Any
 
@@ -50,6 +51,19 @@ def _count_paths(parameters: dict[str, Any]) -> int:
     return len(parameters["paths"])
 
 
+def _register_computer_actions() -> None:
+    from .apps import open_app, open_file, open_file_risk
+    from .sound import change_volume, control_music
+    from .windows import change_window, list_windows
+
+    action_register(Action(executor=open_file, risk=open_file_risk))
+    # O título de uma janela pode ter o assunto de um e-mail, ou vir de um site.
+    for executor in (list_windows, change_window):
+        action_register(Action(executor=executor, risk="low", reads_private=True))
+    for executor in (open_app, change_volume, control_music):
+        action_register(Action(executor=executor, risk="low"))
+
+
 def register_builtin_actions() -> None:
     for executor in (open_website, download_file):
         action_register(Action(executor=executor, risk="low", address="url"))
@@ -79,5 +93,7 @@ def register_builtin_actions() -> None:
         Action(executor=move_to_recycle_bin, risk="medium", changes=_count_paths)
     )
     action_register(Action(executor=undo_file_changes, risk="low"))
+    if sys.platform == "win32":
+        _register_computer_actions()
     for executor in (create_reminder, list_reminders, cancel_reminder):
         action_register(Action(executor=executor, risk="none"))

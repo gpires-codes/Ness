@@ -24,6 +24,8 @@ class NeedsConfirmation:
     is_local: bool = False
     # Em quantos arquivos a resposta mexeria, se for este o motivo de perguntar.
     many_files: int | None = None
+    # Pergunta em qualquer nível, como abrir um arquivo que pode ser um programa.
+    high_risk: bool = False
 
 
 @dataclass

@@ -86,9 +86,64 @@ describe("the reason to ask", () => {
   });
 });
 
+describe("an action that does more than one thing", () => {
+  it("says which one, to ask and afterwards", () => {
+    const parameters = { command: "close", program: "Word" };
+    expect(describeAction("change_window", parameters)).toEqual({
+      title: "Fechar janela?",
+      text: "O que fazer: fechar\nPrograma: Word",
+    });
+    expect(describePastAction("change_window", parameters, i18n.t)).toBe(
+      "Fechar janela (Word)",
+    );
+    expect(
+      describePastAction(
+        "change_window",
+        { command: "minimize", every: true },
+        i18n.t,
+      ),
+    ).toBe("Minimizar janelas");
+    expect(
+      describePastAction("control_music", { command: "next" }, i18n.t),
+    ).toBe("Próxima música");
+  });
+
+  it("falls back to the general name", () => {
+    expect(describeAction("change_window", { command: "explode" })).toEqual({
+      title: "Mudar janela?",
+      text: "explode",
+    });
+  });
+});
+
+describe("a file that can run a program", () => {
+  it("warns only when the risk is high", () => {
+    const confirmation = {
+      id: "1",
+      name: "open_file",
+      parameters: { path: "Downloads\\jogo.exe" },
+    };
+    expect(
+      describeConfirmation({ ...confirmation, highRisk: true }, i18n.t).text,
+    ).toMatch(/pode executar um programa.+\n\nDownloads\\jogo\.exe$/);
+    expect(describeConfirmation(confirmation, i18n.t).text).toBe(
+      "Downloads\\jogo.exe",
+    );
+  });
+});
+
 describe("describePastAction", () => {
   const describePast = (name: string, input: unknown) =>
     describePastAction(name, input, i18n.t);
+
+  it("says the volume, or how much it changed", () => {
+    const volume = (input: unknown) => describePast("change_volume", input);
+    expect(volume({ level: 30 })).toBe("Volume do computador (30)");
+    expect(volume({ level: 0 })).toBe("Volume do computador (0)");
+    expect(volume({ change: 10 })).toBe("Volume do computador (+10)");
+    expect(volume({ change: -10 })).toBe("Volume do computador (-10)");
+    expect(volume({ muted: true })).toBe("Volume do computador");
+  });
 
   it("says what the action touched", () => {
     expect(
@@ -123,7 +178,7 @@ describe("describePastAction", () => {
       "Criar lembrete",
     );
     expect(describePast("read_file", undefined)).toBe("Ler arquivo");
-    expect(describePast("read_file", { path: 1 })).toBe("Ler arquivo");
+    expect(describePast("read_file", { path: null })).toBe("Ler arquivo");
   });
 });
 

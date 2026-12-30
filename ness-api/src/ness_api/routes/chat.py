@@ -322,6 +322,7 @@ async def stream_chat(request: ChatRequest):
                             "mayLeak": event.may_leak,
                             "isLocal": event.is_local,
                             "manyFiles": event.many_files,
+                            "highRisk": event.high_risk,
                         },
                     }
                 )

@@ -221,6 +221,8 @@ def test_the_risk_and_the_autonomy_decide_if_it_asks(risk, autonomy, asks):
         "ActionStarted",
         "ActionFinished",
     ]
+    if asks:
+        assert events[0].high_risk is (risk == "high")
 
 
 def test_the_risk_may_depend_on_the_parameters():

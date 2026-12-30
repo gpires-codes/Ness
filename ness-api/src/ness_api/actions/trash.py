@@ -3,7 +3,6 @@
 import ctypes
 import os
 import sys
-import uuid
 from ctypes import POINTER, byref, c_long, c_ulong, c_void_p, c_wchar_p
 from pathlib import Path
 
@@ -30,10 +29,20 @@ if sys.platform != "win32":
         raise CannotTrash("The Recycle Bin only exists on Windows")
 
 else:
-    from ctypes import HRESULT, WINFUNCTYPE
+    from ctypes import WINFUNCTYPE
+
+    from .com import (
+        I_SHELL_ITEM,
+        apartment,
+        create_object,
+        guid,
+        item_name,
+        method,
+        release,
+        shell32,
+    )
 
     _ABORT = -2147467260  # E_ABORT
-    _CHANGED_MODE = -2147417850  # RPC_E_CHANGED_MODE
     _RECYCLE_IF_POSSIBLE = 0x80
     _FILE_PATH = 0x80058000  # SIGDN_FILESYSPATH
     _FLAGS = (
@@ -44,33 +53,13 @@ else:
         | 0x00100000  # FOFX_EARLYFAILURE
     )
 
-    _ole32, _shell32 = ctypes.WinDLL("ole32"), ctypes.OleDLL("shell32")
-    _create_object = ctypes.OleDLL("ole32").CoCreateInstance
+    _FILE_OPERATION = guid("3ad05575-8857-4850-9277-11b85bdb8e09")
+    _I_FILE_OPERATION = guid("947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8")
 
-    def _guid(text: str) -> ctypes.Array:
-        return (ctypes.c_byte * 16)(*uuid.UUID(text).bytes_le)
-
-    _FILE_OPERATION = _guid("3ad05575-8857-4850-9277-11b85bdb8e09")
-    _I_FILE_OPERATION = _guid("947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8")
-    _I_SHELL_ITEM = _guid("43826d1e-e718-42ee-bc55-a1e261c37bfe")
-
-    # Métodos COM, pela posição deles na interface. Um erro vira OSError.
-    _release = WINFUNCTYPE(c_ulong)(2, "Release")
-    _advise = WINFUNCTYPE(HRESULT, c_void_p, POINTER(c_ulong))(3, "Advise")
-    _set_flags = WINFUNCTYPE(HRESULT, c_ulong)(5, "SetOperationFlags")
-    _delete_item = WINFUNCTYPE(HRESULT, c_void_p, c_void_p)(18, "DeleteItem")
-    _perform = WINFUNCTYPE(HRESULT)(21, "PerformOperations")
-    _display_name = WINFUNCTYPE(HRESULT, c_ulong, POINTER(c_void_p))(
-        5, "GetDisplayName"
-    )
-
-    def _path_of(item: int) -> Path:
-        name = c_void_p()
-        _display_name(c_void_p(item), _FILE_PATH, byref(name))
-        try:
-            return Path(ctypes.wstring_at(name.value))
-        finally:
-            _ole32.CoTaskMemFree(name)
+    _advise = method(3, "Advise", c_void_p, POINTER(c_ulong))
+    _set_flags = method(5, "SetOperationFlags", c_ulong)
+    _delete_item = method(18, "DeleteItem", c_void_p, c_void_p)
+    _perform = method(21, "PerformOperations")
 
     class _Sink:
         """Um IFileOperationProgressSink: o Windows o consulta antes de apagar e conta
@@ -139,7 +128,7 @@ else:
         ) -> int:
             if result >= 0 and created:
                 try:
-                    self.trashed = _path_of(created)
+                    self.trashed = Path(item_name(c_void_p(created), _FILE_PATH))
                 except OSError:
                     pass
             return 0
@@ -147,33 +136,29 @@ else:
     def trash(path: Path) -> Path | None:
         """Manda um arquivo ou uma pasta para a Lixeira e devolve onde ele ficou, ou
         None se o Windows não disser."""
-        started = _ole32.CoInitializeEx(None, 2)  # a thread só para este objeto
-        if started < 0 and started != _CHANGED_MODE:
-            raise ctypes.WinError(started)
         operation, item = c_void_p(), c_void_p()
         sink = _Sink()
-        try:
-            _create_object(
-                _FILE_OPERATION, None, 1, _I_FILE_OPERATION, byref(operation)
-            )
-            _shell32.SHCreateItemFromParsingName(
-                c_wchar_p(str(path)), None, _I_SHELL_ITEM, byref(item)
-            )
-            _set_flags(operation, _FLAGS)
-            _advise(operation, sink.pointer, byref(c_ulong()))
-            _delete_item(operation, item, None)
+        with apartment():
             try:
-                _perform(operation)
-            except OSError as error:
-                if sink.refused:
-                    raise CannotTrash("It does not fit in the Recycle Bin") from error
-                raise
-        finally:
-            for pointer in (item, operation):
-                if pointer:
-                    _release(pointer)
-            if started >= 0:
-                _ole32.CoUninitialize()
+                create_object(
+                    _FILE_OPERATION, None, 1, _I_FILE_OPERATION, byref(operation)
+                )
+                shell32.SHCreateItemFromParsingName(
+                    c_wchar_p(str(path)), None, I_SHELL_ITEM, byref(item)
+                )
+                _set_flags(operation, _FLAGS)
+                _advise(operation, sink.pointer, byref(c_ulong()))
+                _delete_item(operation, item, None)
+                try:
+                    _perform(operation)
+                except OSError as error:
+                    if sink.refused:
+                        raise CannotTrash(
+                            "It does not fit in the Recycle Bin"
+                        ) from error
+                    raise
+            finally:
+                release(item, operation)
         if sink.refused:
             raise CannotTrash("It does not fit in the Recycle Bin")
         if os.path.lexists(path):

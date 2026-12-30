@@ -211,6 +211,7 @@ class Orchestrator:
                         may_leak,
                         is_local,
                         many_files,
+                        risk == "high",
                     )
                     approved = await answer
             if not approved:

@@ -14,6 +14,8 @@ export const confirmationSchema = z.object({
   isLocal: z.boolean().optional(),
   /** Em quantos arquivos a resposta mexeria, se for este o motivo. */
   manyFiles: z.number().nullish(),
+  /** Pergunta em qualquer nível de autonomia, porque pode não ter volta. */
+  highRisk: z.boolean().optional(),
 });
 export type Confirmation = z.infer<typeof confirmationSchema>;
 
@@ -26,7 +28,14 @@ export const runningActionSchema = z.object({
 });
 export type RunningAction = z.infer<typeof runningActionSchema>;
 
-export const actionIconNames = ["download", "website", "file"] as const;
+export const actionIconNames = [
+  "download",
+  "website",
+  "file",
+  "app",
+  "window",
+  "sound",
+] as const;
 export type ActionIconName = (typeof actionIconNames)[number];
 
 const ACTION_ICONS = new Map<string, ActionIconName>([
@@ -42,6 +51,12 @@ const ACTION_ICONS = new Map<string, ActionIconName>([
   ["rename_file", "file"],
   ["move_to_recycle_bin", "file"],
   ["undo_file_changes", "file"],
+  ["open_app", "app"],
+  ["open_file", "file"],
+  ["list_windows", "window"],
+  ["change_window", "window"],
+  ["change_volume", "sound"],
+  ["control_music", "sound"],
 ]);
 
 /** Os parâmetros que dizem em que a ação mexeu e, depois, como ficou. */
@@ -57,6 +72,11 @@ const ACTION_SUBJECTS = new Map([
   ["move_files", ["paths", "folder"]],
   ["rename_file", ["path", "new_name"]],
   ["move_to_recycle_bin", ["paths"]],
+  ["open_app", ["name"]],
+  ["open_file", ["path"]],
+  ["change_window", ["program", "title"]],
+  ["change_volume", ["level", "change"]],
+  ["control_music", ["program"]],
 ]);
 const SUBJECT_LENGTH = 200;
 
@@ -65,9 +85,21 @@ export function actionIcon(name: string): ActionIconName | undefined {
   return ACTION_ICONS.get(name);
 }
 
-/** Nome da ação para o usuário; uma ação sem tradução mostra o nome interno. */
-export function actionLabel(name: string, t: TFunction): string {
-  return t(`actions.${name}`, { defaultValue: name });
+/**
+ * Nome da ação para o usuário; uma ação sem tradução mostra o nome interno. Uma
+ * que faz várias coisas diz qual: "Fechar janela", e não só "Mudar janela".
+ */
+export function actionLabel(
+  name: string,
+  parameters: Record<string, unknown>,
+  t: TFunction,
+): string {
+  const { command, every } = parameters;
+  const context =
+    typeof command === "string"
+      ? `${command}${every === true ? "_every" : ""}`
+      : undefined;
+  return t(`actions.${name}`, { context, defaultValue: name });
 }
 
 /**
@@ -83,6 +115,7 @@ function revealInvisible(text: string): string {
 
 /** Uma lista mostra o primeiro item e quantos são os outros. */
 function describeSubject(value: unknown, t: TFunction): string {
+  if (typeof value === "number") return String(value);
   const [first, ...others]: unknown[] = Array.isArray(value) ? value : [value];
   if (typeof first !== "string" || !first.trim()) return "";
   const characters = Array.from(first.trim());
@@ -103,10 +136,17 @@ export function describePastAction(
   input: unknown,
   t: TFunction,
 ): string {
-  const label = actionLabel(name, t);
-  const parameters = z.record(z.string(), z.unknown()).safeParse(input);
+  const parameters =
+    z.record(z.string(), z.unknown()).safeParse(input).data ?? {};
+  const label = actionLabel(name, parameters, t);
   const subjects = (ACTION_SUBJECTS.get(name) ?? [])
-    .map((parameter) => describeSubject(parameters.data?.[parameter], t))
+    .map((parameter) => {
+      const subject = describeSubject(parameters[parameter], t);
+      // Quanto o volume mudou, e não como ele ficou.
+      return parameter === "change" && Number(subject) > 0
+        ? `+${subject}`
+        : subject;
+    })
     .filter(Boolean);
   return subjects.length ? `${label} (${subjects.join(" → ")})` : label;
 }
@@ -119,8 +159,11 @@ export function describeParameters(
   const entries = Object.entries(parameters);
   const label = (key: string) =>
     revealInvisible(t(`parameters.${key}`, { defaultValue: key }));
-  const show = (value: unknown) => {
+  const show = (value: unknown, key?: string) => {
     if (typeof value === "boolean") return t(`parameters.${value}`);
+    if (key === "command" && typeof value === "string") {
+      return revealInvisible(t(`commands.${value}`, { defaultValue: value }));
+    }
     return revealInvisible(
       typeof value === "string" ? value : JSON.stringify(value),
     );
@@ -129,7 +172,9 @@ export function describeParameters(
   const single = entries
     .filter(([, value]) => !Array.isArray(value))
     .map(([key, value]) =>
-      entries.length === 1 ? show(value) : `${label(key)}: ${show(value)}`,
+      entries.length === 1
+        ? show(value, key)
+        : `${label(key)}: ${show(value, key)}`,
     );
   // No fim: uma lista comprida esconderia o resto, como o aviso de substituir.
   const lists = entries.flatMap(([key, value]) =>
@@ -144,7 +189,7 @@ export function describeParameters(
 }
 
 export function describeConfirmation(
-  { name, parameters, mayLeak, isLocal, manyFiles }: Confirmation,
+  { name, parameters, mayLeak, isLocal, manyFiles, highRisk }: Confirmation,
   t: TFunction,
 ): { title: string; text: string } {
   const text = [
@@ -152,12 +197,15 @@ export function describeConfirmation(
     mayLeak && `${t("confirmation.mayLeak")}\n`,
     isLocal && `${t("confirmation.isLocal")}\n`,
     manyFiles && `${t("confirmation.manyFiles", { total: manyFiles })}\n`,
+    highRisk && name === "open_file" && `${t("confirmation.mayRunProgram")}\n`,
     describeParameters(parameters, t),
   ]
     .filter(Boolean)
     .join("\n");
   return {
-    title: t("confirmation.title", { action: actionLabel(name, t) }),
+    title: t("confirmation.title", {
+      action: actionLabel(name, parameters, t),
+    }),
     text,
   };
 }
@@ -178,7 +226,7 @@ export function describeRunningAction(
   { name, parameters, progress }: RunningAction,
   t: TFunction,
 ): { title: string; summary: string; text: string } {
-  const label = actionLabel(name, t);
+  const label = actionLabel(name, parameters, t);
   const percent = progress === null ? null : `${Math.floor(progress * 100)}%`;
   return {
     title: percent ? `${label} · ${percent}` : `${label}…`,

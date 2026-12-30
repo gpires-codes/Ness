@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** o usuário testar no app a parte C da etapa 11 (pesquisar e ler sites), na branch `feat/autonomy`. A pesquisa pela OpenAI já funcionou de verdade; Tavily, Exa, Brave e Anthropic só foram testados com respostas de mentira. Depois, a parte D (abrir programas, janelas, volume e música).
+- **Próximo passo:** o usuário testar no app a parte D da etapa 11 (programas, arquivos, janelas, volume e música), na branch `feat/autonomy`. Depois, a parte E (controlar pela tela), que começa por um experimento. Na pesquisa da parte C, Exa, Brave e Anthropic só foram testados com respostas de mentira.
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -484,13 +484,13 @@ Decidido durante a parte:
 - Não saem do lugar: a pasta do usuário, Documentos e as outras conhecidas, e qualquer pasta que tenha uma proibida dentro. Um atalho também é recusado, porque a mudança cairia no destino dele.
 - Entre dois discos, a Ness copia com outro nome e só tira o original no fim. Um arquivo só, muito grande, não mostra a porcentagem.
 
-#### Parte C: pesquisar e ler sites: pronta, falta o teste do usuário
+#### Parte C: pesquisar e ler sites: concluída
 - [x] `search_web`, com o serviço escolhido nas Configurações: Automático (padrão), Tavily, Exa, Brave, OpenAI ou Anthropic (`ness_api/search/`). Ideia do usuário: ninguém precisa criar conta para a pesquisa funcionar
 - [x] `read_website`: texto da parte principal da página, ou de um PDF, em partes de 20 mil caracteres, com até 40 links
 - [x] As fontes aparecem na resposta como links clicáveis, que abrem no navegador (`POST /links/open`). A OpenAI e a Anthropic exigem isso. Na ilha e nas notificações vai só o nome do link
 - [x] Um endereço da rede da pessoa (roteador, `localhost`) pede permissão em qualquer nível, a não ser que ela o tenha escrito
 - [x] Testado em um navegador, com a API de verdade e serviços de mentira; a leitura, também em sites reais
-- [ ] Testado no app pelo usuário
+- [x] Testado no app pelo usuário
 
 Decidido durante a parte:
 - **Automático** usa a chave do Tavily, do Exa ou do Brave, nessa ordem, e sem nenhuma o provedor do modelo da conversa. Preços conferidos em dezembro de 2026. Quando o grátis de um deles acaba, a Ness avisa, e não passa sozinha para um serviço pago.
@@ -500,6 +500,25 @@ Decidido durante a parte:
 - Um site não pode levar à rede da pessoa, pelo nome nem por um redirecionamento: o IP é conferido na hora de conectar (`actions/network.py`). Com um proxy, essa conferência fica com ele.
 - O nome de um link vem do modelo. Se não for o próprio site, o chat mostra o site ao lado, para um link disfarçado aparecer.
 - Páginas que só funcionam com JavaScript não têm texto para ler, e alguns sites recusam programas. A Ness oferece abrir no navegador.
+
+#### Parte D: computador, o básico: pronta, falta o teste do usuário
+- [x] `open_app`, pelos programas do menu Iniciar, e `open_file`, para arquivos e pastas (`actions/apps.py`)
+- [x] `list_windows` e `change_window`: mostrar, minimizar, maximizar, restaurar e fechar (`actions/windows.py`)
+- [x] `change_volume` e `control_music`, que faz o mesmo que as teclas de mídia do teclado (`actions/sound.py`)
+- [x] O pedido e a conversa dizem o que a ação faz: "Fechar janela (Word)", e não "Mudar janela"
+- [x] Testado em um navegador, com um computador de mentira. No Windows de verdade: janelas de teste, a Calculadora e a leitura do volume e da música
+- [ ] Testado no app pelo usuário
+
+Decidido durante a parte:
+- **Um arquivo que pode executar algo pergunta em qualquer nível**, com um aviso (`highRisk`). Só não perguntam os tipos de uma lista segura (documentos, imagens, áudio, vídeo e zip) e as pastas: um tipo desconhecido é tratado como programa.
+- Fechar é como clicar no X: o programa pode perguntar se quer salvar, e a Ness diz que a janela continua aberta. Se mais de uma janela servir, ela não fecha nenhuma. Nos outros comandos, vale a mais recente.
+- "Fecha tudo" não existe; "minimiza tudo", sim. As janelas da própria Ness ficam de fora.
+- As janelas são achadas pelo programa ou pelo título, e não por um número, para o modelo não precisar listar antes.
+- O título de uma janela pode ter o assunto de um e-mail ou vir de um site. Por isso, conta como leitura na proteção dos endereços.
+- O Windows só deixa vir para a frente quem recebeu a última entrada da pessoa. Um movimento de mouse de zero pixels resolve (`allow_foreground`).
+- Programas abertos continuam depois que a Ness fecha, e não recebem a chave da API: ela sai das variáveis de ambiente ao iniciar.
+- Um programa que roda como administrador ignora a Ness. É uma proteção do Windows.
+- `control_music` não escolhe uma música nova: só controla o que já está aberto.
 
 ### 12. Extensões, agentes e automações: a planejar
 

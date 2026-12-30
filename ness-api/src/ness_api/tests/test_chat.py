@@ -141,6 +141,7 @@ def test_chat_waits_for_the_confirmation_of_an_action(monkeypatch, approved, out
     assert confirmation["value"]["name"] == "open_page"
     assert confirmation["value"]["parameters"] == {"url": "https://ness.app"}
     assert confirmation["value"]["mayLeak"] is False
+    assert confirmation["value"]["highRisk"] is True
     result = next(e for e in events if e["type"] == "TOOL_CALL_RESULT")
     assert json.loads(result["content"]) == (
         {"outcome": "done", "result": "https://ness.app"}

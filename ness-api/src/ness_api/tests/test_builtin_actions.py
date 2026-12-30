@@ -36,7 +36,7 @@ def test_only_reminders_never_ask(monkeypatch):
     monkeypatch.setattr(registry, "ACTIONS", {})
     builtin.register_builtin_actions()
 
-    parameters = {"paths": ["a"]}
+    parameters = {"paths": ["a"], "path": "a"}
     risks = {name: a.risk_of(parameters) for name, a in registry.ACTIONS.items()}
     assert risks == {
         "open_website": "low",
@@ -51,6 +51,12 @@ def test_only_reminders_never_ask(monkeypatch):
         "rename_file": "low",
         "move_to_recycle_bin": "medium",
         "undo_file_changes": "low",
+        "open_app": "low",
+        "open_file": "low",
+        "list_windows": "low",
+        "change_window": "low",
+        "change_volume": "low",
+        "control_music": "low",
         "create_reminder": "none",
         "list_reminders": "none",
         "cancel_reminder": "none",
@@ -79,7 +85,12 @@ def test_the_actions_that_could_carry_what_was_read_out(monkeypatch):
     builtin.register_builtin_actions()
     actions = registry.ACTIONS.values()
 
-    assert {a.name for a in actions if a.reads_private} == {"read_file", "read_website"}
+    assert {a.name for a in actions if a.reads_private} == {
+        "read_file",
+        "read_website",
+        "list_windows",
+        "change_window",
+    }
     assert {a.name: a.address for a in actions if a.address} == {
         "open_website": "url",
         "download_file": "url",

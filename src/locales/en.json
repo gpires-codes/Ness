@@ -1,5 +1,7 @@
 {
-  "nav": { "settings": "Settings" },
+  "nav": {
+    "settings": "Settings"
+  },
   "chat": {
     "empty": "Send a message to get started.",
     "model": "Model",
@@ -38,7 +40,8 @@
     "deny": "Deny",
     "isLocal": "This address is in your own network or computer, not on the internet.",
     "manyFiles": "That is many files: {{total}} in this reply.",
-    "mayLeak": "Check the address: Ness read a file or website in this conversation, and it could carry that content."
+    "mayLeak": "Check the address: Ness read a file, a website or your windows in this conversation, and it could carry that content.",
+    "mayRunProgram": "This file can run a program. Only allow it if you trust the file."
   },
   "actions": {
     "open_website": "Open website",
@@ -53,6 +56,26 @@
     "rename_file": "Rename",
     "move_to_recycle_bin": "Move to the Recycle Bin",
     "undo_file_changes": "Undo file change",
+    "open_app": "Open program",
+    "open_file": "Open file",
+    "list_windows": "View open windows",
+    "change_window": "Change window",
+    "change_window_focus": "Show window",
+    "change_window_minimize": "Minimize window",
+    "change_window_maximize": "Maximize window",
+    "change_window_restore": "Restore window",
+    "change_window_close": "Close window",
+    "change_window_minimize_every": "Minimize windows",
+    "change_window_maximize_every": "Maximize windows",
+    "change_window_restore_every": "Restore windows",
+    "change_window_close_every": "Close windows",
+    "change_volume": "Computer volume",
+    "control_music": "Control music",
+    "control_music_play": "Resume music",
+    "control_music_pause": "Pause music",
+    "control_music_next": "Next song",
+    "control_music_previous": "Previous song",
+    "control_music_status": "Check what is playing",
     "create_reminder": "Create reminder",
     "list_reminders": "Check reminders",
     "cancel_reminder": "Cancel reminder"
@@ -70,7 +93,27 @@
     "words": "Words",
     "query": "Search",
     "url": "Address",
-    "start": "Starting at character"
+    "start": "Starting at character",
+    "name": "Name",
+    "command": "What to do",
+    "program": "Program",
+    "title": "Title",
+    "every": "All of them",
+    "level": "Volume",
+    "change": "Change",
+    "muted": "Muted"
+  },
+  "commands": {
+    "focus": "show",
+    "minimize": "minimize",
+    "maximize": "maximize",
+    "restore": "restore",
+    "close": "close",
+    "play": "resume",
+    "pause": "pause",
+    "next": "next",
+    "previous": "previous",
+    "status": "check what is playing"
   },
   "reminder": {
     "title": "Reminder ({{when, datetime}})",
@@ -144,8 +187,12 @@
       "label": "Brave key",
       "description": "Create yours at brave.com/search/api."
     },
-    "openaikey": { "label": "OpenAI API key" },
-    "anthropickey": { "label": "Anthropic API key" },
+    "openaikey": {
+      "label": "OpenAI API key"
+    },
+    "anthropickey": {
+      "label": "Anthropic API key"
+    },
     "secret": {
       "description": "Keys are stored in the system credential vault and are not shown after saving.",
       "placeholder": "Paste the API key",
@@ -170,7 +217,9 @@
       "label": "Reminder sound",
       "description": "A long file plays for up to 30 seconds."
     },
-    "reminderNotification": { "label": "Windows notification for reminders" },
+    "reminderNotification": {
+      "label": "Windows notification for reminders"
+    },
     "permissionSound": {
       "label": "Permission request sound",
       "description": "A long file plays for up to 5 seconds."
@@ -182,7 +231,9 @@
       "label": "Finished reply sound",
       "description": "When a reply or a download finishes or fails."
     },
-    "replyNotification": { "label": "Windows notification for replies" },
+    "replyNotification": {
+      "label": "Windows notification for replies"
+    },
     "sound": {
       "windows": "Windows default",
       "alarm": "Alarm {{number}}",
@@ -194,14 +245,27 @@
     },
     "notificationsDescription": "Reminders always alert you; everything else, only when you are not in the chat and the island is closed. The sounds also play while an app is in fullscreen.",
     "islandDescription": "A small window at the top of the screen that shows the conversation and takes messages.",
-    "islandEnabled": { "label": "Show the island" },
-    "islandTheme": { "app": "Same as the app", "glass": "Glass" },
-    "language": { "label": "Language", "system": "Follow system" },
-    "autostart": { "label": "Launch at system startup" },
+    "islandEnabled": {
+      "label": "Show the island"
+    },
+    "islandTheme": {
+      "app": "Same as the app",
+      "glass": "Glass"
+    },
+    "language": {
+      "label": "Language",
+      "system": "Follow system"
+    },
+    "autostart": {
+      "label": "Launch at system startup"
+    },
     "minimizeToTray": {
       "label": "Minimize to tray",
       "description": "Closing the window keeps the app running."
     }
   },
-  "tray": { "show": "Open", "quit": "Quit" }
+  "tray": {
+    "show": "Open",
+    "quit": "Quit"
+  }
 }

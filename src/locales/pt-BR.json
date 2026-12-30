@@ -1,5 +1,7 @@
 {
-  "nav": { "settings": "Configurações" },
+  "nav": {
+    "settings": "Configurações"
+  },
   "chat": {
     "empty": "Envie uma mensagem para começar.",
     "model": "Modelo",
@@ -38,7 +40,8 @@
     "deny": "Negar",
     "isLocal": "Este endereço é da sua rede ou do seu computador, e não da internet.",
     "manyFiles": "São muitos arquivos: {{total}} nesta resposta.",
-    "mayLeak": "Confira o endereço: a Ness leu um arquivo ou site nesta conversa, e ele pode levar esse conteúdo."
+    "mayLeak": "Confira o endereço: a Ness leu um arquivo, um site ou as suas janelas nesta conversa, e ele pode levar esse conteúdo.",
+    "mayRunProgram": "Este arquivo pode executar um programa. Só permita se você confia nele."
   },
   "actions": {
     "open_website": "Abrir site",
@@ -53,6 +56,26 @@
     "rename_file": "Renomear",
     "move_to_recycle_bin": "Mandar para a Lixeira",
     "undo_file_changes": "Desfazer mudança em arquivos",
+    "open_app": "Abrir programa",
+    "open_file": "Abrir arquivo",
+    "list_windows": "Ver janelas abertas",
+    "change_window": "Mudar janela",
+    "change_window_focus": "Mostrar janela",
+    "change_window_minimize": "Minimizar janela",
+    "change_window_maximize": "Maximizar janela",
+    "change_window_restore": "Restaurar janela",
+    "change_window_close": "Fechar janela",
+    "change_window_minimize_every": "Minimizar janelas",
+    "change_window_maximize_every": "Maximizar janelas",
+    "change_window_restore_every": "Restaurar janelas",
+    "change_window_close_every": "Fechar janelas",
+    "change_volume": "Volume do computador",
+    "control_music": "Controlar música",
+    "control_music_play": "Continuar música",
+    "control_music_pause": "Pausar música",
+    "control_music_next": "Próxima música",
+    "control_music_previous": "Música anterior",
+    "control_music_status": "Ver o que está tocando",
     "create_reminder": "Criar lembrete",
     "list_reminders": "Ver lembretes",
     "cancel_reminder": "Cancelar lembrete"
@@ -70,7 +93,27 @@
     "words": "Palavras",
     "query": "Pesquisa",
     "url": "Endereço",
-    "start": "A partir do caractere"
+    "start": "A partir do caractere",
+    "name": "Nome",
+    "command": "O que fazer",
+    "program": "Programa",
+    "title": "Título",
+    "every": "Todas",
+    "level": "Volume",
+    "change": "Mudança",
+    "muted": "Mudo"
+  },
+  "commands": {
+    "focus": "mostrar",
+    "minimize": "minimizar",
+    "maximize": "maximizar",
+    "restore": "restaurar",
+    "close": "fechar",
+    "play": "continuar",
+    "pause": "pausar",
+    "next": "próxima",
+    "previous": "anterior",
+    "status": "ver o que está tocando"
   },
   "reminder": {
     "title": "Lembrete ({{when, datetime}})",
@@ -144,8 +187,12 @@
       "label": "Chave do Brave",
       "description": "Crie a sua em brave.com/search/api."
     },
-    "openaikey": { "label": "Chave da API da OpenAI" },
-    "anthropickey": { "label": "Chave da API da Anthropic" },
+    "openaikey": {
+      "label": "Chave da API da OpenAI"
+    },
+    "anthropickey": {
+      "label": "Chave da API da Anthropic"
+    },
     "secret": {
       "description": "As chaves ficam no cofre de credenciais do sistema e não são exibidas após salvar.",
       "placeholder": "Cole a chave da API",
@@ -170,7 +217,9 @@
       "label": "Som do lembrete",
       "description": "Um arquivo comprido toca por até 30 segundos."
     },
-    "reminderNotification": { "label": "Notificação do Windows para lembretes" },
+    "reminderNotification": {
+      "label": "Notificação do Windows para lembretes"
+    },
     "permissionSound": {
       "label": "Som do pedido de permissão",
       "description": "Um arquivo comprido toca por até 5 segundos."
@@ -182,7 +231,9 @@
       "label": "Som da resposta pronta",
       "description": "Quando uma resposta ou um download termina ou falha."
     },
-    "replyNotification": { "label": "Notificação do Windows para respostas" },
+    "replyNotification": {
+      "label": "Notificação do Windows para respostas"
+    },
     "sound": {
       "windows": "Padrão do Windows",
       "alarm": "Alarme {{number}}",
@@ -194,14 +245,27 @@
     },
     "notificationsDescription": "Os lembretes avisam sempre; o resto, só quando você não está no chat nem com a ilha aberta. Os sons tocam também quando há algo em tela cheia.",
     "islandDescription": "Janela pequena no topo da tela que mostra a conversa e recebe mensagens.",
-    "islandEnabled": { "label": "Mostrar a ilha" },
-    "islandTheme": { "app": "Igual ao app", "glass": "Vidro" },
-    "language": { "label": "Idioma", "system": "Seguir o sistema" },
-    "autostart": { "label": "Abrir ao iniciar o sistema" },
+    "islandEnabled": {
+      "label": "Mostrar a ilha"
+    },
+    "islandTheme": {
+      "app": "Igual ao app",
+      "glass": "Vidro"
+    },
+    "language": {
+      "label": "Idioma",
+      "system": "Seguir o sistema"
+    },
+    "autostart": {
+      "label": "Abrir ao iniciar o sistema"
+    },
     "minimizeToTray": {
       "label": "Minimizar para a bandeja",
       "description": "Fechar a janela mantém o app rodando."
     }
   },
-  "tray": { "show": "Abrir", "quit": "Sair" }
+  "tray": {
+    "show": "Abrir",
+    "quit": "Sair"
+  }
 }
