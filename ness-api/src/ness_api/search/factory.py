@@ -6,14 +6,21 @@ from keyring.errors import KeyringError
 
 from ness_api.core.credentials import get_api_key
 
+from . import brave, exa, tavily
 from .base import Found, SearchError
 
-SearchService = Literal["openai", "anthropic", "tavily"]
+SearchService = Literal["openai", "anthropic", "tavily", "exa", "brave"]
 _NAMES: dict[SearchService, str] = {
     "openai": "OpenAI",
     "anthropic": "Anthropic",
     "tavily": "Tavily",
+    "exa": "Exa",
+    "brave": "Brave",
 }
+# Os que têm uma parte grátis, na ordem em que o automático os procura.
+_FREE: tuple[SearchService, ...] = ("tavily", "exa", "brave")
+
+_MODULES = {"tavily": tavily, "exa": exa, "brave": brave}
 
 # O que a pessoa escolheu e o provedor do modelo da conversa.
 _choice: ContextVar[tuple[object, str]] = ContextVar("search", default=("auto", ""))
@@ -25,12 +32,12 @@ def use_search(choice: object, provider: str) -> None:
 
 
 def _pick() -> tuple[SearchService, str]:
-    """O serviço e a chave dele. No automático, o Tavily, que tem uma parte grátis; sem
-    a chave dele, o provedor da conversa, que já tem uma."""
+    """O serviço e a chave dele. No automático, um dos que têm uma parte grátis;
+    sem a chave de nenhum, o provedor da conversa, que já tem uma."""
     choice, provider = _choice.get()
     try:
         if choice not in get_args(SearchService):
-            choice = "tavily" if get_api_key("tavily") else provider
+            choice = next((name for name in _FREE if get_api_key(name)), provider)
         service = next((name for name in _NAMES if name == choice), None)
         key = get_api_key(service) if service else None
     except KeyringError as error:
@@ -46,10 +53,8 @@ def _pick() -> tuple[SearchService, str]:
 
 async def search(query: str) -> Found:
     service, key = await asyncio.to_thread(_pick)
-    if service == "tavily":
-        from . import tavily
-
-        return await tavily.search(query, key)
+    if service in _MODULES:
+        return await _MODULES[service].search(query, key)
 
     from ness_api.brain.factory import load_brain
 

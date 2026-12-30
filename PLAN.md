@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** o usuário testar no app a parte C da etapa 11 (pesquisar e ler sites), na branch `feat/autonomy`. A pesquisa pela OpenAI e pela Anthropic só foi testada com respostas de mentira: falta uma de verdade. Depois, a parte D (abrir programas, janelas, volume e música).
+- **Próximo passo:** o usuário testar no app a parte C da etapa 11 (pesquisar e ler sites), na branch `feat/autonomy`. Todos os serviços de pesquisa só foram testados com respostas de mentira: falta uma de verdade em cada um. Depois, a parte D (abrir programas, janelas, volume e música).
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -485,7 +485,7 @@ Decidido durante a parte:
 - Entre dois discos, a Ness copia com outro nome e só tira o original no fim. Um arquivo só, muito grande, não mostra a porcentagem.
 
 #### Parte C: pesquisar e ler sites: pronta, falta o teste do usuário
-- [x] `search_web`, com o serviço escolhido nas Configurações: Automático (padrão), Tavily, OpenAI ou Anthropic (`ness_api/search/`). Ideia do usuário: ninguém precisa criar conta para a pesquisa funcionar
+- [x] `search_web`, com o serviço escolhido nas Configurações: Automático (padrão), Tavily, Exa, Brave, OpenAI ou Anthropic (`ness_api/search/`). Ideia do usuário: ninguém precisa criar conta para a pesquisa funcionar
 - [x] `read_website`: texto da parte principal da página, ou de um PDF, em partes de 20 mil caracteres, com até 40 links
 - [x] As fontes aparecem na resposta como links clicáveis, que abrem no navegador (`POST /links/open`). A OpenAI e a Anthropic exigem isso. Na ilha e nas notificações vai só o nome do link
 - [x] Um endereço da rede da pessoa (roteador, `localhost`) pede permissão em qualquer nível, a não ser que ela o tenha escrito
@@ -493,7 +493,7 @@ Decidido durante a parte:
 - [ ] Testado no app pelo usuário
 
 Decidido durante a parte:
-- **Automático** usa o Tavily se houver a chave dele, e senão o provedor do modelo da conversa. Quando o grátis do Tavily acaba, a Ness avisa, e não passa sozinha para um serviço pago.
+- **Automático** usa a chave do Tavily, do Exa ou do Brave, nessa ordem, e sem nenhuma o provedor do modelo da conversa. Preços conferidos em dezembro de 2026. Quando o grátis de um deles acaba, a Ness avisa, e não passa sozinha para um serviço pago.
 - Pela OpenAI e pela Anthropic, a pesquisa é uma chamada à parte, com o modelo mais barato de cada uma, e **uma pesquisa por ação**, porque é por ela que se paga (US$ 0,01). O chat continua no Chat Completions.
 - Depois de ler um arquivo ou uma página, só não perguntam os endereços que a pessoa escreveu ou que vieram prontos de um resultado. Eles ficam salvos na conversa (`addresses`), porque o texto do resultado é cortado.
 - Uma pesquisa não conta como leitura: só `read_website` liga essa proteção. Senão, "abre no mapa" depois de cada pesquisa pediria permissão.

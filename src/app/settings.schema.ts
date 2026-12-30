@@ -79,14 +79,39 @@ export const settingsSchema: SettingsSchema = defineSettings({
           key: "search",
           type: "select",
           label: "settings.search.label",
-          description: "settings.autonomy.description",
           default: "auto",
           // Os mesmos valores de `search/factory.py`, na API.
           options: [
-            { value: "auto", label: "settings.search.auto" },
-            { value: "tavily", label: "Tavily" },
-            { value: "openai", label: "OpenAI" },
-            { value: "anthropic", label: "Anthropic" },
+            {
+              value: "auto",
+              label: "settings.search.auto",
+              description: "settings.search.autoDescription",
+            },
+            {
+              value: "tavily",
+              label: "Tavily",
+              description: "settings.search.tavilyDescription",
+            },
+            {
+              value: "exa",
+              label: "Exa",
+              description: "settings.search.exaDescription",
+            },
+            {
+              value: "brave",
+              label: "Brave",
+              description: "settings.search.braveDescription",
+            },
+            {
+              value: "openai",
+              label: "OpenAI",
+              description: "settings.search.openaiDescription",
+            },
+            {
+              value: "anthropic",
+              label: "Anthropic",
+              description: "settings.search.anthropicDescription",
+            },
           ],
         },
         {
@@ -95,6 +120,23 @@ export const settingsSchema: SettingsSchema = defineSettings({
           provider: "tavily",
           label: "settings.tavilykey.label",
           description: "settings.tavilykey.description",
+          visibleIf: (values) => values.search === "tavily",
+        },
+        {
+          key: "exakey",
+          type: "secret",
+          provider: "exa",
+          label: "settings.exakey.label",
+          description: "settings.exakey.description",
+          visibleIf: (values) => values.search === "exa",
+        },
+        {
+          key: "bravekey",
+          type: "secret",
+          provider: "brave",
+          label: "settings.bravekey.label",
+          description: "settings.bravekey.description",
+          visibleIf: (values) => values.search === "brave",
         },
       ],
     },

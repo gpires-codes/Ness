@@ -4,7 +4,12 @@ import type { Tone } from "@/core/sounds";
 
 export type PlatformKind = "desktop" | "mobile";
 export type Values = Record<string, unknown>;
-export type Option = { value: string; label: string };
+export type Option = {
+  value: string;
+  label: string;
+  /** Aparece no lugar da descrição do campo quando esta é a escolhida. */
+  description?: string;
+};
 
 interface FieldBase {
   key: string;
@@ -23,7 +28,8 @@ export type TextField = FieldBase & {
   placeholder?: string;
   maxLength?: number;
 };
-export type SecretProvider = "openai" | "anthropic" | "tavily";
+export type SecretProvider =
+  "openai" | "anthropic" | "tavily" | "exa" | "brave";
 export type SecretField = FieldBase & {
   type: "secret";
   provider: SecretProvider;

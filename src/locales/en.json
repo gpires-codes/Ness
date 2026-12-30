@@ -121,14 +121,28 @@
       "balanced": "Balanced",
       "autonomous": "Autonomous"
     },
-    "searchDescription": "Prices per search, as of December 2026. One question may need more than one.\nTavily: 1,000 free per month, with a free account and no card.\nOpenAI and Anthropic: US$ 0.01, plus the text of the results, on your key for each.\nAutomatic: uses Tavily if there is a key for it. Otherwise, the provider of the chat model.\nWhat is searched is sent to the service in use. Reading a website from its link uses none of them.",
+    "searchDescription": "Where Ness looks when you ask for something that is on the internet.",
     "search": {
       "label": "Search service",
-      "auto": "Automatic"
+      "auto": "Automatic",
+      "autoDescription": "Works right away, with no account to create. Costs about US$ 0.01 per search, on the AI key you use. If you save a Tavily, Exa or Brave key, it uses that one.",
+      "tavilyDescription": "Free up to 1,000 searches per month. Needs an account, no card.",
+      "exaDescription": "Free up to 2,500 searches per month. Needs an account and may ask for a card to confirm it.",
+      "braveDescription": "Free up to about 1,000 searches per month. Needs an account with a card.",
+      "openaiDescription": "Costs about US$ 0.01 per search, on your OpenAI key.",
+      "anthropicDescription": "Costs about US$ 0.01 per search, on your Anthropic key."
     },
     "tavilykey": {
-      "label": "Tavily API key",
-      "description": "Optional. Create one at tavily.com."
+      "label": "Tavily key",
+      "description": "Create yours at tavily.com."
+    },
+    "exakey": {
+      "label": "Exa key",
+      "description": "Create yours at exa.ai."
+    },
+    "bravekey": {
+      "label": "Brave key",
+      "description": "Create yours at brave.com/search/api."
     },
     "openaikey": { "label": "OpenAI API key" },
     "anthropickey": { "label": "Anthropic API key" },

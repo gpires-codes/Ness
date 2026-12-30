@@ -121,14 +121,28 @@
       "balanced": "Equilibrado",
       "autonomous": "Autônomo"
     },
-    "searchDescription": "Preços por pesquisa, em dezembro de 2026. Uma pergunta pode gerar mais de uma.\nTavily: 1.000 grátis por mês, com uma conta grátis e sem cartão.\nOpenAI e Anthropic: US$ 0,01, mais o texto dos resultados, na sua chave de cada uma.\nAutomático: usa o Tavily se houver uma chave dele. Senão, usa o provedor do modelo da conversa.\nO que for pesquisado é enviado ao serviço usado. Ler um site a partir do link não usa nenhum deles.",
+    "searchDescription": "Onde a Ness procura quando você pergunta algo que está na internet.",
     "search": {
       "label": "Serviço de pesquisa",
-      "auto": "Automático"
+      "auto": "Automático",
+      "autoDescription": "Já funciona, sem criar conta. Custa cerca de US$ 0,01 por pesquisa, na chave de IA que você usa. Se você salvar a chave do Tavily, do Exa ou do Brave, usa ela.",
+      "tavilyDescription": "Grátis até 1.000 pesquisas por mês. Precisa de uma conta, sem cartão.",
+      "exaDescription": "Grátis até 2.500 pesquisas por mês. Precisa de uma conta e pode pedir um cartão para confirmar.",
+      "braveDescription": "Grátis até cerca de 1.000 pesquisas por mês. Precisa de uma conta com cartão.",
+      "openaiDescription": "Custa cerca de US$ 0,01 por pesquisa, na sua chave da OpenAI.",
+      "anthropicDescription": "Custa cerca de US$ 0,01 por pesquisa, na sua chave da Anthropic."
     },
     "tavilykey": {
-      "label": "Chave da API do Tavily",
-      "description": "Opcional. Crie em tavily.com."
+      "label": "Chave do Tavily",
+      "description": "Crie a sua em tavily.com."
+    },
+    "exakey": {
+      "label": "Chave do Exa",
+      "description": "Crie a sua em exa.ai."
+    },
+    "bravekey": {
+      "label": "Chave do Brave",
+      "description": "Crie a sua em brave.com/search/api."
     },
     "openaikey": { "label": "Chave da API da OpenAI" },
     "anthropickey": { "label": "Chave da API da Anthropic" },

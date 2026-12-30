@@ -14,8 +14,19 @@ import pytest
 from keyring.errors import KeyringError
 
 from ness_api.actions import web
-from ness_api.search import SearchError, Source, factory, search, tavily, use_search
-from ness_api.search import anthropic_search, openai_search
+from ness_api.search import (
+    SearchError,
+    Source,
+    anthropic_search,
+    base,
+    brave,
+    exa,
+    factory,
+    openai_search,
+    search,
+    tavily,
+    use_search,
+)
 
 
 @pytest.fixture
@@ -38,6 +49,8 @@ def services(monkeypatch):
 
     monkeypatch.setattr("ness_api.brain.factory.load_brain", lambda _provider: None)
     monkeypatch.setattr(tavily, "search", note("tavily"))
+    monkeypatch.setattr(exa, "search", note("exa"))
+    monkeypatch.setattr(brave, "search", note("brave"))
     monkeypatch.setattr(openai_search, "search", note("openai"))
     monkeypatch.setattr(anthropic_search, "search", note("anthropic"))
     return used
@@ -59,6 +72,9 @@ def search_with(choice, provider="openai"):
         ("auto", "openai", ["openai", "tavily"], "tavily"),
         ("openai", "anthropic", ["openai", "anthropic", "tavily"], "openai"),
         ("tavily", "openai", ["openai", "tavily"], "tavily"),
+        ("brave", "openai", ["openai", "tavily", "brave"], "brave"),
+        ("auto", "openai", ["openai", "brave", "exa"], "exa"),
+        ("auto", "openai", ["openai", "brave"], "brave"),
         # Uma configuração que esta versão não conhece.
         ("bing", "openai", ["openai"], "openai"),
         (None, "openai", ["openai"], "openai"),
@@ -100,7 +116,7 @@ def test_tavily(monkeypatch):
         ]
         return io.BytesIO(json.dumps({"results": results}).encode())
 
-    monkeypatch.setattr(tavily, "open_url", fake_open)
+    monkeypatch.setattr(base, "open_url", fake_open)
     found = asyncio.run(tavily.search("dólar", "tvly-1"))
 
     assert sent["key"] == "Bearer tvly-1"
@@ -134,9 +150,85 @@ def test_tavily_problems_are_explained(monkeypatch, answer, problem):
             raise answer
         return io.BytesIO(answer)
 
-    monkeypatch.setattr(tavily, "open_url", fake_open)
+    monkeypatch.setattr(base, "open_url", fake_open)
     with pytest.raises(SearchError, match=problem):
         asyncio.run(tavily.search("dólar", "tvly-1"))
+
+
+def test_exa(monkeypatch):
+    sent = {}
+
+    def fake_open(request):
+        sent.update(json.loads(request.data), key=request.get_header("X-api-key"))
+        result = {
+            "title": "Dólar",
+            "url": "https://a.com/1",
+            "publishedDate": "2026-12-29T10:00:00.000Z",
+            "highlights": ["R$ 5,10", "em alta"],
+        }
+        return io.BytesIO(json.dumps({"results": [result]}).encode())
+
+    monkeypatch.setattr(base, "open_url", fake_open)
+    found = asyncio.run(exa.search("dólar", "e-1"))
+
+    assert (sent["key"], sent["type"]) == ("e-1", "lite")  # o mais barato
+    assert found.text == "[https://a.com/1]\n2026-12-29\nR$ 5,10\nem alta"
+    assert found.sources == [Source("Dólar", "https://a.com/1")]
+
+
+@pytest.mark.parametrize(
+    ("language", "country"), [("pt-BR", "country=BR"), ("fr-FR", "country=ALL")]
+)
+def test_brave(monkeypatch, language, country):
+    sent = []
+
+    def fake_open(request):
+        sent.append((request.full_url, request.get_header("X-subscription-token")))
+        result = {
+            "title": "D&amp;D",
+            "url": "https://a.com/1",
+            "age": "2 days ago",
+            "description": "R$ 5,10",
+            "extra_snippets": ["em alta"],
+        }
+        return io.BytesIO(json.dumps({"web": {"results": [result]}}).encode())
+
+    monkeypatch.setattr(base, "open_url", fake_open)
+    monkeypatch.setattr(brave, "_windows_language", lambda: language)
+    found = asyncio.run(brave.search("dólar " * 80, "b-1"))
+
+    [(url, key)] = sent
+    assert key == "b-1" and country in url
+    assert url.count("d%C3%B3lar") == 75  # mais do que isso, ele recusa
+    assert found.text == "[https://a.com/1]\n2 days ago\nR$ 5,10\nem alta"
+    assert found.sources == [Source("D&D", "https://a.com/1")]
+
+
+def test_brave_without_results(monkeypatch):
+    monkeypatch.setattr(base, "open_url", lambda _request: io.BytesIO(b"{}"))
+    found = asyncio.run(brave.search("dólar", "b-1"))
+    assert (found.text, found.sources) == ("Nothing was found.", [])
+
+
+@pytest.mark.parametrize(
+    ("service", "status", "body", "problem"),
+    [
+        (exa, 401, "INVALID_API_KEY", "Exa key is not valid"),
+        (exa, 402, "NO_MORE_CREDITS", "Exa searches of this month ran out"),
+        (brave, 422, "SUBSCRIPTION_TOKEN_INVALID", "Brave key is not valid"),
+        (brave, 422, "VALIDATION", "error 422"),
+        (brave, 429, "RATE_LIMITED", "at once"),
+        (brave, 429, "QUOTA_LIMITED", "Brave searches of this month ran out"),
+    ],
+)
+def test_the_problems_of_each_service(monkeypatch, service, status, body, problem):
+    def fake_open(request):
+        content = io.BytesIO(json.dumps({"error": {"code": body}}).encode())
+        raise HTTPError(request.full_url, status, "", Message(), content)
+
+    monkeypatch.setattr(base, "open_url", fake_open)
+    with pytest.raises(SearchError, match=problem):
+        asyncio.run(service.search("dólar", "1"))
 
 
 def answer_with(monkeypatch, module, name, client, status, body):
