@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas e central de notificações.
-- **Próximo passo:** o usuário testar no app a parte D da etapa 11 (programas, arquivos, janelas, volume e música), na branch `feat/autonomy`. Depois, a parte E (controlar pela tela), que começa por um experimento. Na pesquisa da parte C, Exa, Brave e Anthropic só foram testados com respostas de mentira.
+- **Próximo passo:** o usuário decidir se a parte E da etapa 11 (controlar outros programas) segue, com o resultado do experimento. Tudo na branch `feat/autonomy`, sem push. Na pesquisa da parte C, Exa, Brave e Anthropic só foram testados com respostas de mentira.
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -501,13 +501,13 @@ Decidido durante a parte:
 - O nome de um link vem do modelo. Se não for o próprio site, o chat mostra o site ao lado, para um link disfarçado aparecer.
 - Páginas que só funcionam com JavaScript não têm texto para ler, e alguns sites recusam programas. A Ness oferece abrir no navegador.
 
-#### Parte D: computador, o básico: pronta, falta o teste do usuário
+#### Parte D: computador, o básico: concluída
 - [x] `open_app`, pelos programas do menu Iniciar, e `open_file`, para arquivos e pastas (`actions/apps.py`)
 - [x] `list_windows` e `change_window`: mostrar, minimizar, maximizar, restaurar e fechar (`actions/windows.py`)
 - [x] `change_volume` e `control_music`, que faz o mesmo que as teclas de mídia do teclado (`actions/sound.py`)
 - [x] O pedido e a conversa dizem o que a ação faz: "Fechar janela (Word)", e não "Mudar janela"
 - [x] Testado em um navegador, com um computador de mentira. No Windows de verdade: janelas de teste, a Calculadora e a leitura do volume e da música
-- [ ] Testado no app pelo usuário
+- [x] Testado no app pelo usuário
 
 Decidido durante a parte:
 - **Um arquivo que pode executar algo pergunta em qualquer nível**, com um aviso (`highRisk`). Só não perguntam os tipos de uma lista segura (documentos, imagens, áudio, vídeo e zip) e as pastas: um tipo desconhecido é tratado como programa.
@@ -519,6 +519,18 @@ Decidido durante a parte:
 - Programas abertos continuam depois que a Ness fecha, e não recebem a chave da API: ela sai das variáveis de ambiente ao iniciar.
 - Um programa que roda como administrador ignora a Ness. É uma proteção do Windows.
 - `control_music` não escolhe uma música nova: só controla o que já está aberto.
+
+#### Parte E: controlar outros programas: experimento feito, falta a decisão do usuário
+Dois jeitos comparados em 30/12/2026, sem código no app e sem chamar nenhum modelo:
+
+- **Pela lista de botões e campos** (UI Automation, a que os leitores de tela usam): só texto, lida em até 0,2 s sem os itens fora da tela. Na maior janela aberta, 168 itens e uns 1.900 tokens. Na Calculadora e em um Chrome de teste, clicou, marcou e digitou sem usar o mouse nem o teclado. O campo de senha vem marcado, e dá para recusá-lo no código.
+- **Por imagem:** o modelo vê uma captura e diz em que ponto clicar. Serve para qualquer programa, mas pode errar o ponto, e tudo que está na tela vai para o provedor. No Luna, uma tela de 1280×800 deve dar uns 1.200 tokens (conta com a regra do modelo anterior): custa parecido com a lista.
+
+Limites da lista: jogos e programas de desenho têm pouco ou nada nela, e em um programa feito com Tk os botões vieram sem nome. Chrome e outros só montam a lista da página cerca de 1 s depois do primeiro pedido. No Chrome do usuário, atrás de outra janela, a página não apareceu; a causa provável é estar coberta, e não foi confirmada.
+
+Ainda não se sabe se o Luna escolhe bem o que clicar: só o teste com um modelo de verdade diz.
+
+Proposta: **E1**, pela lista; **E2**, por imagem, só se a E1 deixar de fora programas que o usuário usa.
 
 ### 12. Extensões, agentes e automações: a planejar
 
