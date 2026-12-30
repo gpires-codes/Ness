@@ -217,21 +217,12 @@
   & hr {
     border-color: color-mix(in oklab, currentColor 20%, transparent);
   }
-  & code {
+  & :not([data-slot]) > code {
     border-radius: 0.25rem;
     background-color: color-mix(in oklab, currentColor 10%, transparent);
     padding: 0.1em 0.3em;
     font-family: var(--font-mono);
     font-size: 0.9em;
-  }
-  & pre {
-    border-radius: var(--radius-md);
-    background-color: color-mix(in oklab, currentColor 8%, transparent);
-    padding: 0.625rem 2.25rem 0.625rem 0.75rem;
-  }
-  & pre code {
-    background-color: transparent;
-    padding: 0;
   }
   & :is(th, td) {
     border: 1px solid color-mix(in oklab, currentColor 20%, transparent);

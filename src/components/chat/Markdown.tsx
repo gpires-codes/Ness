@@ -1,13 +1,20 @@
 import type { Element, ElementContent } from "hast";
-import { Check, Copy } from "lucide-react";
-import { memo, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { memo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 
-import { Button } from "@/components/ui/button";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+  CodeBlockLine,
+  CodeBlockTitle,
+} from "@/components/ui/code-block";
 import { hiddenHost, isWebAddress, openLink } from "@/core/links";
 import { completeMarkdown, markdownPlugins } from "@/core/markdown";
+import { useHighlightedCode } from "@/hooks/use-highlighted-code";
 
 const PLUGINS = [...markdownPlugins, remarkBreaks];
 
@@ -48,39 +55,37 @@ function ChatLink({ url, name }: { url: string; name: string }) {
   );
 }
 
-function CodeBlock({ node }: { node: Element | undefined }) {
-  const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
+/** Código com as cores da linguagem, se ela for conhecida. */
+function MarkdownCode({ node }: { node: Element | undefined }) {
   const code = textOf(node).replace(/\n$/, "");
-  const label = t(copied ? "chat.copied" : "chat.copyCode");
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2_000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
+  const inner = node?.children[0];
+  const classes = inner?.type === "element" && inner.properties.className;
+  const language =
+    (Array.isArray(classes) ? classes : [])
+      .map((name) => /^language-(.+)/.exec(String(name))?.[1])
+      .find(Boolean) ?? "";
+  const lines = useHighlightedCode(code, language);
+  const actions = (
+    <CodeBlockActions>
+      <CodeBlockCopyButton value={code} />
+    </CodeBlockActions>
+  );
   return (
-    <div data-slot="code-block" className="relative">
-      <pre className="app-scrollbar">
-        <code>{code}</code>
-      </pre>
-      <Button
-        className="absolute top-1 right-1 size-6"
-        variant="ghost"
-        size="icon-xs"
-        aria-label={label}
-        title={label}
-        onClick={() => {
-          navigator.clipboard
-            .writeText(code)
-            .then(() => setCopied(true))
-            .catch(console.error);
-        }}
-      >
-        {copied ? <Check /> : <Copy />}
-      </Button>
-    </div>
+    <CodeBlock>
+      {language ? (
+        <CodeBlockHeader>
+          <CodeBlockTitle>{language}</CodeBlockTitle>
+          {actions}
+        </CodeBlockHeader>
+      ) : (
+        actions
+      )}
+      <CodeBlockContent>
+        {lines.map((line, index) => (
+          <CodeBlockLine key={index}>{line}</CodeBlockLine>
+        ))}
+      </CodeBlockContent>
+    </CodeBlock>
   );
 }
 
@@ -98,7 +103,7 @@ const COMPONENTS: Components = {
     ) : (
       <>{alt}</>
     ),
-  pre: ({ node }) => <CodeBlock node={node} />,
+  pre: ({ node }) => <MarkdownCode node={node} />,
   table: ({ children }) => (
     <div className="app-scrollbar">
       <table>{children}</table>
