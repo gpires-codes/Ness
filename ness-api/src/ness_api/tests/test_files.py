@@ -6,7 +6,7 @@ import threading
 import zipfile
 
 import pytest
-from pypdf import PdfWriter
+from pypdf import PageObject, PdfWriter
 
 from ness_api.actions import documents, files, folders, scan
 
@@ -225,15 +225,21 @@ def test_read_word(home):
     )
 
 
-def pdf_with_text(text):
-    stream = f"BT /F1 12 Tf 20 100 Td ({text}) Tj ET".encode()
+def pdf_with_text(*texts, rotation=0):
+    """Cada texto é o próprio texto, na linha do meio, ou `(x, y, texto)`."""
+    stream = "\n".join(
+        "BT /F1 12 Tf {} {} Td ({}) Tj ET".format(
+            *((20, 100, text) if isinstance(text, str) else text)
+        )
+        for text in texts
+    ).encode("cp1252")
     objects = [
         b"<</Type/Catalog/Pages 2 0 R>>",
         b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
         b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R"
-        b"/Resources<</Font<</F1 5 0 R>>>>>>",
+        b"/Rotate %d/Resources<</Font<</F1 5 0 R>>>>>>" % rotation,
         b"<</Length %d>>stream\n%s\nendstream" % (len(stream), stream),
-        b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+        b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
     ]
     data, offsets = b"%PDF-1.4\n", []
     for number, body in enumerate(objects, 1):
@@ -250,6 +256,59 @@ def test_read_pdf(home):
     write(home / "Documents/a.pdf", pdf_with_text("Total: 42"))
 
     assert run(files.read_file, "Documents/a.pdf")[1]["text"].strip() == "Total: 42"
+
+
+LOOSE_NOT = [(20, 100, "Atesto que"), (120, 100, "existe registro"), (85, 100, "NÃO")]
+
+
+def test_a_loose_word_is_read_in_its_place(home):
+    """Um atestado com o "NÃO" escrito à parte foi lido como o contrário do que diz."""
+    write(home / "Documents/a.pdf", pdf_with_text(*LOOSE_NOT))
+
+    text = run(files.read_file, "Documents/a.pdf")[1]["text"]
+
+    assert " ".join(text.split()) == "Atesto que NÃO existe registro"
+
+
+def test_a_page_that_may_be_out_of_order_says_so(home, monkeypatch):
+    write(home / "Documents/girada.pdf", pdf_with_text(*LOOSE_NOT, rotation=90))
+    write(home / "Documents/a.pdf", pdf_with_text(*LOOSE_NOT))
+    girada = run(files.read_file, "Documents/girada.pdf")[1]["text"]
+    assert girada.startswith(documents.OUT_OF_ORDER) and "NÃO" in girada
+
+    plain = PageObject.extract_text
+    for placed in ("Atesto que existe registro", ZeroDivisionError()):
+
+        def extract(page, placed=placed, **options):
+            if not options:
+                return plain(page)
+            if isinstance(placed, Exception):
+                raise placed
+            return placed
+
+        monkeypatch.setattr(PageObject, "extract_text", extract)
+        text = run(files.read_file, "Documents/a.pdf")[1]["text"]
+        assert text.startswith(documents.OUT_OF_ORDER) and "NÃO" in text
+
+
+def test_the_warning_does_not_hide_a_scanned_page(home, pages):
+    write(home / "Documents/a.pdf", pdf_with_text("Total: 42", rotation=90))
+    pages[0] = "Contrato " * 5
+
+    text = run(files.read_file, "Documents/a.pdf")[1]["text"]
+
+    assert "Contrato" in text and documents.OUT_OF_ORDER not in text
+
+
+def test_a_photo_without_text_is_not_a_failure(home, monkeypatch):
+    blank_pdf(home / "Documents/foto.pdf")
+    write(home / "Documents/foto.jpg", b"\0")
+    monkeypatch.setattr(documents, "scan_image", lambda _path: "")
+
+    for name in ("foto.pdf", "foto.jpg"):
+        ok, content = run(files.read_file, f"Documents/{name}")
+        assert ok and "just a photo" in content["note"]
+        assert "text" not in content
 
 
 def blank_pdf(path, pages=1):
@@ -301,10 +360,6 @@ def test_read_an_image(home, monkeypatch):
         f"{documents.SCANNED}\nRG 123"
     )
 
-    monkeypatch.setattr(documents, "scan_image", lambda _path: "")
-    ok, problem = run(files.read_file, "Documents/foto.JPG")
-    assert not ok and "No text" in problem
-
 
 @pytest.mark.skipif(sys.platform != "win32", reason="usa o leitor do Windows")
 def test_windows_reads_an_image_in_another_process(tmp_path):
@@ -324,7 +379,6 @@ def test_unreadable_files_are_explained(home):
     write(folder / "foto.png", b"\x89PNG\0\0")
     write(folder / "quebrado.pdf", b"nada")
     write(folder / "quebrado.docx", b"nada")
-    blank_pdf(folder / "imagem.pdf")
     locked = PdfWriter()
     locked.add_blank_page(100, 100)
     locked.encrypt("senha", algorithm="RC4-128")
@@ -335,7 +389,6 @@ def test_unreadable_files_are_explained(home):
         "foto.png": "could not read this image",
         "quebrado.pdf": "damaged",
         "quebrado.docx": "damaged",
-        "imagem.pdf": "no text",
         "senha.pdf": "password",
         "nada.txt": "does not exist",
     }.items():

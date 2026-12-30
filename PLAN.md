@@ -462,6 +462,9 @@ Decidido durante a parte:
 - **PDFs escaneados e fotos** são lidos com o reconhecimento de texto do próprio Windows (`actions/scan.py`): gratuito, e a imagem não sai do computador. Pedido pelo usuário depois de testar. Leva uns 2,7 s por página, e o texto vai marcado para o modelo, porque letras e números podem sair errados.
 - Essa leitura roda em **outro processo** (`ness-api --scan`): o componente do Windows derruba o processo ao ser descarregado, e na API isso levaria junto o chat e os lembretes.
 - Uma página com pouco texto também passa pela imagem: uma assinatura digital em texto sobre uma folha escaneada esconderia o resto.
+- O texto de um PDF é lido pela **posição na página**, e não pela ordem de dentro do arquivo. No teste do usuário, dois atestados tinham o "NÃO" escrito à parte, e a Ness respondeu o contrário do que eles dizem. Onde a posição não serve (página girada, ou texto que esse modo não vê), o texto vai com um aviso para o modelo.
+- Um PDF ou uma imagem sem texto não é uma falha: a ação termina bem e diz que deve ser só uma foto.
+- O reconhecimento do Windows lê mal letra de mão. Para isso, seria preciso enviar a imagem ao modelo; não fazer sem perguntar, pelo custo e pela privacidade.
 
 Para a B2: o risco depende também dos parâmetros (substituir um arquivo é mais grave que mover), então `risk` precisa aceitar uma função. Ao fim dela, gerar o instalador.
 

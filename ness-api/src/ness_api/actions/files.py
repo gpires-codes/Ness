@@ -12,7 +12,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
-from .documents import Unreadable, read_text
+from .documents import NoText, Unreadable, read_text
 from .folders import (
     Blocked,
     entry_filter,
@@ -182,13 +182,20 @@ def _read(file: str, start: int, cancelled: threading.Event) -> Any:
     end = start + PAGE_LENGTH
     parts: list[str] = []
     position = 0
-    for chunk in read_text(path):
-        if cancelled.is_set():
-            break
-        parts.append(chunk[max(start - position, 0) : max(end - position, 0)])
-        position += len(chunk)
-        if position > end:
-            break
+    try:
+        for chunk in read_text(path):
+            if cancelled.is_set():
+                break
+            parts.append(chunk[max(start - position, 0) : max(end - position, 0)])
+            position += len(chunk)
+            if position > end:
+                break
+    except NoText:
+        return {
+            "path": show_path(path),
+            "note": "The file was read, and it has no text. It is probably just a photo. "
+            "You cannot see what the photo shows.",
+        }
     if start and position <= start:
         raise Unreadable(f"The file ends before {start}: it has {position} characters.")
     result = {
