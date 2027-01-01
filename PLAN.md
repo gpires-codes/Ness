@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas, central de notificações e autonomia (arquivos, sites e controle do computador).
-- **Próximo passo:** na seção "Melhorias antes do merge", o usuário testa a parte D no app; depois, o "No fim" da mesma seção. O PR #12 (`feat/autonomy`) está aberto e sem conflitos, mas o usuário quer as melhorias **antes do merge e do instalador**: continuar na mesma branch e não juntar sem ele pedir.
+- **Próximo passo:** juntar o PR #12 (`feat/autonomy`), **só quando o usuário pedir**, e então gerar o instalador. As "Melhorias antes do merge" estão prontas e testadas por ele no app, e o texto do PR está atualizado.
 - **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
 
 ## Continuar em outro computador
@@ -559,7 +559,7 @@ Decidido durante a parte:
 
 **Haiku 5.5:** entrou no lugar do 4.5, por um décimo do preço (US$ 0,10 e US$ 0,50 por milhão de tokens). Ele pensa antes de responder, e o esforço está no mínimo (`low`). Quem usava o 4.5 passa para ele sozinho.
 
-### Melhorias antes do merge: a fazer
+### Melhorias antes do merge: concluída
 
 Pedidas pelo usuário em 30/12/2026, com a parte E1 já testada. Uma parte por vez, cada uma testada por ele no app antes da próxima. Só as telas mudam nas partes A, B e C.
 
@@ -591,7 +591,7 @@ Pedidas pelo usuário em 30/12/2026, com a parte E1 já testada. Uma parte por v
 - `chatStatus`, em `core/turns.ts`, decide o status para a conversa e para a ilha. A ilha também passou a dizer "Pensando…" depois de uma ação, e "Lendo a janela…" no lugar de "Ler janela…".
 - Uma ação nova precisa do nome em `actions` e em `doing`, nos dois idiomas; um teste confere.
 
-**Parte D: mídia na ilha e textos do mini chat: feita, falta o teste do usuário**
+**Parte D: mídia na ilha e textos do mini chat: concluída**
 - [x] Tocando, a ilha recolhida mostra a capa, o título e barrinhas animadas. Pausada, elas param e, depois de um minuto, a ilha volta ao normal
 - [x] Aberta: capa maior, título, artista, os botões de voltar, pausar e avançar, e o campo de mensagem. Enviar dali passa para a conversa
 - [x] Opção "mídia" nas Configurações, na seção da ilha (`islandMedia`). Desligada, a janela nem acompanha a mídia
@@ -602,7 +602,7 @@ Pedidas pelo usuário em 30/12/2026, com a parte E1 já testada. Uma parte por v
 - O nome da mídia fica no computador: não vai para o modelo, a não ser que a pessoa pergunte.
 - As barrinhas ficam paradas para quem prefere menos movimento e com a ilha escondida (`island:visible`).
 - Na ilha, links e imagens da resposta são só texto (`ChatExchange.tsx`).
-- Pausar e pular só foram testados com um programa falso, para não mexer na música do usuário. A leitura foi testada com o Spotify de verdade.
+- Os testes automáticos usam um programa falso, para não mexer na música do usuário. Ele testou no app e funcionou.
 
 **No fim:** todas as verificações, atualizar o texto do PR #12, merge quando o usuário pedir e, então, o instalador, com folga antes de 14/01/2027. Testar nele o que nunca rodou empacotado: o texto de páginas escaneadas, a música e o controle de programas.
 
