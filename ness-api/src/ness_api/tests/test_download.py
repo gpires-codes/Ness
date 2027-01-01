@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from ness_api.actions import download
+from ness_api.actions import download, network
 from ness_api.actions.progress import progress_listener
 
 CONTENT = bytes(range(256)) * 1024  # 256 KB
@@ -165,22 +165,22 @@ def test_an_address_that_does_not_answer_does_not_hold_the_others(monkeypatch):
         def close(self):
             pass
 
-    monkeypatch.setattr(download.socket, "getaddrinfo", lambda *_, **__: ipv6 + ipv4)
-    monkeypatch.setattr(download.socket, "socket", FakeSocket)
-    connection = download._connect(("example.com", 443), 30)
+    monkeypatch.setattr(network.socket, "getaddrinfo", lambda *_, **__: ipv6 + ipv4)
+    monkeypatch.setattr(network.socket, "socket", FakeSocket)
+    connection = network.connect(("example.com", 443), 30)
 
     assert tried == ["4.0", "6.0", "4.1"]
     # Curto para conectar; depois vale o prazo da leitura.
-    assert connection.timeouts == [download.CONNECT_TIMEOUT_SECONDS, 30]
+    assert connection.timeouts == [network.CONNECT_TIMEOUT_SECONDS, 30]
 
 
 def test_gives_up_when_no_address_answers(monkeypatch):
     with socket.socket() as unused:
         unused.bind(("127.0.0.1", 0))
         port = unused.getsockname()[1]
-    monkeypatch.setattr(download, "CONNECT_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(network, "CONNECT_TIMEOUT_SECONDS", 0.2)
     with pytest.raises(OSError):
-        download._connect(("127.0.0.1", port), 1)
+        network.connect(("127.0.0.1", port), 1)
 
 
 def test_downloads_only_web_addresses(tmp_path):

@@ -14,16 +14,29 @@ const chatModelSchema = z.object({
 });
 
 export type ChatModel = z.infer<typeof chatModelSchema>;
+/** Uma ação da Ness como a conversa a mostra. */
+export type ActionStep = {
+  name: string;
+  parameters: Record<string, unknown>;
+  status: ActionOutcome;
+};
+/** Um pedaço da resposta: um texto, ou ações feitas uma logo após a outra. */
+export type TurnBlock =
+  | { type: "text"; text: string }
+  | { type: "actions"; steps: ActionStep[] };
 export type ChatTurn = {
   id: string;
   role: "user" | "assistant";
+  /** Tudo em um texto só, como foi escrito, para copiar. */
   content: string;
+  /** O mesmo, em ordem e separado, para a conversa. */
+  blocks: TurnBlock[];
   /** O app fechou antes de a resposta terminar. */
   interrupted?: boolean;
 };
 
 export function shouldShowThinkingLoader(
-  messages: ChatTurn[],
+  messages: Omit<ChatTurn, "blocks">[],
   isLoading: boolean,
 ): boolean {
   if (!isLoading) return false;
@@ -58,12 +71,21 @@ export function actionOutcome(output: unknown): ActionOutcome | null {
 const chatModelsSchema = z.array(chatModelSchema);
 const errorSchema = z.object({ detail: z.string() });
 
+/** Quem escolheu um modelo que saiu fica com o que entrou no lugar dele. */
+const REPLACED_MODELS = new Map([
+  ["anthropic:claude-haiku-4-5", "anthropic:claude-haiku-5-5"],
+]);
+
 export function resolveSelectedModel(
   models: ChatModel[],
-  preferredModel: unknown,
+  savedModel: unknown,
 ): string {
+  const preferredModel =
+    typeof savedModel === "string"
+      ? (REPLACED_MODELS.get(savedModel) ?? savedModel)
+      : undefined;
   if (
-    typeof preferredModel === "string" &&
+    preferredModel !== undefined &&
     models.some((model) => model.id === preferredModel)
   ) {
     return preferredModel;

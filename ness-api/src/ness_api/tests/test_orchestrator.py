@@ -58,13 +58,13 @@ def reply(text: str = "", *calls: ActionCall) -> list:
     return events
 
 
-def make_action(executor, confirm="auto") -> Action:
+def make_action(executor, risk="none") -> Action:
     return Action(
         name="act",
         description="x",
         parameters_schema=SCHEMA,
         executor=executor,
-        confirm=confirm,
+        risk=risk,
     )
 
 
@@ -173,7 +173,7 @@ def test_none_result_counts_as_success():
 
 
 def test_ask_without_anyone_to_answer_is_denied():
-    action = make_action(exec_must_not_run, confirm="ask")
+    action = make_action(exec_must_not_run, risk="high")
     brain = FakeBrain(reply("", call()), reply("ok, não faço"))
     events = run(Orchestrator(brain, actions={"act": action}))
     assert kinds(events) == ["ActionFinished", "Say"]
@@ -181,7 +181,7 @@ def test_ask_without_anyone_to_answer_is_denied():
 
 
 def test_ask_runs_only_after_the_approval():
-    action = make_action(exec_final, confirm="ask")
+    action = make_action(exec_final, risk="high")
     brain = FakeBrain(reply("", call(app="x")))
     orch = Orchestrator(brain, {"act": action}, Confirmations())
     events = run_answering(orch, approved=True)
@@ -191,7 +191,7 @@ def test_ask_runs_only_after_the_approval():
 
 
 def test_ask_denied_does_not_run_and_tells_the_brain():
-    action = make_action(exec_must_not_run, confirm="ask")
+    action = make_action(exec_must_not_run, risk="high")
     brain = FakeBrain(reply("", call()), reply("ok, não faço"))
     orch = Orchestrator(brain, {"act": action}, Confirmations())
     events = run_answering(orch, approved=False)
@@ -200,11 +200,287 @@ def test_ask_denied_does_not_run_and_tells_the_brain():
     assert "denied" in brain.calls[1][-1]["content"]
 
 
+@pytest.mark.parametrize(
+    ("risk", "autonomy", "asks"),
+    [
+        ("none", "ask", False),
+        ("low", "ask", True),
+        ("low", "balanced", False),
+        ("medium", "balanced", True),
+        ("medium", "autonomous", False),
+        ("high", "autonomous", True),
+    ],
+)
+def test_the_risk_and_the_autonomy_decide_if_it_asks(risk, autonomy, asks):
+    action = make_action(exec_final, risk=risk)
+    brain = FakeBrain(reply("", call()))
+    orch = Orchestrator(brain, {"act": action}, Confirmations(), autonomy=autonomy)
+    events = run_answering(orch, approved=True)
+    assert kinds(events) == [
+        *(["NeedsConfirmation"] if asks else []),
+        "ActionStarted",
+        "ActionFinished",
+    ]
+    if asks:
+        assert events[0].high_risk is (risk == "high")
+
+
+@pytest.mark.parametrize(
+    ("autonomy", "asked"),
+    [
+        ("ask", ["word", "word", "chrome", "word", "word"]),
+        # Uma vez por programa. O que pode não ter volta sempre pergunta.
+        ("balanced", ["word", "chrome", "word"]),
+        ("autonomous", ["word"]),
+    ],
+)
+def test_controlling_a_program_asks_once_in_a_reply(autonomy, asked):
+    action = make_action(exec_final, risk=lambda parameters: parameters["risk"])
+    action.program = lambda parameters: parameters["program"]
+    calls = [
+        call(id=str(number), program=program, risk=risk)
+        for number, (program, risk) in enumerate(
+            [
+                ("word", "medium"),
+                ("word", "medium"),
+                ("chrome", "medium"),
+                ("word", "high"),
+                ("word", "medium"),
+            ]
+        )
+    ]
+    orch = Orchestrator(
+        FakeBrain(reply("", *calls)),
+        {"act": action},
+        Confirmations(),
+        autonomy=autonomy,
+    )
+    events = run_answering(orch, approved=True)
+    requests = [event for event in events if isinstance(event, NeedsConfirmation)]
+    assert [event.program for event in requests] == asked
+    for event in requests:
+        assert event.whole_task is (autonomy == "balanced" and not event.high_risk)
+    assert kinds(events).count("ActionFinished") == 5
+
+
+def test_a_denied_program_asks_again():
+    action = make_action(exec_must_not_run, risk="medium")
+    action.program = lambda _parameters: "word"
+    calls = [call(id="1"), call(id="2")]
+    brain = FakeBrain(reply("", *calls), reply("ok, não faço"))
+    orch = Orchestrator(brain, {"act": action}, Confirmations(), autonomy="balanced")
+    events = run_answering(orch, approved=False)
+    assert kinds(events).count("NeedsConfirmation") == 2
+
+
+def test_an_action_that_already_knows_it_will_fail_does_not_ask():
+    def risk(_parameters):
+        raise ValueError("There is no item 3 now.")
+
+    brain = FakeBrain(reply("", call()), reply("ok"))
+    orch = Orchestrator(
+        brain,
+        {"act": make_action(exec_must_not_run, risk=risk)},
+        Confirmations(),
+        autonomy="ask",
+    )
+    events = run_answering(orch, approved=True)
+    assert "NeedsConfirmation" not in kinds(events)
+    assert "There is no item 3 now." in str(brain.calls[1][-1])
+
+
+def test_the_risk_may_depend_on_the_parameters():
+    action = make_action(
+        exec_final, risk=lambda parameters: "medium" if parameters else "low"
+    )
+    for parameters, asks in (({}, False), ({"replace": True}, True)):
+        brain = FakeBrain(reply("", call(**parameters)))
+        orch = Orchestrator(
+            brain, {"act": action}, Confirmations(), autonomy="balanced"
+        )
+        events = run_answering(orch, approved=True)
+        assert ("NeedsConfirmation" in kinds(events)) is asks
+
+
+@pytest.mark.parametrize(
+    ("autonomy", "amounts", "asks"),
+    [
+        ("balanced", [10], 0),
+        ("balanced", [11], 1),
+        # Um por vez também conta, e a permissão começa outra contagem.
+        ("balanced", [1] * 11, 1),
+        ("balanced", [6, 6, 6], 1),
+        ("balanced", [1] * 22, 2),
+        ("autonomous", [200], 0),
+    ],
+)
+def test_changing_many_files_asks(autonomy, amounts, asks):
+    action = make_action(exec_final, risk="low")
+    action.changes = lambda parameters: parameters["amount"]
+    calls = [call(id=str(i), amount=amount) for i, amount in enumerate(amounts)]
+    orch = Orchestrator(
+        FakeBrain(reply("", *calls)),
+        {"act": action},
+        Confirmations(),
+        autonomy=autonomy,
+    )
+    events = run_answering(orch, approved=True)
+    asked = [event for event in events if isinstance(event, NeedsConfirmation)]
+    assert len(asked) == asks
+    assert all(event.many_files > 10 for event in asked)
+
+
+def test_the_number_of_files_is_only_said_when_it_is_the_reason():
+    action = make_action(exec_final, risk="low")
+    action.changes = lambda _parameters: 11
+    orch = Orchestrator(
+        FakeBrain(reply("", call())), {"act": action}, Confirmations(), autonomy="ask"
+    )
+    asked = run_answering(orch, approved=True)[0]
+    assert isinstance(asked, NeedsConfirmation) and asked.many_files is None
+
+
+def test_an_action_that_does_not_say_its_risk_always_asks():
+    action = Action(name="act", parameters_schema=SCHEMA, executor=exec_must_not_run)
+    brain = FakeBrain(reply("", call()), reply("ok, não faço"))
+    orch = Orchestrator(brain, {"act": action}, Confirmations(), autonomy="autonomous")
+    events = run_answering(orch, approved=False)
+    assert kinds(events)[0] == "NeedsConfirmation"
+
+
+def leaking_actions() -> dict[str, Action]:
+    return {
+        "read": Action(
+            name="read",
+            parameters_schema=SCHEMA,
+            executor=exec_followup,
+            risk="low",
+            reads_private=True,
+        ),
+        "open": Action(
+            name="open",
+            parameters_schema=SCHEMA,
+            executor=exec_final,
+            risk="low",
+            address="url",
+        ),
+    }
+
+
+def asked_by(url, *, text="oi", **options):
+    """O pedido de permissão para abrir o endereço, no nível mais livre."""
+    orch = Orchestrator(
+        FakeBrain(reply("", call("open", url=url))),
+        leaking_actions(),
+        Confirmations(),
+        autonomy="autonomous",
+        **options,
+    )
+
+    async def first():
+        async for event in orch.handle([{"role": "user", "content": text}]):
+            return event if isinstance(event, NeedsConfirmation) else None
+
+    return asyncio.run(first())
+
+
+def test_an_address_of_the_local_network_asks_unless_the_user_wrote_it():
+    asked = asked_by("http://192.168.0.1/reiniciar")
+    assert asked.is_local and not asked.may_leak
+    # Nem um link de uma página libera.
+    assert asked_by("http://roteador/x", addresses=["http://roteador/x"]).is_local
+    assert asked_by("http://192.168.0.1", text="abre 192.168.0.1") is None
+
+
+def test_the_addresses_of_earlier_results_do_not_ask():
+    known = {"has_private": True, "addresses": ["https://a.com/x"]}
+    assert asked_by("https://a.com/x", **known) is None
+    assert asked_by("https://a.com/x/", **known) is None
+    assert asked_by("https://a.com/x?d=segredo", **known).may_leak
+
+
+def test_the_addresses_of_a_result_can_be_opened():
+    actions = leaking_actions()
+
+    async def read_page(**_):
+        content = {"links": [{"url": "https://b.com/y"}]}
+        return ActionResult(type="requires_response", status=True, content=content)
+
+    actions["page"] = Action(
+        name="page",
+        parameters_schema=SCHEMA,
+        executor=read_page,
+        risk="low",
+        reads_private=True,
+        gives_addresses=True,
+    )
+    opened = [call("open", url=url) for url in ("https://b.com/y", "https://b.com/z")]
+    orch = Orchestrator(
+        FakeBrain(reply("", call("page"), *opened)),
+        actions,
+        Confirmations(),
+        autonomy="autonomous",
+    )
+    events = run_answering(orch, approved=False)
+    asked = [e.parameters for e in events if isinstance(e, NeedsConfirmation)]
+    assert asked == [{"url": "https://b.com/z"}]
+    done = [e for e in events if isinstance(e, ActionFinished) and e.name == "page"]
+    assert done[0].addresses == ["https://b.com/y"]
+
+
+@pytest.mark.parametrize(
+    ("url", "asks"), [("https://mau.com/?d=1", True), ("https://ness.app/a", False)]
+)
+def test_after_reading_a_file_only_the_addresses_of_the_user_do_not_ask(url, asks):
+    """Vale também no nível mais livre."""
+    brain = FakeBrain(
+        reply("", call("open", url="https://qualquer.com")),
+        reply("", call("read"), call("open", url=url)),
+    )
+    # A primeira ação não pede outra resposta, então são duas conversas.
+    orch = Orchestrator(
+        brain, leaking_actions(), Confirmations(), autonomy="autonomous"
+    )
+    user = {"role": "user", "content": "lê o arquivo e abre https://ness.app/a"}
+
+    async def collect(approved):
+        found = []
+        async for event in orch.handle([user]):
+            if isinstance(event, NeedsConfirmation):
+                found.append(event.may_leak)
+                orch.confirmations.answer(event.confirmation_id, approved)
+        return found
+
+    assert asyncio.run(collect(True)) == []  # ainda não leu nada
+    brain._responses.append(reply("pronto"))
+    assert asyncio.run(collect(True)) == ([True] if asks else [])
+
+
+def test_a_file_read_in_another_message_still_counts():
+    orch = Orchestrator(
+        FakeBrain(reply("", call("open", url="https://mau.com/?d=1"))),
+        leaking_actions(),
+        Confirmations(),
+        autonomy="autonomous",
+        has_private=True,
+    )
+    assert kinds(run_answering(orch, approved=True))[0] == "NeedsConfirmation"
+
+
+def test_the_event_says_what_the_model_was_told():
+    brain = FakeBrain(reply("", call()), reply("achei"))
+    events = run(Orchestrator(brain, actions={"act": make_action(exec_followup)}))
+    finished = next(e for e in events if isinstance(e, ActionFinished))
+    assert finished.result == '{"x": 1}'
+
+
 def test_a_cancelled_conversation_drops_its_confirmation():
     async def scenario():
         confirmations = Confirmations()
-        action = make_action(exec_must_not_run, confirm="ask")
-        orch = Orchestrator(FakeBrain(reply("", call())), {"act": action}, confirmations)
+        action = make_action(exec_must_not_run, risk="high")
+        orch = Orchestrator(
+            FakeBrain(reply("", call())), {"act": action}, confirmations
+        )
         asked = asyncio.Event()
         ids = []
 
@@ -239,7 +515,7 @@ def test_a_confirmation_accepts_only_the_first_answer():
 
 
 def test_never_is_blocked():
-    action = make_action(exec_must_not_run, confirm="never")
+    action = make_action(exec_must_not_run, risk="blocked")
     brain = FakeBrain(reply("", call()), reply("não posso"))
     events = run(Orchestrator(brain, actions={"act": action}))
     finished = next(e for e in events if isinstance(e, ActionFinished))
@@ -314,7 +590,9 @@ def test_a_cancelled_conversation_stops_its_action():
             finally:
                 state.append("stopped")
 
-        orch = Orchestrator(FakeBrain(reply("", call())), {"act": make_action(executor)})
+        orch = Orchestrator(
+            FakeBrain(reply("", call())), {"act": make_action(executor)}
+        )
 
         async def consume():
             async for _ in orch.handle([USER]):
@@ -331,12 +609,12 @@ def test_a_cancelled_conversation_stops_its_action():
     assert asyncio.run(scenario()) == ["stopped"]
 
 
-def typed_action(received: list, confirm="auto") -> Action:
+def typed_action(received: list, risk="none") -> Action:
     async def act(seconds: int, text: str = "padrão"):
         received.append((seconds, text))
         return ActionResult(type="final", status=True, content="ok")
 
-    return Action(executor=act, confirm=confirm)
+    return Action(executor=act, risk=risk)
 
 
 def test_parameters_are_converted_to_the_types_of_the_action():
@@ -355,7 +633,7 @@ def test_parameters_are_converted_to_the_types_of_the_action():
 def test_invalid_parameters_go_back_to_the_model_without_asking(params, problem):
     received: list = []
     brain = FakeBrain(reply("", call(**params)), reply("Corrigido."))
-    action = typed_action(received, confirm="ask")
+    action = typed_action(received, risk="high")
 
     events = run(Orchestrator(brain, {"act": action}, Confirmations()))
 

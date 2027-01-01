@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { ChatTurn } from "@/core/chat";
 import i18n from "@/core/i18n";
+import type { Media } from "@/core/media";
 
 import type { Reminder } from "@/core/reminders";
 
@@ -12,13 +13,18 @@ beforeAll(() => i18n.changeLanguage("pt-BR"));
 const NOW = new Date(2026, 0, 30, 14, 0).getTime();
 const MINUTE = 60_000;
 
-const question: ChatTurn = { id: "user-1", role: "user", content: "Olá" };
-const answer: ChatTurn = { id: "ness-1", role: "assistant", content: "Oi" };
+const says = (content: string): Pick<ChatTurn, "content" | "blocks"> => ({
+  content,
+  blocks: [{ type: "text", text: content }],
+});
+const question: ChatTurn = { id: "user-1", role: "user", ...says("Olá") };
+const answer: ChatTurn = { id: "ness-1", role: "assistant", ...says("Oi") };
 const nextQuestion: ChatTurn = { ...question, id: "user-2" };
 
 const cardsOf = (
   conversation: Partial<Parameters<typeof islandCards>[0]>,
   reminders: Partial<Parameters<typeof islandCards>[1]> = {},
+  playing: Partial<Parameters<typeof islandCards>[2]> = {},
 ) =>
   islandCards(
     {
@@ -30,6 +36,7 @@ const cardsOf = (
       ...conversation,
     },
     { due: [], countdowns: [], now: NOW, ...reminders },
+    { media: null, isRecent: false, ...playing },
     i18n.t,
   );
 
@@ -46,7 +53,12 @@ describe("islandCards", () => {
     ]);
 
     const [card] = cardsOf({ messages: [question, answer] });
-    expect(card).toMatchObject({ title: "Ness", text: "Oi", message: "ready" });
+    expect(card).toMatchObject({
+      title: "Ness",
+      text: "",
+      chat: { question: "Olá", reply: [{ type: "text", text: "Oi" }] },
+      message: "ready",
+    });
     expect(card.summary).toBeUndefined();
   });
 
@@ -55,22 +67,51 @@ describe("islandCards", () => {
     expect(cardsOf({ messages, isLoading: true })).toMatchObject([
       {
         title: "Pensando…",
-        text: "",
+        chat: { question: "Olá", reply: [] },
         progress: "indeterminate",
         message: "busy",
       },
     ]);
   });
 
+  it("thinks again after an action, and keeps what was said", () => {
+    const steps = [
+      { name: "list_windows", parameters: {}, status: "done" as const },
+    ];
+    const acted: ChatTurn = {
+      ...answer,
+      content: "x",
+      blocks: [...answer.blocks, { type: "actions", steps }],
+    };
+    const [card] = cardsOf({ messages: [question, acted], isLoading: true });
+    expect(card).toMatchObject({
+      title: "Pensando…",
+      chat: {
+        reply: [
+          { type: "text", text: "Oi" },
+          { type: "note", text: "Ver janelas abertas: feito." },
+        ],
+      },
+      progress: "indeterminate",
+    });
+  });
+
   it("summarizes the reply with its beginning as it arrives", () => {
     const content = `\n${"palavra ".repeat(50)}`;
-    const messages = [question, { ...answer, content }];
+    const messages = [question, { ...answer, ...says(content) }];
     const [card] = cardsOf({ messages, isLoading: true });
 
-    expect(card.text).toBe(content);
+    expect(card.chat?.reply[0].text).toMatch(/^\npalavra/);
     expect(card.summary).toMatch(/^palavra/);
     expect(card.summary).toHaveLength(60);
     expect(card.progress).toBeUndefined();
+  });
+
+  it("closes the formatting that is still arriving", () => {
+    const messages = [question, { ...answer, ...says("## Fim\n\n- **Ana") }];
+    const [card] = cardsOf({ messages, isLoading: true });
+    expect(card.chat?.reply[0].text).toBe("## Fim\n\n- **Ana**");
+    expect(card.summary).toBe("Fim\n\n• Ana");
   });
 
   it("shows errors only after the request ends", () => {
@@ -108,7 +149,7 @@ describe("islandCards", () => {
     expect(chat).toMatchObject({
       id: "chat",
       title: "Esperando sua permissão",
-      text: "Oi",
+      chat: { reply: [{ type: "text", text: "Oi" }] },
       message: "busy",
     });
     expect(others).toEqual([]);
@@ -118,7 +159,7 @@ describe("islandCards", () => {
     const confirmation = { id: "c1", name: "lock", parameters: {} };
     const messages = [question, answer, nextQuestion];
     const chat = cardsOf({ messages, isLoading: true, confirmation })[1];
-    expect(chat.text).toBe("");
+    expect(chat.chat?.reply).toEqual([]);
   });
 
   it("puts the action in progress, which can be stopped, before the chat", () => {
@@ -128,18 +169,22 @@ describe("islandCards", () => {
       parameters: { url },
       progress: 0.425,
     };
-    const messages = [question, { ...answer, content: "Vou baixar" }];
+    const messages = [question, { ...answer, ...says("Vou baixar") }];
     const cards = cardsOf({ messages, isLoading: true, runningAction });
 
     expect(cards).toMatchObject([
       {
         icon: "download",
-        title: "Baixar arquivo · 42%",
-        summary: "42% · Baixar arquivo",
+        title: "Baixando o arquivo · 42%",
+        summary: "42% · Baixando o arquivo",
         text: url,
         progress: 0.425,
       },
-      { id: "chat", title: "Executando uma ação", text: "Vou baixar" },
+      {
+        id: "chat",
+        title: "Executando uma ação",
+        chat: { reply: [{ type: "text", text: "Vou baixar" }] },
+      },
     ]);
     expect(cards[0].actions).toEqual([{ id: "stop", label: "Parar" }]);
 
@@ -228,6 +273,60 @@ describe("islandCards", () => {
     expect(ids(list("fired"))).toEqual(["due:1", "due:2", "due:3", "chat"]);
   });
 
+  describe("media", () => {
+    const media: Media = {
+      id: "Spotify!App",
+      program: "Spotify",
+      state: "playing",
+      title: "Música",
+      artist: "Artista",
+      cover: null,
+      canSkip: true,
+      canGoBack: false,
+    };
+
+    it("shows what plays, with its buttons and the message field", () => {
+      const [card] = cardsOf({}, {}, { media, isRecent: true });
+      expect(card).toMatchObject({
+        id: "media",
+        title: "Spotify",
+        summary: "Música",
+        media: { title: "Música", artist: "Artista", isPlaying: true },
+        message: "ready",
+      });
+      expect(card.actions.map(({ id, disabled }) => [id, disabled])).toEqual([
+        ["previous", true],
+        ["pause", false],
+        ["next", false],
+      ]);
+
+      const paused = { ...media, state: "paused" as const, title: "" };
+      const [other] = cardsOf({}, {}, { media: paused, isRecent: true });
+      expect(other.actions[1]).toMatchObject({ id: "play", label: "Continuar" });
+      expect(other.media).toMatchObject({ title: "Spotify", isPlaying: false });
+    });
+
+    it("comes after what matters more, and gives way when paused", () => {
+      const ids = (
+        conversation: Parameters<typeof cardsOf>[0],
+        isRecent = true,
+      ) =>
+        cardsOf(
+          conversation,
+          { countdowns: [reminder("a", 1)] },
+          { media, isRecent },
+        ).map(({ id }) => id);
+      expect(ids({})).toEqual(["countdown:a", "media", "chat"]);
+      expect(ids({}, false)).toEqual(["countdown:a", "chat", "media"]);
+      expect(ids({ isLoading: true })).toEqual([
+        "chat",
+        "countdown:a",
+        "media",
+      ]);
+      expect(ids({ error: "x" })[0]).toBe("chat");
+    });
+  });
+
   it("has its texts in every language", () => {
     for (const language of ["pt-BR", "en"]) {
       for (const key of [
@@ -246,6 +345,10 @@ describe("islandCards", () => {
         "actions.create_reminder",
         "actions.list_reminders",
         "actions.cancel_reminder",
+        "media.previous",
+        "media.play",
+        "media.pause",
+        "media.next",
         "reminder.title",
         "reminder.many",
         "reminder.ok",

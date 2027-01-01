@@ -20,7 +20,8 @@ use std::{
 };
 
 use tauri::{
-    AppHandle, Manager, PhysicalRect, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, PhysicalRect, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
 };
 use windows::{
     Win32::{
@@ -56,9 +57,16 @@ const LABEL: &str = "island";
 
 // Logical pixels. The sizes and the duration must match `src/island/island.css`.
 const COLLAPSED: (f64, f64) = (160.0, 32.0);
-const EXPANDED: (f64, f64) = (380.0, 150.0);
+const EXPANDED_WIDTH: f64 = 380.0;
+/// The page chooses the height by the size of the text.
+const EXPANDED_HEIGHTS: (f64, f64) = (150.0, 260.0);
+/// The window always has the size of the largest island.
+const LARGEST: (f64, f64) = (EXPANDED_WIDTH, EXPANDED_HEIGHTS.1);
 const ANIMATION: Duration = Duration::from_millis(280);
 const TOP_MARGIN: f64 = 8.0;
+
+/// Told to the page, which stops its animations while nobody can see them.
+const VISIBLE_EVENT: &str = "island:visible";
 
 const CHECK_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -105,7 +113,7 @@ pub fn create(app: &tauri::App) -> tauri::Result<()> {
         .skip_taskbar(true)
         // Created visible because `show()` would take the focus.
         .focused(false)
-        .inner_size(EXPANDED.0, EXPANDED.1)
+        .inner_size(LARGEST.0, LARGEST.1)
         .build()?;
 
     // SAFETY: the window belongs to this thread, and the procedure is static.
@@ -156,6 +164,7 @@ fn show(window: &WebviewWindow, island: &Island, look: Look) -> tauri::Result<()
     let pane = HWND(island.pane as _);
     let page = window.hwnd()?;
     let visible = look.enabled && !look.fullscreen;
+    report(window.emit_to(LABEL, VISIBLE_EVENT, visible));
     if let Some(rect) = screen_rect(window, *lock(&island.size))? {
         move_pane(pane, rect);
     }
@@ -199,7 +208,7 @@ fn watch(app: AppHandle, window: WebviewWindow) {
 }
 
 fn check_screen(window: &WebviewWindow, island: &Island) -> tauri::Result<()> {
-    if let Some(expected) = screen_rect(window, EXPANDED)?
+    if let Some(expected) = screen_rect(window, LARGEST)?
         && window_rect(window.hwnd()?) != Some(expected)
     {
         place(window, island)?;
@@ -220,7 +229,7 @@ fn check_screen(window: &WebviewWindow, island: &Island) -> tauri::Result<()> {
 /// Puts both windows where they belong on the primary monitor.
 fn place(window: &WebviewWindow, island: &Island) -> tauri::Result<()> {
     let size = *lock(&island.size);
-    let (Some(page), Some(pane)) = (screen_rect(window, EXPANDED)?, screen_rect(window, size)?)
+    let (Some(page), Some(pane)) = (screen_rect(window, LARGEST)?, screen_rect(window, size)?)
     else {
         return Ok(());
     };
@@ -241,41 +250,40 @@ fn place(window: &WebviewWindow, island: &Island) -> tauri::Result<()> {
         });
     }
     move_pane(HWND(island.pane as _), pane);
-    // While it animates, the whole island stays clickable.
-    clip(
-        window,
-        if size == COLLAPSED {
-            COLLAPSED
-        } else {
-            EXPANDED
-        },
-    )
+    // In the middle of an animation, the end of it clips the final size.
+    clip(window, if size == COLLAPSED { size } else { LARGEST })
 }
 
-/// Animates the pane and the clickable area along with the page.
+/// Animates the pane and the clickable area along with the page. Without a
+/// height, the island collapses.
 #[tauri::command]
-pub fn set_island_expanded(
+pub fn set_island_height(
     app: AppHandle,
     window: WebviewWindow,
     island: State<'_, Island>,
-    expanded: bool,
+    height: Option<f64>,
 ) -> tauri::Result<()> {
-    let target = if expanded { EXPANDED } else { COLLAPSED };
+    let (lowest, highest) = EXPANDED_HEIGHTS;
+    let target = match height {
+        Some(height) => (EXPANDED_WIDTH, height.clamp(lowest, highest)),
+        None => COLLAPSED,
+    };
     let id = island.animation.fetch_add(1, Ordering::SeqCst) + 1;
-    if expanded {
-        clip(&window, EXPANDED)?;
-    }
+    // Every size fits in the larger one, and the current one may still be on
+    // its way.
+    let current = *lock(&island.size);
+    clip(&window, (current.0.max(target.0), current.1.max(target.1)))?;
 
     thread::spawn(move || {
         let island = app.state::<Island>();
-        if !animate(&window, &island, id, target) || expanded {
+        if !animate(&window, &island, id, target) {
             return;
         }
         let window_to_clip = window.clone();
         let clip_result = window.run_on_main_thread(move || {
             let island = app.state::<Island>();
             if island.animation.load(Ordering::SeqCst) == id {
-                report(clip(&window_to_clip, COLLAPSED));
+                report(clip(&window_to_clip, target));
             }
         });
         report(clip_result);
@@ -455,7 +463,7 @@ fn is_cloaked(window: HWND) -> bool {
 
 /// Limits the window to an island of this size, so clicks outside pass through.
 fn clip(window: &WebviewWindow, size: (f64, f64)) -> tauri::Result<()> {
-    let (Some(full), Some(visible)) = (screen_rect(window, EXPANDED)?, screen_rect(window, size)?)
+    let (Some(full), Some(visible)) = (screen_rect(window, LARGEST)?, screen_rect(window, size)?)
     else {
         return Ok(());
     };
@@ -611,7 +619,7 @@ mod tests {
     #[test]
     fn centers_the_island_at_the_top_of_the_work_area() {
         let full_hd = area(0, 0, 1920, 1032);
-        assert_eq!(rect_on(&full_hd, 1.0, EXPANDED), rect(770, 8, 380, 150));
+        assert_eq!(rect_on(&full_hd, 1.0, LARGEST), rect(770, 8, 380, 260));
         assert_eq!(rect_on(&full_hd, 1.0, COLLAPSED), rect(880, 8, 160, 32));
         // Taskbar at the top, and a monitor to the left of the origin.
         let offset = area(-1920, 48, 1920, 1032);
@@ -621,7 +629,7 @@ mod tests {
     #[test]
     fn scales_the_island_with_the_monitor() {
         let four_k = area(0, 0, 3840, 2088);
-        assert_eq!(rect_on(&four_k, 1.5, EXPANDED), rect(1635, 12, 570, 225));
+        assert_eq!(rect_on(&four_k, 1.5, LARGEST), rect(1635, 12, 570, 390));
         assert_eq!(rect_on(&four_k, 1.25, COLLAPSED), rect(1820, 10, 200, 40));
     }
 

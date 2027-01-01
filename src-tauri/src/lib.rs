@@ -50,7 +50,7 @@ pub fn run() {
             #[cfg(windows)]
             alert::is_sound_playing,
             #[cfg(windows)]
-            island::set_island_expanded,
+            island::set_island_height,
             #[cfg(windows)]
             island::set_island_appearance,
             #[cfg(windows)]

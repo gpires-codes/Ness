@@ -24,7 +24,7 @@ body {
 
 .island[data-expanded="true"] {
   width: 380px;
-  height: 150px;
+  height: var(--open-height);
 }
 
 /* Fundo e borda vêm do sistema, em uma janela atrás desta. */
@@ -52,15 +52,88 @@ body {
   top: 32px;
   left: 50%;
   width: 380px;
-  height: 118px;
+  height: calc(var(--open-height) - 32px);
   transform: translateX(-50%);
   opacity: 0;
-  transition: opacity 120ms;
+  transition:
+    opacity 120ms,
+    height 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .island[data-expanded="true"] .island-content {
   opacity: 1;
-  transition: opacity 200ms 80ms;
+  transition:
+    opacity 200ms 80ms,
+    height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* A resposta, com letra menor que a do app e código sem os botões. */
+.island .message-text {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.island .message-text pre {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-radius: 6px;
+  background: color-mix(in oklab, currentColor 10%, transparent);
+  padding: 6px 8px;
+}
+
+.island .message-text pre code {
+  background: transparent;
+  padding: 0;
+}
+
+/* Barrinhas da mídia: só `transform`, que não gasta processador. */
+.media-bars {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+
+.media-bars > span {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--color-emerald-500);
+  transform: scaleY(0.2);
+}
+
+.media-bars[data-playing="true"] > span {
+  animation: media-bar 900ms ease-in-out infinite alternate;
+}
+
+.media-bars[data-playing="true"] > span:nth-child(2) {
+  animation-duration: 650ms;
+  animation-delay: -300ms;
+}
+
+.media-bars[data-playing="true"] > span:nth-child(3) {
+  animation-duration: 780ms;
+  animation-delay: -550ms;
+}
+
+.media-bars[data-playing="true"] > span:nth-child(4) {
+  animation-duration: 1050ms;
+  animation-delay: -200ms;
+}
+
+@keyframes media-bar {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* Escondida atrás de um programa em tela cheia, nada se mexe. */
+.island[data-visible="false"] * {
+  animation-play-state: paused !important;
 }
 
 /* Faixa que atravessa a barra enquanto não há progresso para medir. */
@@ -79,8 +152,29 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .media-bars[data-playing="true"] > span {
+    transform: scaleY(0.6);
+    animation: none;
+  }
+
+  .media-bars[data-playing="true"] > span:nth-child(even) {
+    transform: scaleY(0.9);
+  }
+
   .island-progress {
     width: 100%;
     animation: none;
   }
+}
+
+/*
+ * O texto rola a partir do fim (`flex-col-reverse`), e o `scroll-fade` conta do
+ * começo: sem inverter, ele esmaeceria justo a borda onde o texto acaba.
+ */
+.island-scroll {
+  --scroll-fade-reveal: 24px;
+  animation-direction: reverse;
+  animation-range:
+    calc(100% - var(--scroll-fade-reveal)) 100%,
+    0 var(--scroll-fade-reveal);
 }

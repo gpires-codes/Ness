@@ -105,8 +105,7 @@ async def cancel_reminder(
 ) -> ActionResult:
     """Cancela um lembrete ou timer.
 
-    Chame list_reminders antes para descobrir o id: ids de mensagens anteriores
-    não ficam na conversa.
+    Se não souber o id, chame list_reminders antes.
     """
     if not reminders.remove(reminder_id):
         return _refuse("No reminder has this id. Call list_reminders to find it.")

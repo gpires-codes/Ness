@@ -4,6 +4,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -18,8 +19,10 @@ import {
 } from "@/components/ui/input-group";
 import { useLanguage } from "@/core/i18n";
 import {
+  CHAT_CARD,
   onIslandCards,
   onIslandSettings,
+  onIslandVisible,
   OPEN_APP_ACTION,
   requestFromIsland,
   type IslandSettings,
@@ -41,6 +44,8 @@ function IslandPanel({ settings }: { settings: IslandSettings }) {
   const glass = theme === "glass";
   const [panel, dispatch] = useReducer(updatePanel, initialPanel);
   const expanded = panel.open !== null;
+  const [openHeight, setOpenHeight] = useState(150);
+  const [visible, setVisible] = useState(true);
   const card = shownCard(panel);
 
   useTheme(glass ? "dark" : theme);
@@ -52,8 +57,15 @@ function IslandPanel({ settings }: { settings: IslandSettings }) {
 
   const changeExpanded = useCallback((next: boolean) => {
     dispatch({ type: next ? "expand" : "collapse" });
-    invoke("set_island_expanded", { expanded: next }).catch(console.error);
   }, []);
+
+  useEffect(() => onIslandVisible(setVisible), []);
+
+  useEffect(() => {
+    invoke("set_island_height", { height: expanded ? openHeight : null }).catch(
+      console.error,
+    );
+  }, [expanded, openHeight]);
 
   useEffect(() => {
     invoke("set_island_appearance", { visible: enabled, glass }).catch(
@@ -90,6 +102,8 @@ function IslandPanel({ settings }: { settings: IslandSettings }) {
       <div
         data-glass={glass}
         data-expanded={expanded}
+        data-visible={visible}
+        style={{ "--open-height": `${openHeight}px` } as CSSProperties}
         className="island relative overflow-clip text-sm select-none"
       >
         <CardHeader
@@ -105,11 +119,18 @@ function IslandPanel({ settings }: { settings: IslandSettings }) {
             onShow={(id) => dispatch({ type: "show", card: id })}
           />
         )}
-        <CardBody card={card} expanded={expanded} onAction={runAction}>
+        <CardBody
+          card={card}
+          expanded={expanded}
+          onAction={runAction}
+          onHeight={setOpenHeight}
+        >
           <MessageField
             hidden={!card.message}
             focused={expanded && card.message !== undefined}
             busy={card.message === "busy"}
+            // A mídia também tem o campo; a resposta aparece na conversa.
+            onSend={() => dispatch({ type: "show", card: CHAT_CARD })}
           />
         </CardBody>
       </div>
@@ -125,10 +146,12 @@ function MessageField({
   hidden,
   focused,
   busy,
+  onSend,
 }: {
   hidden: boolean;
   focused: boolean;
   busy: boolean;
+  onSend: () => void;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
@@ -145,6 +168,7 @@ function MessageField({
     if (blocked) return;
     requestFromIsland({ type: "send", text: draft });
     setDraft("");
+    onSend();
   }
 
   return (

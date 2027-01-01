@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from .permission import Risk
 from .schema import build_parameters_model, parse_parameters
 
 JSONValue = str | int | float | bool | None | list["JSONValue"] | dict[str, "JSONValue"]
@@ -23,9 +24,29 @@ class Action:
         location: Literal["backend", "frontend"] = "backend",
         name: str | None = None,
         description: str | None = None,
-        confirm: Literal["auto", "ask", "never"] = "auto",
+        risk: Risk | Callable[[dict[str, Any]], Risk] = "high",
+        address: str | None = None,
+        reads_private: bool = False,
+        changes: Callable[[dict[str, Any]], int] | None = None,
+        gives_addresses: bool = False,
+        program: Callable[[dict[str, Any]], str] | None = None,
     ):
-        """`confirm`: "ask" pede a permissão do usuário; "never" bloqueia a ação."""
+        """O risco e o nível de autonomia decidem se a Ness pede permissão. O padrão
+        é o maior: uma ação que esqueça de dizer o seu sempre pergunta.
+
+        `address` é o parâmetro com o endereço que a ação acessa, e `reads_private`
+        diz que o resultado traz conteúdo da pessoa, ou de um site, que pode dar
+        ordens. Juntos, eles evitam que um endereço leve a conversa embora.
+        `gives_addresses` diz que os endereços do resultado podem ser acessados: eles
+        vieram prontos, e não do modelo.
+
+        O risco pode depender dos parâmetros: substituir um arquivo é mais grave que
+        mover. `changes` diz em quantos arquivos a ação mexe, para a Ness perguntar
+        antes de mexer em muitos.
+
+        `program` diz qual programa a ação controla. No Equilibrado, uma permissão
+        vale para ele até o fim da resposta: ninguém aprovaria cada clique.
+        """
         if location == "backend" and executor is None:
             raise ValueError("location='backend' requires an executor")
 
@@ -53,7 +74,17 @@ class Action:
 
         self.executor = executor
         self.location = location
-        self.confirm = confirm
+        self.risk = risk
+        self.address = address
+        self.reads_private = reads_private
+        self.changes = changes
+        self.gives_addresses = gives_addresses
+        self.program = program
+
+    def risk_of(self, parameters: dict[str, Any]) -> Risk:
+        """Com os parâmetros já conferidos por `parse`. ValueError se a ação já souber
+        que não vai funcionar."""
+        return self.risk(parameters) if callable(self.risk) else self.risk
 
     def parse(self, parameters: dict[str, Any]) -> dict[str, Any]:
         """Parâmetros com os tipos do executor; ValueError se não servirem."""

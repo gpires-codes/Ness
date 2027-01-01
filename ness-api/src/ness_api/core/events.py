@@ -1,6 +1,6 @@
 """Eventos emitidos pelo Orchestrator. Voz, UI e scheduler só consomem isto."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 
@@ -18,6 +18,18 @@ class NeedsConfirmation:
     confirmation_id: str
     name: str
     parameters: dict[str, Any]
+    # A conversa tem conteúdo de um arquivo, e o endereço não veio da pessoa.
+    may_leak: bool = False
+    # Da rede da pessoa, e não da internet, sem ela ter escrito.
+    is_local: bool = False
+    # Em quantos arquivos a resposta mexeria, se for este o motivo de perguntar.
+    many_files: int | None = None
+    # Pergunta em qualquer nível, como abrir um arquivo que pode ser um programa.
+    high_risk: bool = False
+    # O programa que a ação controla, e se a permissão vale para ele até o fim da
+    # resposta.
+    program: str | None = None
+    whole_task: bool = False
 
 
 @dataclass
@@ -45,6 +57,10 @@ class ActionFinished:
     ok: bool
     denied: bool = False
     error: str | None = None
+    # O que o modelo ficou sabendo. A conversa guarda para as próximas mensagens.
+    result: str = ""
+    # Os que vieram no resultado, e que as próximas mensagens podem acessar.
+    addresses: list[str] = field(default_factory=list)
 
 
 @dataclass

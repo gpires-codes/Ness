@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 
 import { describeParameters } from "./actions";
 import { actionOutcome } from "./chat";
+import { plainText } from "./markdown";
 import { NESS_SOURCE, type Notice } from "./notices";
 
 /** Uma mensagem enviada e tudo o que veio depois dela. */
@@ -50,7 +51,10 @@ export function runNotice(
         title: t(
           outcome === "done" ? "notice.downloadDone" : "notice.downloadFailed",
         ),
-        text: describeParameters((part.input ?? {}) as Record<string, unknown>),
+        text: describeParameters(
+          (part.input ?? {}) as Record<string, unknown>,
+          t,
+        ),
       });
     }
   }
@@ -70,7 +74,11 @@ export function runNotice(
     };
   }
   if (reply.trim()) {
-    return { ...notice, title: t("notice.reply"), text: beginning(reply) };
+    return {
+      ...notice,
+      title: t("notice.reply"),
+      text: beginning(plainText(reply)),
+    };
   }
   // O modelo pode terminar no download, sem dizer mais nada.
   const last = downloads.at(-1);

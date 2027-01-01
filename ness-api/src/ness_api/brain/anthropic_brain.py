@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from typing import Any
 
 from anthropic import (
     APIError,
@@ -28,6 +29,10 @@ from .prompt import system_prompt
 # Inclui o raciocínio do modelo; um limite baixo cortaria a resposta no meio.
 MAX_TOKENS = 8192
 
+# Quanto o modelo pensa antes de responder, para os que pensam sem ninguém pedir. O
+# que ele pensa é cobrado como resposta.
+EFFORTS = {"claude-haiku-5-5": "low"}
+
 
 def _to_anthropic(messages: list[dict]) -> list[dict]:
     converted: list[dict] = []
@@ -49,7 +54,20 @@ def _to_anthropic(messages: list[dict]) -> list[dict]:
             )
             continue
         results = None
-        if role in ["system", "computer"]:
+        if "actions" in message:
+            # A Anthropic recusa um bloco de texto vazio.
+            text = [{"type": "text", "text": content}] if content.strip() else []
+            calls = [
+                {
+                    "type": "tool_use",
+                    "id": call.id,
+                    "name": call.name,
+                    "input": call.parameters,
+                }
+                for call in message["actions"]
+            ]
+            converted.append({"role": "assistant", "content": [*text, *calls]})
+        elif role in ["system", "computer"]:
             converted.append({"role": "user", "content": f"[SYSTEM]: {content}"})
         else:
             converted.append({"role": role, "content": content})
@@ -60,19 +78,29 @@ class AnthropicBrain(Brain):
     def __init__(self, api_key: str, model: str = "claude-sonnet-5"):
         self.client = AsyncAnthropic(api_key=api_key)
         self.model = model
+        # Uma vez só: ver o mesmo em `openai_brain.py`.
+        self.system = system_prompt()
 
-    async def get_response(self, messages: list[dict]) -> BrainResponse:
-        tools = list_for_anthropic()
-
-        kwargs = {
+    def _request(self, messages: list[dict]) -> dict[str, Any]:
+        request: dict[str, Any] = {
             "model": self.model,
             "max_tokens": MAX_TOKENS,
-            "system": system_prompt(),
+            "system": self.system,
             "messages": _to_anthropic(messages),
         }
+        if tools := list_for_anthropic():
+            request["tools"] = tools
+        if effort := EFFORTS.get(self.model):
+            request["output_config"] = {"effort": effort}
+        if messages[-1].get("role") == "action":
+            # No meio de uma tarefa, a próxima chamada repete tudo isto, e o que já
+            # foi enviado sai por um décimo do preço. Guardar custa 25% a mais, e em
+            # uma resposta sem ações não valeria a pena.
+            request["cache_control"] = {"type": "ephemeral"}
+        return request
 
-        if tools:
-            kwargs["tools"] = tools
+    async def get_response(self, messages: list[dict]) -> BrainResponse:
+        kwargs = self._request(messages)
 
         try:
             resp = await self.client.messages.create(**kwargs)
@@ -109,16 +137,7 @@ class AnthropicBrain(Brain):
     async def stream_response(
         self, messages: list[dict]
     ) -> AsyncIterator[BrainStreamEvent]:
-        tools = list_for_anthropic()
-
-        kwargs = {
-            "model": self.model,
-            "max_tokens": MAX_TOKENS,
-            "system": system_prompt(),
-            "messages": _to_anthropic(messages),
-        }
-        if tools:
-            kwargs["tools"] = tools
+        kwargs = self._request(messages)
 
         try:
             async with self.client.messages.stream(**kwargs) as stream:
@@ -130,6 +149,11 @@ class AnthropicBrain(Brain):
                         yield TextDelta(event.delta.text)
 
                 response = await stream.get_final_message()
+                if response.stop_reason == "refusal":
+                    raise BrainProviderError(
+                        "O modelo recusou este pedido por segurança. Tente escrever "
+                        "de outro jeito ou escolher outro modelo."
+                    )
                 # Em qualquer outra parada, a chamada pode ter vindo pela metade.
                 if response.stop_reason == "tool_use":
                     yield ToolCalls(

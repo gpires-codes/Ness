@@ -1,13 +1,23 @@
 import {
   Bell,
   BrainCircuit,
+  Globe,
   Monitor,
   RectangleEllipsis,
+  ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
 
-import { defineSettings, type SettingsSchema } from "@/core/settings/types";
+import {
+  defineSettings,
+  type SettingsSchema,
+  type Values,
+} from "@/core/settings/types";
 import { NO_SOUND, WINDOWS_SOUND } from "@/core/sounds";
+
+/** No automático, qualquer uma das chaves salvas pode ser a usada. */
+const usesKeyOf = (service: string) => (values: Values) =>
+  values.search === "auto" || values.search === service;
 
 /**
  * ÚNICO arquivo de settings que muda de app pra app.
@@ -47,6 +57,98 @@ export const settingsSchema: SettingsSchema = defineSettings({
       ],
     },
     {
+      id: "autonomy",
+      title: "settings.sections.autonomy",
+      description: "settings.autonomyDescription",
+      icon: ShieldCheck,
+      fields: [
+        {
+          key: "autonomy",
+          type: "select",
+          label: "settings.autonomy.label",
+          description: "settings.autonomy.description",
+          default: "balanced",
+          // Os mesmos valores de `actions/permission.py`, na API.
+          options: [
+            { value: "ask", label: "settings.autonomy.ask" },
+            { value: "balanced", label: "settings.autonomy.balanced" },
+            { value: "autonomous", label: "settings.autonomy.autonomous" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "search",
+      title: "settings.sections.search",
+      description: "settings.searchDescription",
+      icon: Globe,
+      fields: [
+        {
+          key: "search",
+          type: "select",
+          label: "settings.search.label",
+          default: "auto",
+          // Os mesmos valores de `search/factory.py`, na API.
+          options: [
+            {
+              value: "auto",
+              label: "settings.search.auto",
+              description: "settings.search.autoDescription",
+            },
+            {
+              value: "tavily",
+              label: "Tavily",
+              description: "settings.search.tavilyDescription",
+            },
+            {
+              value: "exa",
+              label: "Exa",
+              description: "settings.search.exaDescription",
+            },
+            {
+              value: "brave",
+              label: "Brave",
+              description: "settings.search.braveDescription",
+            },
+            {
+              value: "openai",
+              label: "OpenAI",
+              description: "settings.search.openaiDescription",
+            },
+            {
+              value: "anthropic",
+              label: "Anthropic",
+              description: "settings.search.anthropicDescription",
+            },
+          ],
+        },
+        {
+          key: "tavilykey",
+          type: "secret",
+          provider: "tavily",
+          label: "settings.tavilykey.label",
+          description: "settings.tavilykey.description",
+          visibleIf: usesKeyOf("tavily"),
+        },
+        {
+          key: "exakey",
+          type: "secret",
+          provider: "exa",
+          label: "settings.exakey.label",
+          description: "settings.exakey.description",
+          visibleIf: usesKeyOf("exa"),
+        },
+        {
+          key: "bravekey",
+          type: "secret",
+          provider: "brave",
+          label: "settings.bravekey.label",
+          description: "settings.bravekey.description",
+          visibleIf: usesKeyOf("brave"),
+        },
+      ],
+    },
+    {
       id: "island",
       title: "settings.sections.island",
       description: "settings.islandDescription",
@@ -70,6 +172,15 @@ export const settingsSchema: SettingsSchema = defineSettings({
             { value: "dark", label: "settings.theme.dark" },
             { value: "glass", label: "settings.islandTheme.glass" },
           ],
+          platforms: ["desktop"],
+          visibleIf: (values) => values.islandEnabled === true,
+        },
+        {
+          key: "islandMedia",
+          type: "toggle",
+          label: "settings.islandMedia.label",
+          description: "settings.islandMedia.description",
+          default: true,
           platforms: ["desktop"],
           visibleIf: (values) => values.islandEnabled === true,
         },

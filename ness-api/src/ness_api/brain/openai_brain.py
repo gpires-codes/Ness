@@ -20,23 +20,47 @@ from .base import (
 from .prompt import system_prompt
 
 
+# O Chat Completions só aceita ações no GPT-6 Luna sem raciocínio. Com ele, seria
+# preciso usar a Responses API.
+REASONING_EFFORT = "none"
+
+
 def _to_openai(messages: list[dict]) -> list[dict]:
-    return [
-        {
-            "role": "tool",
-            "tool_call_id": message["id"],
-            "content": message["content"],
-        }
-        if message.get("role") == "action"
-        else message
-        for message in messages
-    ]
+    converted: list[dict] = []
+    for message in messages:
+        if message.get("role") == "action":
+            message = {
+                "role": "tool",
+                "tool_call_id": message["id"],
+                "content": message["content"],
+            }
+        elif "actions" in message:
+            message = {
+                "role": "assistant",
+                "content": message["content"] or None,
+                "tool_calls": [
+                    {
+                        "id": call.id,
+                        "type": "function",
+                        "function": {
+                            "name": call.name,
+                            "arguments": json.dumps(call.parameters),
+                        },
+                    }
+                    for call in message["actions"]
+                ],
+            }
+        converted.append(message)
+    return converted
 
 
 class OpenAIBrain(Brain):
-    def __init__(self, api_key: str, model: str = "gpt-4o-mini"):
+    def __init__(self, api_key: str, model: str = "gpt-6-luna"):
         self.client = AsyncOpenAI(api_key=api_key)
         self.model = model
+        # Uma vez só: a hora mudaria o começo da conversa a cada ação da resposta,
+        # e o provedor cobraria tudo de novo em vez de usar o cache.
+        self.system = system_prompt()
 
     async def get_response(self, messages: list[dict]) -> BrainResponse:
         kwargs = {
@@ -44,7 +68,7 @@ class OpenAIBrain(Brain):
             "messages": [
                 {
                     "role": "system",
-                    "content": system_prompt(),
+                    "content": self.system,
                 },
                 *_to_openai(messages),
             ],
@@ -53,6 +77,7 @@ class OpenAIBrain(Brain):
         if tools := list_for_openai():
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
+            kwargs["reasoning_effort"] = REASONING_EFFORT
 
         try:
             resp = await self.client.chat.completions.create(**kwargs)
@@ -89,7 +114,7 @@ class OpenAIBrain(Brain):
             "messages": [
                 {
                     "role": "system",
-                    "content": system_prompt(),
+                    "content": self.system,
                 },
                 *_to_openai(messages),
             ],
@@ -98,6 +123,7 @@ class OpenAIBrain(Brain):
         if tools := list_for_openai():
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
+            kwargs["reasoning_effort"] = REASONING_EFFORT
         text = ""
         tool_calls: dict[int, dict[str, str]] = {}
 

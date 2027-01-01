@@ -1,11 +1,11 @@
 import { ChatInput } from "./ChatInput";
 import { ConfirmationPrompt } from "./ConfirmationPrompt";
-import { RunningActionPanel } from "./RunningActionPanel";
+import { ControlNotice } from "./ControlNotice";
 import { SelectModelButton } from "./SelectModelButton";
 
 export {
   ChatInput,
   ConfirmationPrompt,
-  RunningActionPanel,
+  ControlNotice,
   SelectModelButton,
 };

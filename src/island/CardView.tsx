@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlarmClock,
+  Pause,
+  Play,
   ShieldQuestionMark,
+  SkipBack,
+  SkipForward,
   Timer,
   TriangleAlert,
 } from "lucide-react";
@@ -11,7 +15,16 @@ import { Button } from "@/components/ui/button";
 import type { Card } from "@/core/island";
 import { cn } from "@/lib/utils";
 
+import { ChatExchange } from "./ChatExchange";
 import { formatCountdown } from "./countdown";
+import { MediaBars, MediaCover, MediaDetails } from "./MediaView";
+
+const BUTTON_ICONS = {
+  previous: SkipBack,
+  play: Play,
+  pause: Pause,
+  next: SkipForward,
+};
 
 function CardIcon({ card }: { card: Card }) {
   if (card.icon === "error") {
@@ -90,6 +103,22 @@ export function CardHeader({
   expanded: boolean;
   onClick: () => void;
 }) {
+  if (card.media && !expanded) {
+    return (
+      <button
+        type="button"
+        aria-expanded={false}
+        className="flex h-8 w-full items-center gap-2 pr-2.5 pl-1.5 outline-none"
+        onClick={onClick}
+      >
+        <MediaCover media={card.media} className="size-5 rounded-sm" />
+        <span className="min-w-0 flex-1 truncate text-left text-xs">
+          {card.summary}
+        </span>
+        <MediaBars isPlaying={card.media.isPlaying} />
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -97,12 +126,16 @@ export function CardHeader({
       className="relative flex h-8 w-full items-center justify-center gap-2 px-3 outline-none"
       onClick={onClick}
     >
-      <CardIcon card={card} />
+      {card.media ? (
+        <MediaBars isPlaying={card.media.isPlaying} />
+      ) : (
+        <CardIcon card={card} />
+      )}
       {/*
-        O limite deixa espaço para cinco pontinhos. Uma margem no botão também
+        O limite deixa espaço para seis pontinhos. Uma margem no botão também
         valeria no início da animação, cortando e empurrando o título.
       */}
-      <span className="max-w-51 truncate tabular-nums">
+      <span className="max-w-43 truncate tabular-nums">
         {card.until !== undefined && (
           <>
             <Countdown until={card.until} />
@@ -124,6 +157,11 @@ const DOT_COLORS: Record<Card["icon"], string> = {
   alarm: "bg-amber-500",
   download: "bg-emerald-500",
   website: "bg-emerald-500",
+  file: "bg-emerald-500",
+  app: "bg-emerald-500",
+  window: "bg-emerald-500",
+  sound: "bg-emerald-500",
+  control: "bg-emerald-500",
 };
 
 /** Troca de cartão. O que chegou durante a leitura pulsa até ser visto. */
@@ -165,6 +203,22 @@ export function CardDots({
   );
 }
 
+/**
+ * Alturas da ilha aberta; a maior é a da janela, em `island.rs`. Poucas, para
+ * ela não se mexer a cada linha que chega.
+ */
+const HEIGHTS = [150, 205, 260];
+/** A barra, os botões e as margens. */
+const AROUND_TEXT = 80;
+
+/** A menor em que o texto cabe; se não couber em nenhuma, ele rola. */
+function heightFor(textHeight: number): number {
+  return (
+    HEIGHTS.find((height) => textHeight <= height - AROUND_TEXT) ??
+    HEIGHTS[HEIGHTS.length - 1]
+  );
+}
+
 /** Tempo em que um clique ainda era para o cartão anterior. */
 const CLICK_DELAY = 500;
 
@@ -173,19 +227,34 @@ export function CardBody({
   card,
   expanded,
   onAction,
+  onHeight,
   children,
 }: {
   card: Card;
   expanded: boolean;
   onAction: (id: string) => void;
+  /** A altura da ilha aberta para o conteúdo caber. */
+  onHeight: (height: number) => void;
   children?: ReactNode;
 }) {
   const textRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const changedAt = useRef(0);
 
   useEffect(() => {
     changedAt.current = performance.now();
   }, [card.id]);
+
+  // Também muda sozinho, enquanto a resposta chega.
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!content) return;
+    const observer = new ResizeObserver(() =>
+      onHeight(heightFor(content.offsetHeight)),
+    );
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [onHeight]);
 
   // Ao abrir ou mudar de assunto, a leitura começa do início; em `col-reverse`, o topo é negativo.
   useEffect(() => {
@@ -196,33 +265,49 @@ export function CardBody({
   return (
     <div
       inert={!expanded}
-      className="island-content flex flex-col justify-between px-3 pb-3"
+      className="island-content flex flex-col justify-between gap-2 px-3 pb-3"
     >
-      {/*
-        Quatro linhas inteiras. `col-reverse` acompanha o fim do texto, a não
-        ser que se role para cima.
-      */}
-      <div ref={textRef} className="app-scrollbar flex h-16 flex-col-reverse">
-        <p className="mb-auto text-xs leading-4 break-words whitespace-pre-wrap select-text">
-          {card.text}
-        </p>
+      {/* `col-reverse` acompanha o fim do texto, a não ser que se role para cima. */}
+      <div
+        ref={textRef}
+        className="app-scrollbar flex min-h-0 island-scroll flex-1 scroll-fade scroll-fade-4 flex-col-reverse"
+      >
+        <div ref={contentRef} className="mb-auto w-full min-w-0">
+          {card.media ? (
+            <MediaDetails media={card.media} />
+          ) : card.chat ? (
+            <ChatExchange chat={card.chat} />
+          ) : (
+            <p className="text-[13px] leading-[18px] break-words whitespace-pre-wrap select-text">
+              {card.text}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="flex items-center justify-end gap-2">
         {children}
-        {card.actions.map((action) => (
-          <Button
-            key={action.id}
-            size="sm"
-            variant={action.primary ? "default" : "outline"}
-            onClick={() => {
-              if (performance.now() - changedAt.current < CLICK_DELAY) return;
-              onAction(action.id);
-            }}
-          >
-            {action.label}
-          </Button>
-        ))}
+        {card.actions.map((action) => {
+          const Icon = action.icon && BUTTON_ICONS[action.icon];
+          return (
+            <Button
+              key={action.id}
+              size={Icon ? "icon-sm" : "sm"}
+              variant={
+                action.primary ? "default" : Icon ? "ghost" : "outline"
+              }
+              disabled={action.disabled}
+              aria-label={Icon && action.label}
+              title={Icon && action.label}
+              onClick={() => {
+                if (performance.now() - changedAt.current < CLICK_DELAY) return;
+                onAction(action.id);
+              }}
+            >
+              {Icon ? <Icon className="fill-current" /> : action.label}
+            </Button>
+          );
+        })}
       </div>
     </div>
   );

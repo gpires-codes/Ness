@@ -313,7 +313,7 @@ def test_lists_and_cancels(store):
 
 def test_reminder_actions_do_not_ask_for_permission():
     for name in ("create_reminder", "list_reminders", "cancel_reminder"):
-        assert ACTIONS[name].confirm == "auto"
+        assert ACTIONS[name].risk == "none"
 
 
 def test_accepts_a_delay_sent_as_text():

@@ -41,6 +41,16 @@ def test_save_key_stores_secret_and_returns_no_key(monkeypatch):
     assert "sk-test-secret" not in repr(result)
 
 
+def test_the_search_key_does_not_load_a_model(monkeypatch):
+    stored = []
+    monkeypatch.setattr(keys, "save_api_key", lambda *key: stored.append(key))
+    monkeypatch.setattr(keys, "preload_brain", lambda _provider: pytest.fail())
+
+    keys.set_key(keys.ApiKeySchema(provider="tavily", api_key="tvly-1234"))
+
+    assert stored == [("tavily", "tvly-1234")]
+
+
 def test_key_status_returns_only_last_four_characters(monkeypatch):
     monkeypatch.setattr(keys, "get_api_key", lambda _provider: "sk-test-secret")
 

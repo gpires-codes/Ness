@@ -6,7 +6,7 @@ import type { SecretProvider } from "./settings/types";
 export type ApiKeyProvider = SecretProvider;
 
 const keyStatusSchema = z.object({
-  provider: z.enum(["openai", "anthropic"]),
+  provider: z.enum(["openai", "anthropic", "tavily", "exa", "brave"]),
   is_configured: z.boolean(),
   last_four: z.string().nullable(),
 });

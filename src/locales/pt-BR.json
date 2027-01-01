@@ -1,5 +1,7 @@
 {
-  "nav": { "settings": "Configurações" },
+  "nav": {
+    "settings": "Configurações"
+  },
   "chat": {
     "empty": "Envie uma mensagem para começar.",
     "model": "Modelo",
@@ -19,7 +21,20 @@
       "failed": "{{action}}: falhou.",
       "unavailable": "{{action}}: ainda não disponível."
     },
-    "unknownError": "Não foi possível enviar a mensagem."
+    "copyCode": "Copiar código",
+    "copied": "Copiado",
+    "writing": "Escrevendo…",
+    "steps": "{{total}} ações",
+    "stepsFailed": "{{total}} com falha",
+    "stepsDenied": "{{total}} sem permissão",
+    "status": {
+      "done": "feito",
+      "denied": "não autorizado",
+      "failed": "falhou",
+      "unavailable": "ainda não disponível"
+    },
+    "unknownError": "Não foi possível enviar a mensagem.",
+    "moveMouse": "Mexa no mouse para interromper."
   },
   "conversations": {
     "title": "Conversas",
@@ -35,14 +50,142 @@
   "confirmation": {
     "title": "{{action}}?",
     "allow": "Permitir",
-    "deny": "Negar"
+    "deny": "Negar",
+    "isLocal": "Este endereço é da sua rede ou do seu computador, e não da internet.",
+    "manyFiles": "São muitos arquivos: {{total}} nesta resposta.",
+    "mayLeak": "Confira o endereço: a Ness leu um arquivo, um site ou as suas janelas nesta conversa, e ele pode levar esse conteúdo.",
+    "mayRunProgram": "Este arquivo pode executar um programa. Só permita se você confia nele.",
+    "useProgram": "Usar {{program}}?",
+    "wholeTask": "A Ness vai clicar e escrever em {{program}} até terminar este pedido. Para interromper, mexa no mouse.\n\nPrimeiro passo:",
+    "isFinal": "Este passo, em {{program}}, pode enviar, comprar, apagar ou instalar algo, e talvez não dê para desfazer."
   },
   "actions": {
     "open_website": "Abrir site",
     "download_file": "Baixar arquivo",
+    "search_web": "Pesquisar na internet",
+    "read_website": "Ler site",
+    "find_files": "Procurar arquivos",
+    "list_folder": "Ver pasta",
+    "read_file": "Ler arquivo",
+    "create_folder": "Criar pasta",
+    "move_files": "Mover arquivos",
+    "rename_file": "Renomear",
+    "move_to_recycle_bin": "Mandar para a Lixeira",
+    "undo_file_changes": "Desfazer mudança em arquivos",
+    "open_app": "Abrir programa",
+    "open_file": "Abrir arquivo",
+    "list_windows": "Ver janelas abertas",
+    "change_window": "Mudar janela",
+    "change_window_focus": "Mostrar janela",
+    "change_window_minimize": "Minimizar janela",
+    "change_window_maximize": "Maximizar janela",
+    "change_window_restore": "Restaurar janela",
+    "change_window_close": "Fechar janela",
+    "change_window_minimize_every": "Minimizar janelas",
+    "change_window_maximize_every": "Maximizar janelas",
+    "change_window_restore_every": "Restaurar janelas",
+    "change_window_close_every": "Fechar janelas",
+    "change_volume": "Volume do computador",
+    "control_music": "Controlar música",
+    "control_music_play": "Continuar música",
+    "control_music_pause": "Pausar música",
+    "control_music_next": "Próxima música",
+    "control_music_previous": "Música anterior",
+    "control_music_status": "Ver o que está tocando",
+    "see_window": "Ler janela",
+    "click_item": "Clicar",
+    "type_text": "Escrever",
+    "press_key": "Apertar tecla",
+    "scroll_window": "Rolar janela",
+    "control_screen": "A Ness está no controle",
     "create_reminder": "Criar lembrete",
     "list_reminders": "Ver lembretes",
     "cancel_reminder": "Cancelar lembrete"
+  },
+  "doing": {
+    "open_website": "Abrindo o site",
+    "download_file": "Baixando o arquivo",
+    "search_web": "Pesquisando na internet",
+    "read_website": "Lendo o site",
+    "find_files": "Procurando arquivos",
+    "list_folder": "Vendo a pasta",
+    "read_file": "Lendo o arquivo",
+    "create_folder": "Criando a pasta",
+    "move_files": "Movendo os arquivos",
+    "rename_file": "Renomeando",
+    "move_to_recycle_bin": "Mandando para a Lixeira",
+    "undo_file_changes": "Desfazendo a mudança em arquivos",
+    "open_app": "Abrindo o programa",
+    "open_file": "Abrindo o arquivo",
+    "list_windows": "Vendo as janelas abertas",
+    "change_window": "Mudando a janela",
+    "change_window_focus": "Mostrando a janela",
+    "change_window_minimize": "Minimizando a janela",
+    "change_window_maximize": "Maximizando a janela",
+    "change_window_restore": "Restaurando a janela",
+    "change_window_close": "Fechando a janela",
+    "change_window_minimize_every": "Minimizando as janelas",
+    "change_window_maximize_every": "Maximizando as janelas",
+    "change_window_restore_every": "Restaurando as janelas",
+    "change_window_close_every": "Fechando as janelas",
+    "change_volume": "Mudando o volume",
+    "control_music": "Controlando a música",
+    "control_music_play": "Continuando a música",
+    "control_music_pause": "Pausando a música",
+    "control_music_next": "Indo para a próxima música",
+    "control_music_previous": "Voltando à música anterior",
+    "control_music_status": "Vendo o que está tocando",
+    "see_window": "Lendo a janela",
+    "click_item": "Clicando",
+    "type_text": "Digitando",
+    "press_key": "Apertando a tecla",
+    "scroll_window": "Rolando a janela",
+    "create_reminder": "Criando o lembrete",
+    "list_reminders": "Vendo os lembretes",
+    "cancel_reminder": "Cancelando o lembrete"
+  },
+  "parameters": {
+    "andMore": "{{first}} e mais {{total}}",
+    "true": "sim",
+    "false": "não",
+    "path": "Arquivo",
+    "paths": "Arquivos",
+    "folder": "Pasta",
+    "new_name": "Novo nome",
+    "replace": "Substituir se já existir",
+    "changes": "Mudanças",
+    "words": "Palavras",
+    "query": "Pesquisa",
+    "url": "Endereço",
+    "start": "A partir do caractere",
+    "name": "Nome",
+    "command": "O que fazer",
+    "program": "Programa",
+    "title": "Título",
+    "every": "Todas",
+    "level": "Volume",
+    "change": "Mudança",
+    "muted": "Mudo",
+    "text": "Texto",
+    "add": "Manter o que já está escrito",
+    "enter": "Apertar Enter no fim",
+    "double": "Clique duplo",
+    "key": "Tecla",
+    "direction": "Direção"
+  },
+  "commands": {
+    "focus": "mostrar",
+    "minimize": "minimizar",
+    "maximize": "maximizar",
+    "restore": "restaurar",
+    "close": "fechar",
+    "play": "continuar",
+    "pause": "pausar",
+    "next": "próxima",
+    "previous": "anterior",
+    "status": "ver o que está tocando",
+    "down": "para baixo",
+    "up": "para cima"
   },
   "reminder": {
     "title": "Lembrete ({{when, datetime}})",
@@ -57,6 +200,12 @@
     "downloadFailed": "O download falhou",
     "reply": "A Ness respondeu",
     "replyFailed": "A resposta falhou"
+  },
+  "media": {
+    "previous": "Voltar",
+    "play": "Continuar",
+    "pause": "Pausar",
+    "next": "Avançar"
   },
   "island": {
     "thinking": "Pensando…",
@@ -78,13 +227,50 @@
     "choose": "Escolher",
     "sections": {
       "general": "Geral",
+      "autonomy": "Autonomia",
+      "search": "Pesquisa na internet",
       "island": "Ilha",
       "notifications": "Notificações",
       "system": "Sistema",
       "brain": "Provedores de IA"
     },
-    "openaikey": { "label": "Chave da API da OpenAI" },
-    "anthropickey": { "label": "Chave da API da Anthropic" },
+    "autonomyDescription": "Perguntar sempre: a Ness pede permissão antes de qualquer ação fora dela, como abrir um site ou baixar um arquivo.\nEquilibrado: ela faz o que é simples ou fácil de desfazer e pergunta no resto. Para clicar e escrever em outros programas, pergunta uma vez por pedido.\nAutônomo: ela só pergunta quando não dá para desfazer.\nO que a Ness lê, como um arquivo ou a janela de um programa, é enviado ao provedor do modelo escolhido.",
+    "autonomy": {
+      "label": "Quando pedir permissão",
+      "description": "Vale a partir da próxima mensagem.",
+      "ask": "Perguntar sempre",
+      "balanced": "Equilibrado",
+      "autonomous": "Autônomo"
+    },
+    "searchDescription": "Onde a Ness procura quando você pergunta algo que está na internet.",
+    "search": {
+      "label": "Serviço de pesquisa",
+      "auto": "Automático",
+      "autoDescription": "Usa a primeira chave salva abaixo, nesta ordem. Sem nenhuma, usa a sua chave de IA, por cerca de US$ 0,01 por pesquisa.",
+      "tavilyDescription": "Grátis até 1.000 pesquisas por mês. Precisa de uma conta, sem cartão.",
+      "exaDescription": "Grátis até 2.500 pesquisas por mês. Precisa de uma conta e pode pedir um cartão para confirmar.",
+      "braveDescription": "Grátis até cerca de 1.000 pesquisas por mês. Precisa de uma conta com cartão.",
+      "openaiDescription": "Custa cerca de US$ 0,01 por pesquisa, na sua chave da OpenAI.",
+      "anthropicDescription": "Custa cerca de US$ 0,01 por pesquisa, na sua chave da Anthropic."
+    },
+    "tavilykey": {
+      "label": "Chave do Tavily",
+      "description": "Crie a sua em tavily.com."
+    },
+    "exakey": {
+      "label": "Chave do Exa",
+      "description": "Crie a sua em exa.ai."
+    },
+    "bravekey": {
+      "label": "Chave do Brave",
+      "description": "Crie a sua em brave.com/search/api."
+    },
+    "openaikey": {
+      "label": "Chave da API da OpenAI"
+    },
+    "anthropickey": {
+      "label": "Chave da API da Anthropic"
+    },
     "secret": {
       "description": "As chaves ficam no cofre de credenciais do sistema e não são exibidas após salvar.",
       "placeholder": "Cole a chave da API",
@@ -109,7 +295,9 @@
       "label": "Som do lembrete",
       "description": "Um arquivo comprido toca por até 30 segundos."
     },
-    "reminderNotification": { "label": "Notificação do Windows para lembretes" },
+    "reminderNotification": {
+      "label": "Notificação do Windows para lembretes"
+    },
     "permissionSound": {
       "label": "Som do pedido de permissão",
       "description": "Um arquivo comprido toca por até 5 segundos."
@@ -121,7 +309,9 @@
       "label": "Som da resposta pronta",
       "description": "Quando uma resposta ou um download termina ou falha."
     },
-    "replyNotification": { "label": "Notificação do Windows para respostas" },
+    "replyNotification": {
+      "label": "Notificação do Windows para respostas"
+    },
     "sound": {
       "windows": "Padrão do Windows",
       "alarm": "Alarme {{number}}",
@@ -133,14 +323,31 @@
     },
     "notificationsDescription": "Os lembretes avisam sempre; o resto, só quando você não está no chat nem com a ilha aberta. Os sons tocam também quando há algo em tela cheia.",
     "islandDescription": "Janela pequena no topo da tela que mostra a conversa e recebe mensagens.",
-    "islandEnabled": { "label": "Mostrar a ilha" },
-    "islandTheme": { "app": "Igual ao app", "glass": "Vidro" },
-    "language": { "label": "Idioma", "system": "Seguir o sistema" },
-    "autostart": { "label": "Abrir ao iniciar o sistema" },
+    "islandEnabled": {
+      "label": "Mostrar a ilha"
+    },
+    "islandMedia": {
+      "label": "Mostrar o que está tocando",
+      "description": "A capa, o título e os botões da música ou do vídeo aberto em outro programa. A Ness não envia isso a ninguém, a não ser que você pergunte."
+    },
+    "islandTheme": {
+      "app": "Igual ao app",
+      "glass": "Vidro"
+    },
+    "language": {
+      "label": "Idioma",
+      "system": "Seguir o sistema"
+    },
+    "autostart": {
+      "label": "Abrir ao iniciar o sistema"
+    },
     "minimizeToTray": {
       "label": "Minimizar para a bandeja",
       "description": "Fechar a janela mantém o app rodando."
     }
   },
-  "tray": { "show": "Abrir", "quit": "Sair" }
+  "tray": {
+    "show": "Abrir",
+    "quit": "Sair"
+  }
 }

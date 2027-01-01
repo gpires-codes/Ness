@@ -36,7 +36,7 @@ def _get_required_key(provider: str) -> str:
 _loading = threading.Lock()
 
 
-def _load_brain(provider: str) -> type[Brain]:
+def load_brain(provider: str) -> type[Brain]:
     """As bibliotecas dos provedores levam segundos para carregar. No topo do
     arquivo, a API só abriria depois das duas."""
     with _loading:
@@ -52,12 +52,12 @@ def _load_brain(provider: str) -> type[Brain]:
 def _create(provider: str, model: str) -> Brain:
     # A chave primeiro: sem ela, não há por que esperar a biblioteca.
     api_key = _get_required_key(provider)
-    return _load_brain(provider)(api_key=api_key, model=model)
+    return load_brain(provider)(api_key=api_key, model=model)
 
 
 def preload_brain(provider: str) -> None:
     """Carrega em segundo plano, para a primeira mensagem não esperar."""
-    threading.Thread(target=_load_brain, args=(provider,), daemon=True).start()
+    threading.Thread(target=load_brain, args=(provider,), daemon=True).start()
 
 
 def preload_configured_brains() -> None:
@@ -67,7 +67,7 @@ def preload_configured_brains() -> None:
         for provider in dict.fromkeys(m.provider for m in MODEL_REGISTRY.values()):
             try:
                 if get_api_key(provider):
-                    _load_brain(provider)
+                    load_brain(provider)
             except Exception:
                 # A primeira mensagem tenta de novo e mostra o erro.
                 logger.exception("Could not preload the provider %s", provider)
@@ -76,19 +76,12 @@ def preload_configured_brains() -> None:
 
 
 MODEL_REGISTRY: dict[str, ModelDefinition] = {
-    "openai:gpt-4o-mini": ModelDefinition(
-        id="openai:gpt-4o-mini",
-        label="OpenAI · GPT-4o mini",
+    "openai:gpt-6-luna": ModelDefinition(
+        id="openai:gpt-6-luna",
+        label="OpenAI · GPT-6 Luna",
         provider="openai",
         capabilities=("chat",),
-        brain_factory=lambda: _create("openai", "gpt-4o-mini"),
-    ),
-    "openai:gpt-4o": ModelDefinition(
-        id="openai:gpt-4o",
-        label="OpenAI · GPT-4o",
-        provider="openai",
-        capabilities=("chat",),
-        brain_factory=lambda: _create("openai", "gpt-4o"),
+        brain_factory=lambda: _create("openai", "gpt-6-luna"),
     ),
     "anthropic:claude-sonnet-5": ModelDefinition(
         id="anthropic:claude-sonnet-5",
@@ -97,12 +90,12 @@ MODEL_REGISTRY: dict[str, ModelDefinition] = {
         capabilities=("chat",),
         brain_factory=lambda: _create("anthropic", "claude-sonnet-5"),
     ),
-    "anthropic:claude-haiku-4-5": ModelDefinition(
-        id="anthropic:claude-haiku-4-5",
-        label="Anthropic · Claude Haiku 4.5",
+    "anthropic:claude-haiku-5-5": ModelDefinition(
+        id="anthropic:claude-haiku-5-5",
+        label="Anthropic · Claude Haiku 5.5",
         provider="anthropic",
         capabilities=("chat",),
-        brain_factory=lambda: _create("anthropic", "claude-haiku-4-5-20251001"),
+        brain_factory=lambda: _create("anthropic", "claude-haiku-5-5"),
     ),
 }
 

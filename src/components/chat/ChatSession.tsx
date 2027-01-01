@@ -15,7 +15,6 @@ import { useChat } from "@tanstack/ai-react";
 
 import { API_BASE_URL } from "@/core/api";
 import {
-  actionOutcome,
   answerConfirmation,
   CONFIRMATION_EVENT,
   createChatConnection,
@@ -26,8 +25,9 @@ import {
   type ChatTurn,
 } from "@/core/chat";
 import {
-  actionLabel,
   confirmationSchema,
+  CONTROLLING,
+  isControlling,
   runningActionSchema,
   type Confirmation,
   type RunningAction,
@@ -38,12 +38,13 @@ import {
   deleteConversation,
   listConversations,
   readConversation,
-  wasInterrupted,
   type ConversationSummary,
 } from "@/core/conversations";
 import i18n from "@/core/i18n";
 import { openKV, type KV } from "@/core/platform";
+import { useSetting } from "@/core/settings/SettingsProvider";
 import type { Run } from "@/core/runNotice";
+import { chatStatus, toChatTurn, type ChatStatus } from "@/core/turns";
 
 const chatConnection = createChatConnection(`${API_BASE_URL}chat`, () =>
   i18n.t("chat.unknownError"),
@@ -81,8 +82,12 @@ interface ChatSession {
   confirmation: Confirmation | null;
   confirm: (id: string, approved: boolean) => Promise<void>;
   runningAction: RunningAction | null;
+  /** O que a Ness está fazendo agora, ou null se não está respondendo. */
+  status: ChatStatus | null;
   /** A última resposta pedida desde que a conversa abriu, se não foi parada. */
   run: Run | null;
+  /** Falso enquanto a mensagem ainda não saiu: não há o que parar. */
+  canStop: boolean;
   /** Interrompe a resposta e a ação em andamento. */
   stop: () => void;
   models: ChatModel[];
@@ -113,11 +118,11 @@ function emptyConversation(anonymous = false): Conversation {
 /** Fica acima das rotas para a conversa sobreviver à navegação. */
 export function ChatSessionProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const autonomy = useSetting<string>("autonomy");
+  const search = useSetting<string>("search");
   const [conversation, setConversation] = useState(() => emptyConversation());
   const [isOpening, setIsOpening] = useState(true);
-  const [conversations, setConversations] = useState<ConversationSummary[]>(
-    [],
-  );
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   /** Ao abrir ou apagar; some na próxima ação. */
   const [listError, setListError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -157,6 +162,8 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
   const [runningAction, setRunningAction] = useState<RunningAction | null>(
     null,
   );
+  /** Usou outro programa nesta resposta, e ainda pode dar mais um passo. */
+  const [controlling, setControlling] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const preferencesRef = useRef<KV | null>(null);
   const modelsRequestRef = useRef<Promise<string> | null>(null);
@@ -174,18 +181,23 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
         else console.error("Invalid confirmation event", result.error);
       } else if (type === RUNNING_ACTION_EVENT) {
         const result = runningActionSchema.safeParse(data);
-        if (result.success) setRunningAction(result.data);
-        else console.error("Invalid action event", result.error);
+        if (result.success) {
+          setRunningAction(result.data);
+          if (isControlling(result.data)) setControlling(true);
+        } else console.error("Invalid action event", result.error);
       }
     },
     onChunk: (chunk) => {
       if (chunk.type === "TOOL_CALL_RESULT") setRunningAction(null);
+      // Começou a responder: os passos acabaram, ou voltam com o próximo.
+      if (chunk.type === "TEXT_MESSAGE_START") setControlling(false);
     },
   });
   const isLoading = chat.isLoading || outgoing !== null;
   // Os dois só existem enquanto a resposta que os criou está aberta.
   const pendingConfirmation = chat.isLoading ? confirmation : null;
-  const currentAction = chat.isLoading ? runningAction : null;
+  const nextStep = controlling && !pendingConfirmation ? CONTROLLING : null;
+  const currentAction = chat.isLoading ? (runningAction ?? nextStep) : null;
 
   /**
    * Carrega uma vez só e devolve o modelo escolhido, ou "" se falhar; nesse
@@ -266,30 +278,7 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
 
   const chatTurns = useMemo<ChatTurn[]>(
     () =>
-      chat.messages.flatMap((message) => {
-        if (message.role !== "user" && message.role !== "assistant") return [];
-        return [
-          {
-            id: message.id,
-            role: message.role,
-            interrupted: wasInterrupted(message),
-            content: message.parts
-              .map((part) => {
-                if (part.type === "text") return part.content;
-                if (part.type === "tool-call") {
-                  const outcome = actionOutcome(part.output);
-                  if (!outcome) return "";
-                  return t(`chat.action.${outcome}`, {
-                    action: actionLabel(part.name, t),
-                  });
-                }
-                return "";
-              })
-              .filter(Boolean)
-              .join("\n\n"),
-          },
-        ];
-      }),
+      chat.messages.flatMap((message) => toChatTurn(message, t) ?? []),
     [chat.messages, t],
   );
   // Aparece na hora, mesmo que a última conversa ainda esteja abrindo.
@@ -297,7 +286,15 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     () =>
       outgoing === null
         ? chatTurns
-        : [...chatTurns, { id: "outgoing", role: "user", content: outgoing }],
+        : [
+            ...chatTurns,
+            {
+              id: "outgoing",
+              role: "user",
+              content: outgoing,
+              blocks: [{ type: "text", text: outgoing }],
+            },
+          ],
     [chatTurns, outgoing],
   );
 
@@ -318,12 +315,20 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     }
     setConfirmation(null);
     setRunningAction(null);
+    setControlling(false);
     setListError(null);
     changedRef.current = true;
     const current = { start: chat.messages.length, isOver: false };
     setSent(current);
     try {
-      await chat.sendMessage(content, { body: { model: selectedModel } });
+      await chat.sendMessage(content, {
+        body: {
+          model: selectedModel,
+          autonomy,
+          search,
+          anonymous: conversation.anonymous,
+        },
+      });
     } finally {
       // Se foi parada ou a conversa é outra, não há mais o que avisar.
       setSent((latest) =>
@@ -447,6 +452,13 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
         confirmation: pendingConfirmation,
         confirm,
         runningAction: currentAction,
+        status: chatStatus({
+          messages,
+          isLoading,
+          confirmation: pendingConfirmation,
+          runningAction: currentAction,
+        }),
+        canStop: chat.isLoading,
         run,
         stop,
         models,

@@ -9,7 +9,7 @@ from ness_api.core.credentials import delete_api_key, get_api_key, save_api_key
 
 router = APIRouter(prefix="/keys", tags=["API Keys"])
 
-Provider = Literal["openai", "anthropic"]
+Provider = Literal["openai", "anthropic", "tavily", "exa", "brave"]
 
 
 def _last_four(api_key: str) -> str | None:
@@ -39,7 +39,8 @@ def set_key(payload: ApiKeySchema):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="System credential vault is unavailable",
         ) from error
-    preload_brain(payload.provider)
+    if payload.provider in ("openai", "anthropic"):  # os outros só pesquisam
+        preload_brain(payload.provider)
 
     return {
         "provider": payload.provider,

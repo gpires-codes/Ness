@@ -1,10 +1,17 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from ness_api.actions.network import is_local_address
+from ness_api.actions.permission import (
+    Autonomy,
+    find_addresses,
+    is_known_address,
+    needs_permission,
+)
 from ness_api.actions.progress import progress_listener
 from ness_api.actions.registry import ACTIONS, Action
 from ness_api.brain.base import (
@@ -29,6 +36,12 @@ from .events import (
 from .exceptions import BrainException
 
 logger = logging.getLogger(__name__)
+
+# Chamadas ao modelo em uma resposta. Só existe para uma tarefa que nunca acaba não
+# gastar sem limite.
+MAX_STEPS = 25
+# Mexer em mais arquivos que isso em uma resposta pede permissão no Equilibrado.
+MANY_CHANGES = 10
 
 
 class BrainLike(Protocol):
@@ -69,15 +82,31 @@ class Orchestrator:
         brain: BrainLike,
         actions: dict[str, Action] | None = None,
         confirmations: Confirmations | None = None,
-        max_steps: int = 6,
+        max_steps: int = MAX_STEPS,
+        autonomy: Autonomy = "ask",
+        has_private: bool = False,
+        addresses: Iterable[str] = (),
     ) -> None:
+        """`has_private`: a conversa já tem conteúdo de um arquivo ou de um site.
+        `addresses`: os que vieram de resultados anteriores."""
         self.brain = brain
         self.actions = actions if actions is not None else ACTIONS
         self.confirmations = confirmations
         self.max_steps = max_steps
+        self.autonomy = autonomy
+        self.has_private = has_private
+        self.addresses = set(addresses)
+        # Arquivos em que a resposta já mexeu desde a última permissão. Sem somar, um
+        # por vez passaria do limite sem perguntar.
+        self._changes = 0
+        # Programas que a pessoa deixou controlar nesta resposta.
+        self._programs: set[str] = set()
 
     async def handle(self, messages: list[dict[str, Any]]) -> AsyncIterator[CoreEvent]:
         history = list(messages)
+        user_text = "\n".join(
+            str(message["content"]) for message in messages if message["role"] == "user"
+        )
 
         for _ in range(self.max_steps):
             request: ToolCalls | None = None
@@ -104,7 +133,7 @@ class Orchestrator:
             needs_reply = False
             for call in request.actions:
                 outcome = _Outcome()
-                async for event in self._run_action(call, outcome):
+                async for event in self._run_action(call, outcome, user_text):
                     yield event
                 history.append(action_result(call, outcome.content, outcome.ok))
                 needs_reply = needs_reply or outcome.needs_reply
@@ -112,13 +141,24 @@ class Orchestrator:
             if not needs_reply:
                 return
 
-        yield Failed("A Ness passou do limite de ações seguidas.", "step_limit")
+        yield Failed(
+            "A Ness parou porque fez muitas ações seguidas. Se quiser, peça para ela "
+            "continuar.",
+            "step_limit",
+        )
 
     async def _run_action(
-        self, call: ActionCall, outcome: _Outcome
+        self, call: ActionCall, outcome: _Outcome, user_text: str
     ) -> AsyncIterator[CoreEvent]:
         def finished(ok: bool, **details: Any) -> ActionFinished:
-            return ActionFinished(call.id, call.name, call.parameters, ok, **details)
+            return ActionFinished(
+                call.id,
+                call.name,
+                call.parameters,
+                ok,
+                result=outcome.content,
+                **details,
+            )
 
         def reply(content: str, ok: bool) -> None:
             outcome.content, outcome.ok, outcome.needs_reply = content, ok, True
@@ -134,7 +174,8 @@ class Orchestrator:
             yield FrontendAction(call.id, call.name, call.parameters)
             return
 
-        if action.confirm == "never":
+        # Um risco que depende dos parâmetros nunca é "blocked": a ação os recusa.
+        if action.risk == "blocked":
             reply("This action is blocked and cannot be executed.", ok=False)
             yield finished(ok=False, denied=True)
             return
@@ -142,25 +183,60 @@ class Orchestrator:
         # Antes da permissão: ninguém precisa aprovar um pedido que não funciona.
         try:
             parameters = action.parse(call.parameters)
+            risk = action.risk_of(parameters)
         except ValueError as error:
             reply(str(error), ok=False)
             yield finished(ok=False, error=str(error))
             return
 
-        if action.confirm == "ask":
+        may_leak = is_local = False
+        if action.address is not None:
+            url = str(parameters[action.address])
+            if not is_known_address(url, user_text):
+                # Um site também pode ter um link para o roteador.
+                is_local = is_local_address(url)
+                may_leak = self.has_private and url.rstrip("/") not in self.addresses
+        program = action.program(parameters) if action.program else None
+        changes = action.changes(parameters) if action.changes else 0
+        many_files = None
+        if risk == "low" and changes and self._changes + changes > MANY_CHANGES:
+            if not needs_permission(risk, self.autonomy):
+                many_files = self._changes + changes
+            risk = "medium"
+        whole_task = (
+            program is not None and risk == "medium" and self.autonomy == "balanced"
+        )
+        asks = needs_permission(risk, self.autonomy) and not (
+            whole_task and program in self._programs
+        )
+        if may_leak or is_local or asks:
             approved = False
             if self.confirmations is not None:
                 with self.confirmations.request() as (confirmation_id, answer):
                     yield NeedsConfirmation(
-                        confirmation_id, call.name, call.parameters
+                        confirmation_id,
+                        call.name,
+                        call.parameters,
+                        may_leak,
+                        is_local,
+                        many_files,
+                        risk == "high",
+                        program,
+                        whole_task,
                     )
                     approved = await answer
             if not approved:
                 reply("The user denied this action. Do not try it again.", ok=False)
                 yield finished(ok=False, denied=True)
                 return
+            self._changes = 0
+            if whole_task and program is not None:
+                self._programs.add(program)
+        else:
+            self._changes += changes
 
         assert action.executor is not None  # garantido por location == "backend"
+        self.has_private = self.has_private or action.reads_private
         yield ActionStarted(call.id, call.name, call.parameters)
         updates: asyncio.Queue[float | None] = asyncio.Queue()
         with progress_listener(_percent_listener(updates)):
@@ -187,4 +263,8 @@ class Orchestrator:
             if not isinstance(content, str):
                 content = json.dumps(content, ensure_ascii=False)
             reply(content, ok=result.status)
-        yield finished(ok=result.status)
+        addresses: list[str] = []
+        if action.gives_addresses and result.status:
+            addresses = find_addresses(outcome.content)
+            self.addresses.update(addresses)
+        yield finished(ok=result.status, addresses=addresses)

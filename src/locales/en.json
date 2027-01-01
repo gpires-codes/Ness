@@ -1,5 +1,7 @@
 {
-  "nav": { "settings": "Settings" },
+  "nav": {
+    "settings": "Settings"
+  },
   "chat": {
     "empty": "Send a message to get started.",
     "model": "Model",
@@ -19,7 +21,20 @@
       "failed": "{{action}}: failed.",
       "unavailable": "{{action}}: not available yet."
     },
-    "unknownError": "Could not send the message."
+    "copyCode": "Copy code",
+    "copied": "Copied",
+    "writing": "Writing…",
+    "steps": "{{total}} actions",
+    "stepsFailed": "{{total}} failed",
+    "stepsDenied": "{{total}} not allowed",
+    "status": {
+      "done": "done",
+      "denied": "not allowed",
+      "failed": "failed",
+      "unavailable": "not available yet"
+    },
+    "unknownError": "Could not send the message.",
+    "moveMouse": "Move the mouse to interrupt."
   },
   "conversations": {
     "title": "Conversations",
@@ -35,14 +50,142 @@
   "confirmation": {
     "title": "{{action}}?",
     "allow": "Allow",
-    "deny": "Deny"
+    "deny": "Deny",
+    "isLocal": "This address is in your own network or computer, not on the internet.",
+    "manyFiles": "That is many files: {{total}} in this reply.",
+    "mayLeak": "Check the address: Ness read a file, a website or your windows in this conversation, and it could carry that content.",
+    "mayRunProgram": "This file can run a program. Only allow it if you trust the file.",
+    "useProgram": "Use {{program}}?",
+    "wholeTask": "Ness will click and type in {{program}} until it finishes this request. To interrupt it, move the mouse.\n\nFirst step:",
+    "isFinal": "This step, in {{program}}, may send, buy, delete or install something, and it may not be possible to undo."
   },
   "actions": {
     "open_website": "Open website",
     "download_file": "Download file",
+    "search_web": "Search the web",
+    "read_website": "Read website",
+    "find_files": "Find files",
+    "list_folder": "View folder",
+    "read_file": "Read file",
+    "create_folder": "Create folder",
+    "move_files": "Move files",
+    "rename_file": "Rename",
+    "move_to_recycle_bin": "Move to the Recycle Bin",
+    "undo_file_changes": "Undo file change",
+    "open_app": "Open program",
+    "open_file": "Open file",
+    "list_windows": "View open windows",
+    "change_window": "Change window",
+    "change_window_focus": "Show window",
+    "change_window_minimize": "Minimize window",
+    "change_window_maximize": "Maximize window",
+    "change_window_restore": "Restore window",
+    "change_window_close": "Close window",
+    "change_window_minimize_every": "Minimize windows",
+    "change_window_maximize_every": "Maximize windows",
+    "change_window_restore_every": "Restore windows",
+    "change_window_close_every": "Close windows",
+    "change_volume": "Computer volume",
+    "control_music": "Control music",
+    "control_music_play": "Resume music",
+    "control_music_pause": "Pause music",
+    "control_music_next": "Next song",
+    "control_music_previous": "Previous song",
+    "control_music_status": "Check what is playing",
+    "see_window": "Read window",
+    "click_item": "Click",
+    "type_text": "Type",
+    "press_key": "Press key",
+    "scroll_window": "Scroll window",
+    "control_screen": "Ness is in control",
     "create_reminder": "Create reminder",
     "list_reminders": "Check reminders",
     "cancel_reminder": "Cancel reminder"
+  },
+  "doing": {
+    "open_website": "Opening the website",
+    "download_file": "Downloading the file",
+    "search_web": "Searching the web",
+    "read_website": "Reading the website",
+    "find_files": "Looking for files",
+    "list_folder": "Viewing the folder",
+    "read_file": "Reading the file",
+    "create_folder": "Creating the folder",
+    "move_files": "Moving the files",
+    "rename_file": "Renaming",
+    "move_to_recycle_bin": "Moving to the Recycle Bin",
+    "undo_file_changes": "Undoing the file change",
+    "open_app": "Opening the program",
+    "open_file": "Opening the file",
+    "list_windows": "Viewing the open windows",
+    "change_window": "Changing the window",
+    "change_window_focus": "Showing the window",
+    "change_window_minimize": "Minimizing the window",
+    "change_window_maximize": "Maximizing the window",
+    "change_window_restore": "Restoring the window",
+    "change_window_close": "Closing the window",
+    "change_window_minimize_every": "Minimizing the windows",
+    "change_window_maximize_every": "Maximizing the windows",
+    "change_window_restore_every": "Restoring the windows",
+    "change_window_close_every": "Closing the windows",
+    "change_volume": "Changing the volume",
+    "control_music": "Controlling the music",
+    "control_music_play": "Resuming the music",
+    "control_music_pause": "Pausing the music",
+    "control_music_next": "Going to the next song",
+    "control_music_previous": "Going back to the previous song",
+    "control_music_status": "Checking what is playing",
+    "see_window": "Reading the window",
+    "click_item": "Clicking",
+    "type_text": "Typing",
+    "press_key": "Pressing the key",
+    "scroll_window": "Scrolling the window",
+    "create_reminder": "Creating the reminder",
+    "list_reminders": "Checking the reminders",
+    "cancel_reminder": "Canceling the reminder"
+  },
+  "parameters": {
+    "andMore": "{{first}} and {{total}} more",
+    "true": "yes",
+    "false": "no",
+    "path": "File",
+    "paths": "Files",
+    "folder": "Folder",
+    "new_name": "New name",
+    "replace": "Replace if it already exists",
+    "changes": "Changes",
+    "words": "Words",
+    "query": "Search",
+    "url": "Address",
+    "start": "Starting at character",
+    "name": "Name",
+    "command": "What to do",
+    "program": "Program",
+    "title": "Title",
+    "every": "All of them",
+    "level": "Volume",
+    "change": "Change",
+    "muted": "Muted",
+    "text": "Text",
+    "add": "Keep what is already written",
+    "enter": "Press Enter at the end",
+    "double": "Double click",
+    "key": "Key",
+    "direction": "Direction"
+  },
+  "commands": {
+    "focus": "show",
+    "minimize": "minimize",
+    "maximize": "maximize",
+    "restore": "restore",
+    "close": "close",
+    "play": "resume",
+    "pause": "pause",
+    "next": "next",
+    "previous": "previous",
+    "status": "check what is playing",
+    "down": "down",
+    "up": "up"
   },
   "reminder": {
     "title": "Reminder ({{when, datetime}})",
@@ -57,6 +200,12 @@
     "downloadFailed": "The download failed",
     "reply": "Ness replied",
     "replyFailed": "The reply failed"
+  },
+  "media": {
+    "previous": "Back",
+    "play": "Play",
+    "pause": "Pause",
+    "next": "Skip"
   },
   "island": {
     "thinking": "Thinking…",
@@ -78,13 +227,50 @@
     "choose": "Browse",
     "sections": {
       "general": "General",
+      "autonomy": "Autonomy",
+      "search": "Internet search",
       "island": "Island",
       "notifications": "Notifications",
       "system": "System",
       "brain": "AI Providers"
     },
-    "openaikey": { "label": "OpenAI API key" },
-    "anthropickey": { "label": "Anthropic API key" },
+    "autonomyDescription": "Always ask: Ness asks for permission before any action outside of it, like opening a website or downloading a file.\nBalanced: it does what is simple or easy to undo, and asks for the rest. To click and type in other programs, it asks once per request.\nAutonomous: it only asks when something cannot be undone.\nWhat Ness reads, such as a file or the window of a program, is sent to the provider of the chosen model.",
+    "autonomy": {
+      "label": "When to ask for permission",
+      "description": "Applies from the next message on.",
+      "ask": "Always ask",
+      "balanced": "Balanced",
+      "autonomous": "Autonomous"
+    },
+    "searchDescription": "Where Ness looks when you ask for something that is on the internet.",
+    "search": {
+      "label": "Search service",
+      "auto": "Automatic",
+      "autoDescription": "Uses the first key saved below, in this order. With none, it uses your AI key, for about US$ 0.01 per search.",
+      "tavilyDescription": "Free up to 1,000 searches per month. Needs an account, no card.",
+      "exaDescription": "Free up to 2,500 searches per month. Needs an account and may ask for a card to confirm it.",
+      "braveDescription": "Free up to about 1,000 searches per month. Needs an account with a card.",
+      "openaiDescription": "Costs about US$ 0.01 per search, on your OpenAI key.",
+      "anthropicDescription": "Costs about US$ 0.01 per search, on your Anthropic key."
+    },
+    "tavilykey": {
+      "label": "Tavily key",
+      "description": "Create yours at tavily.com."
+    },
+    "exakey": {
+      "label": "Exa key",
+      "description": "Create yours at exa.ai."
+    },
+    "bravekey": {
+      "label": "Brave key",
+      "description": "Create yours at brave.com/search/api."
+    },
+    "openaikey": {
+      "label": "OpenAI API key"
+    },
+    "anthropickey": {
+      "label": "Anthropic API key"
+    },
     "secret": {
       "description": "Keys are stored in the system credential vault and are not shown after saving.",
       "placeholder": "Paste the API key",
@@ -109,7 +295,9 @@
       "label": "Reminder sound",
       "description": "A long file plays for up to 30 seconds."
     },
-    "reminderNotification": { "label": "Windows notification for reminders" },
+    "reminderNotification": {
+      "label": "Windows notification for reminders"
+    },
     "permissionSound": {
       "label": "Permission request sound",
       "description": "A long file plays for up to 5 seconds."
@@ -121,7 +309,9 @@
       "label": "Finished reply sound",
       "description": "When a reply or a download finishes or fails."
     },
-    "replyNotification": { "label": "Windows notification for replies" },
+    "replyNotification": {
+      "label": "Windows notification for replies"
+    },
     "sound": {
       "windows": "Windows default",
       "alarm": "Alarm {{number}}",
@@ -133,14 +323,31 @@
     },
     "notificationsDescription": "Reminders always alert you; everything else, only when you are not in the chat and the island is closed. The sounds also play while an app is in fullscreen.",
     "islandDescription": "A small window at the top of the screen that shows the conversation and takes messages.",
-    "islandEnabled": { "label": "Show the island" },
-    "islandTheme": { "app": "Same as the app", "glass": "Glass" },
-    "language": { "label": "Language", "system": "Follow system" },
-    "autostart": { "label": "Launch at system startup" },
+    "islandEnabled": {
+      "label": "Show the island"
+    },
+    "islandMedia": {
+      "label": "Show what is playing",
+      "description": "The cover, the title and the buttons of the song or video open in another program. Ness does not send this to anyone, unless you ask about it."
+    },
+    "islandTheme": {
+      "app": "Same as the app",
+      "glass": "Glass"
+    },
+    "language": {
+      "label": "Language",
+      "system": "Follow system"
+    },
+    "autostart": {
+      "label": "Launch at system startup"
+    },
     "minimizeToTray": {
       "label": "Minimize to tray",
       "description": "Closing the window keeps the app running."
     }
   },
-  "tray": { "show": "Open", "quit": "Quit" }
+  "tray": {
+    "show": "Open",
+    "quit": "Quit"
+  }
 }
