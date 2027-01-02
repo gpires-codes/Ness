@@ -17,6 +17,7 @@
     "saveError": "The conversation is not being saved.",
     "action": {
       "done": "{{action}}: done.",
+      "started": "{{action}}: in the background.",
       "denied": "{{action}}: not allowed.",
       "failed": "{{action}}: failed.",
       "unavailable": "{{action}}: not available yet."
@@ -29,6 +30,7 @@
     "stepsDenied": "{{total}} not allowed",
     "status": {
       "done": "done",
+      "started": "in the background",
       "denied": "not allowed",
       "failed": "failed",
       "unavailable": "not available yet"
@@ -56,7 +58,7 @@
     "mayLeak": "Check the address: Ness read a file, a website or your windows in this conversation, and it could carry that content.",
     "mayRunProgram": "This file can run a program. Only allow it if you trust the file.",
     "useProgram": "Use {{program}}?",
-    "wholeTask": "Ness will click and type in {{program}} until it finishes this request. To interrupt it, move the mouse.\n\nFirst step:",
+    "wholeConversation": "Ness will be able to click and type in {{program}} until the end of this conversation. To interrupt it, move the mouse.\n\nFirst step:",
     "isFinal": "This step, in {{program}}, may send, buy, delete or install something, and it may not be possible to undo."
   },
   "actions": {
@@ -98,6 +100,8 @@
     "press_key": "Press key",
     "scroll_window": "Scroll window",
     "control_screen": "Ness is in control",
+    "list_downloads": "Check downloads",
+    "cancel_download": "Cancel download",
     "create_reminder": "Create reminder",
     "list_reminders": "Check reminders",
     "cancel_reminder": "Cancel reminder"
@@ -140,11 +144,14 @@
     "type_text": "Typing",
     "press_key": "Pressing the key",
     "scroll_window": "Scrolling the window",
+    "list_downloads": "Checking the downloads",
+    "cancel_download": "Canceling the download",
     "create_reminder": "Creating the reminder",
     "list_reminders": "Checking the reminders",
     "cancel_reminder": "Canceling the reminder"
   },
   "parameters": {
+    "wait": "wait for it to finish",
     "andMore": "{{first}} and {{total}} more",
     "true": "yes",
     "false": "no",
@@ -195,6 +202,15 @@
     "cancel": "Cancel",
     "changeError": "Could not change the reminder."
   },
+  "download": {
+    "title": "Downloads",
+    "running": "Downloading",
+    "manyRunning": "Downloading {{total}} files",
+    "manyEnded": "{{total}} downloads finished",
+    "cancel": "Cancel",
+    "dismiss": "OK",
+    "changeError": "Could not change the download."
+  },
   "notice": {
     "downloadDone": "Download finished",
     "downloadFailed": "The download failed",
@@ -234,7 +250,7 @@
       "system": "System",
       "brain": "AI Providers"
     },
-    "autonomyDescription": "Always ask: Ness asks for permission before any action outside of it, like opening a website or downloading a file.\nBalanced: it does what is simple or easy to undo, and asks for the rest. To click and type in other programs, it asks once per request.\nAutonomous: it only asks when something cannot be undone.\nWhat Ness reads, such as a file or the window of a program, is sent to the provider of the chosen model.",
+    "autonomyDescription": "Always ask: Ness asks for permission before any action outside of it, like opening a website or downloading a file.\nBalanced: it does what is simple or easy to undo, and asks for the rest. To click and type in other programs, it asks once in each conversation.\nAutonomous: it only asks when something cannot be undone, or when an unknown address could carry away something it has read.\nWhat Ness reads, such as a file or the window of a program, is sent to the provider of the chosen model.",
     "autonomy": {
       "label": "When to ask for permission",
       "description": "Applies from the next message on.",

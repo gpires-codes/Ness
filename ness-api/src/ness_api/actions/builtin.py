@@ -14,7 +14,7 @@ from .changes import (
     rename_file,
     undo_file_changes,
 )
-from .download import download_file
+from .download import cancel_download, download_file, list_downloads
 from .files import find_files, list_folder, read_file
 from .network import is_web_address
 from .permission import Risk
@@ -122,5 +122,11 @@ def register_builtin_actions() -> None:
     action_register(Action(executor=undo_file_changes, risk="low"))
     if sys.platform == "win32":
         _register_computer_actions()
-    for executor in (create_reminder, list_reminders, cancel_reminder):
+    for executor in (
+        list_downloads,
+        cancel_download,
+        create_reminder,
+        list_reminders,
+        cancel_reminder,
+    ):
         action_register(Action(executor=executor, risk="none"))

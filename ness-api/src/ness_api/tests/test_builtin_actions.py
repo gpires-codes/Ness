@@ -66,6 +66,8 @@ def test_only_reminders_never_ask(monkeypatch):
         "control_music": "low",
         "see_window": "low",
         "scroll_window": "low",
+        "list_downloads": "none",
+        "cancel_download": "none",
         "create_reminder": "none",
         "list_reminders": "none",
         "cancel_reminder": "none",

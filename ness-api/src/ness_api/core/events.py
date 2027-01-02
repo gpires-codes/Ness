@@ -27,9 +27,9 @@ class NeedsConfirmation:
     # Pergunta em qualquer nível, como abrir um arquivo que pode ser um programa.
     high_risk: bool = False
     # O programa que a ação controla, e se a permissão vale para ele até o fim da
-    # resposta.
+    # conversa.
     program: str | None = None
-    whole_task: bool = False
+    whole_conversation: bool = False
 
 
 @dataclass
@@ -61,6 +61,10 @@ class ActionFinished:
     result: str = ""
     # Os que vieram no resultado, e que as próximas mensagens podem acessar.
     addresses: list[str] = field(default_factory=list)
+    # Os que uma pesquisa achou.
+    sites: list[str] = field(default_factory=list)
+    # Começou, e continua em segundo plano.
+    continues: bool = False
 
 
 @dataclass

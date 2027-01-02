@@ -8,6 +8,7 @@ import {
   type RunningAction,
 } from "@/core/actions";
 import { shouldShowThinkingLoader, type ChatTurn } from "@/core/chat";
+import { downloadStatus, type Download } from "@/core/downloads";
 import { CHAT_CARD, OPEN_APP_ACTION, type Card } from "@/core/island";
 import type { Media, MediaCommand } from "@/core/media";
 import { reminderTitle, type Reminder } from "@/core/reminders";
@@ -31,7 +32,7 @@ const QUESTION_LENGTH = 300;
 /** A ilha recolhida corta o resto; assim ela não mede o texto inteiro. */
 const SUMMARY_LENGTH = 60;
 
-/** Mais do que isso, e os pontinhos ficariam sobre o título. */
+/** Mais do que isso, e os pontinhos ficariam sobre o título. O de downloads conta. */
 const MAX_REMINDER_CARDS = 3;
 
 interface Conversation {
@@ -102,6 +103,68 @@ function dueCard(reminder: Reminder, now: number, t: TFunction): Card {
     actions: [
       { id: DISMISS_ACTION, label: t("reminder.ok"), primary: true },
       { id: SNOOZE_ACTION, label: t("reminder.snooze") },
+    ],
+  };
+}
+
+const isRunning = ({ state }: Download) => state === "running";
+
+/**
+ * Um cartão só para todos. Muda de id quando o último termina: para a ilha, é
+ * uma novidade, e um "Cancelar" atrasado não vale para ele.
+ */
+export function downloadsCardId(downloads: Download[]): string {
+  return downloads.some(isRunning)
+    ? "downloads"
+    : `downloads-ended:${downloads.at(-1)?.id}`;
+}
+
+function downloadsCard(downloads: Download[], t: TFunction): Card {
+  const running = downloads.filter(isRunning);
+  const shown = running.length > 0 ? running : downloads;
+  const isOnlyOne = shown.length === 1;
+  const card = {
+    id: downloadsCardId(downloads),
+    text: isOnlyOne
+      ? shown[0].name
+      : shown
+          .map((item) => `${item.name}: ${downloadStatus(item, t)}`)
+          .join("\n"),
+  };
+
+  if (running.length === 0) {
+    return {
+      ...card,
+      icon: shown.some(({ state }) => state === "failed")
+        ? "error"
+        : "download",
+      title: isOnlyOne
+        ? downloadStatus(shown[0], t)
+        : t("download.manyEnded", { total: shown.length }),
+      actions: [
+        { id: DISMISS_ACTION, label: t("download.dismiss"), primary: true },
+      ],
+    };
+  }
+
+  // Sem o tamanho de um deles, não há como medir o conjunto.
+  const isMeasured = running.every(({ progress }) => progress !== null);
+  const progress = isMeasured
+    ? running.reduce((sum, item) => sum + (item.progress ?? 0), 0) /
+      running.length
+    : null;
+  return {
+    ...card,
+    icon: "download",
+    title: isOnlyOne
+      ? downloadStatus(shown[0], t)
+      : t("download.manyRunning", { total: running.length }),
+    progress: progress ?? "indeterminate",
+    actions: [
+      // Com vários, "Cancelar" não diria qual: cada um tem o seu no app.
+      isOnlyOne && downloads.length === 1
+        ? { id: CANCEL_ACTION, label: t("download.cancel") }
+        : { id: OPEN_APP_ACTION, label: t("island.openApp") },
     ],
   };
 }
@@ -191,17 +254,21 @@ function mediaCard(
 export function islandCards(
   conversation: Conversation,
   { due, countdowns, now }: Reminders,
+  downloads: Download[],
   { media, isRecent }: { media: Media | null; isRecent: boolean },
   t: TFunction,
 ): Card[] {
   const { confirmation, runningAction, isLoading, error } = conversation;
   const chat = chatCard(conversation, t);
   const mediaCards = media ? [mediaCard(media, isLoading, t)] : [];
+  const downloadCards =
+    downloads.length > 0 ? [downloadsCard(downloads, t)] : [];
+  const reminderLimit = MAX_REMINDER_CARDS - downloadCards.length;
   const dueCards = due
-    .slice(0, MAX_REMINDER_CARDS)
+    .slice(0, reminderLimit)
     .map((reminder) => dueCard(reminder, now, t));
   const countdownCards = countdowns
-    .slice(0, MAX_REMINDER_CARDS - dueCards.length)
+    .slice(0, reminderLimit - dueCards.length)
     .map((reminder) => countdownCard(reminder, now, t));
 
   return [
@@ -211,9 +278,9 @@ export function islandCards(
     ...(runningAction ? [runningActionCard(runningAction, t)] : []),
     // Parada, a conversa dá lugar ao que está correndo.
     ...(isLoading || error
-      ? [chat, ...countdownCards, ...mediaCards]
+      ? [chat, ...countdownCards, ...downloadCards, ...mediaCards]
       : isRecent
-        ? [...countdownCards, ...mediaCards, chat]
-        : [...countdownCards, chat, ...mediaCards]),
+        ? [...countdownCards, ...downloadCards, ...mediaCards, chat]
+        : [...countdownCards, ...downloadCards, chat, ...mediaCards]),
   ];
 }

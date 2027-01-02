@@ -26,7 +26,8 @@ function beginning(text: string): string {
 
 /**
  * Um aviso só por mensagem enviada: a resposta, pronta ou com erro. Um download
- * faz parte dela. É um momento, e não algo que dura: fica até a próxima
+ * que terminou nela faz parte dela; um que segue em segundo plano avisa depois,
+ * em `downloadNotices`. É um momento, e não algo que dura: fica até a próxima
  * mensagem ou a troca de conversa.
  */
 export function runNotice(

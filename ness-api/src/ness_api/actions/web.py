@@ -11,6 +11,7 @@ from ness_api.search import SearchError, search
 
 from .network import is_web_address
 from .page import CannotRead, Page, Stopped, fetch_page
+from .permission import site_of
 from .registry import ActionResult
 
 PAGE_LENGTH = 20_000
@@ -54,6 +55,8 @@ async def search_web(
             "note": _NOTE,
             "text": found.text,
         },
+        # Só das fontes: o texto é dos próprios sites, que poderiam citar outro.
+        sites=tuple({site for s in found.sources if (site := site_of(s.url))}),
     )
 
 

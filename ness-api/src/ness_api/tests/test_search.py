@@ -455,6 +455,7 @@ def test_the_action_gives_the_addresses_first(monkeypatch):
     assert result.status is True
     assert list(result.content)[0] == "sources"
     assert result.content["sources"] == [{"title": "Dólar", "url": "https://a.com/1"}]
+    assert result.sites == ("a.com",)
 
     async def fail(_query):
         raise SearchError("sem créditos")

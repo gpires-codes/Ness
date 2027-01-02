@@ -234,7 +234,7 @@ def test_the_risk_and_the_autonomy_decide_if_it_asks(risk, autonomy, asks):
         ("autonomous", ["word"]),
     ],
 )
-def test_controlling_a_program_asks_once_in_a_reply(autonomy, asked):
+def test_controlling_a_program_asks_once(autonomy, asked):
     action = make_action(exec_final, risk=lambda parameters: parameters["risk"])
     action.program = lambda parameters: parameters["program"]
     calls = [
@@ -259,8 +259,31 @@ def test_controlling_a_program_asks_once_in_a_reply(autonomy, asked):
     requests = [event for event in events if isinstance(event, NeedsConfirmation)]
     assert [event.program for event in requests] == asked
     for event in requests:
-        assert event.whole_task is (autonomy == "balanced" and not event.high_risk)
+        assert event.whole_conversation is (
+            autonomy == "balanced" and not event.high_risk
+        )
     assert kinds(events).count("ActionFinished") == 5
+
+
+def test_an_allowed_program_is_remembered_in_the_conversation():
+    def ask(programs, autonomy="balanced", risk="medium"):
+        action = make_action(exec_final, risk=risk)
+        action.program = lambda _parameters: "word"
+        orch = Orchestrator(
+            FakeBrain(reply("", call())),
+            {"act": action},
+            Confirmations(),
+            autonomy=autonomy,
+            programs=programs,
+        )
+        return "NeedsConfirmation" in kinds(run_answering(orch, approved=True))
+
+    programs = set()
+    assert ask(programs) and programs == {"word"}
+    assert not ask(programs)
+    # Enviar, comprar ou apagar pergunta sempre, e outro nível tem as suas regras.
+    assert ask(programs, risk="high") and ask(programs, autonomy="ask")
+    assert ask(set())
 
 
 def test_a_denied_program_asks_again():
@@ -367,13 +390,13 @@ def leaking_actions() -> dict[str, Action]:
     }
 
 
-def asked_by(url, *, text="oi", **options):
-    """O pedido de permissão para abrir o endereço, no nível mais livre."""
+def asked_by(url, *, text="oi", autonomy="autonomous", **options):
+    """O pedido de permissão para abrir o endereço; sem dizer, no nível mais livre."""
     orch = Orchestrator(
         FakeBrain(reply("", call("open", url=url))),
         leaking_actions(),
         Confirmations(),
-        autonomy="autonomous",
+        autonomy=autonomy,
         **options,
     )
 
@@ -397,6 +420,43 @@ def test_the_addresses_of_earlier_results_do_not_ask():
     assert asked_by("https://a.com/x", **known) is None
     assert asked_by("https://a.com/x/", **known) is None
     assert asked_by("https://a.com/x?d=segredo", **known).may_leak
+
+
+def test_a_trusted_site_asks_only_below_the_freest_level():
+    private = {"has_private": True, "text": "abre no youtube"}
+    search = "https://www.youtube.com/results?search_query=a"
+    assert asked_by(search, **private) is None
+    assert asked_by(search, autonomy="balanced", **private).may_leak
+    assert asked_by("https://mau.com/?d=segredo", **private).may_leak
+    found = "https://stremio.com/downloads"
+    assert asked_by(found, **private).may_leak
+    assert asked_by(found, sites=["stremio.com"], **private) is None
+    # Citar não libera a rede da pessoa.
+    assert asked_by("https://192.168.0.1/x", sites=["192.168.0.1"], **private).is_local
+
+
+def test_the_sites_of_a_search_can_be_opened():
+    actions = leaking_actions()
+
+    async def search(**_):
+        return ActionResult("requires_response", True, "ok", sites=("b.com",))
+
+    actions["search"] = Action(
+        name="search", parameters_schema=SCHEMA, executor=search, risk="low"
+    )
+    opened = [call("open", url=url) for url in ("https://b.com/y", "https://c.com/y")]
+    orch = Orchestrator(
+        FakeBrain(reply("", call("search"), *opened)),
+        actions,
+        Confirmations(),
+        autonomy="autonomous",
+        has_private=True,
+    )
+    events = run_answering(orch, approved=False)
+    asked = [e.parameters for e in events if isinstance(e, NeedsConfirmation)]
+    assert asked == [{"url": "https://c.com/y"}]
+    done = [e for e in events if isinstance(e, ActionFinished) and e.name == "search"]
+    assert done[0].sites == ["b.com"]
 
 
 def test_the_addresses_of_a_result_can_be_opened():

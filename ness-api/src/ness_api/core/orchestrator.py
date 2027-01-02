@@ -10,6 +10,7 @@ from ness_api.actions.permission import (
     Autonomy,
     find_addresses,
     is_known_address,
+    is_trusted_site,
     needs_permission,
 )
 from ness_api.actions.progress import progress_listener
@@ -86,9 +87,13 @@ class Orchestrator:
         autonomy: Autonomy = "ask",
         has_private: bool = False,
         addresses: Iterable[str] = (),
+        sites: Iterable[str] = (),
+        programs: set[str] | None = None,
     ) -> None:
         """`has_private`: a conversa já tem conteúdo de um arquivo ou de um site.
-        `addresses`: os que vieram de resultados anteriores."""
+        `addresses`: os que vieram de resultados anteriores. `sites`: os que vieram de
+        pesquisas. `programs`: os que a pessoa deixou controlar nesta conversa; os
+        novos entram nele."""
         self.brain = brain
         self.actions = actions if actions is not None else ACTIONS
         self.confirmations = confirmations
@@ -96,11 +101,11 @@ class Orchestrator:
         self.autonomy = autonomy
         self.has_private = has_private
         self.addresses = set(addresses)
+        self.sites = set(sites)
         # Arquivos em que a resposta já mexeu desde a última permissão. Sem somar, um
         # por vez passaria do limite sem perguntar.
         self._changes = 0
-        # Programas que a pessoa deixou controlar nesta resposta.
-        self._programs: set[str] = set()
+        self._programs = programs if programs is not None else set()
 
     async def handle(self, messages: list[dict[str, Any]]) -> AsyncIterator[CoreEvent]:
         history = list(messages)
@@ -195,7 +200,14 @@ class Orchestrator:
             if not is_known_address(url, user_text):
                 # Um site também pode ter um link para o roteador.
                 is_local = is_local_address(url)
-                may_leak = self.has_private and url.rstrip("/") not in self.addresses
+                may_leak = (
+                    self.has_private
+                    and url.rstrip("/") not in self.addresses
+                    and not (
+                        self.autonomy == "autonomous"
+                        and is_trusted_site(url, user_text, self.sites)
+                    )
+                )
         program = action.program(parameters) if action.program else None
         changes = action.changes(parameters) if action.changes else 0
         many_files = None
@@ -203,11 +215,11 @@ class Orchestrator:
             if not needs_permission(risk, self.autonomy):
                 many_files = self._changes + changes
             risk = "medium"
-        whole_task = (
+        whole_conversation = (
             program is not None and risk == "medium" and self.autonomy == "balanced"
         )
         asks = needs_permission(risk, self.autonomy) and not (
-            whole_task and program in self._programs
+            whole_conversation and program in self._programs
         )
         if may_leak or is_local or asks:
             approved = False
@@ -222,7 +234,7 @@ class Orchestrator:
                         many_files,
                         risk == "high",
                         program,
-                        whole_task,
+                        whole_conversation,
                     )
                     approved = await answer
             if not approved:
@@ -230,7 +242,7 @@ class Orchestrator:
                 yield finished(ok=False, denied=True)
                 return
             self._changes = 0
-            if whole_task and program is not None:
+            if whole_conversation and program is not None:
                 self._programs.add(program)
         else:
             self._changes += changes
@@ -267,4 +279,10 @@ class Orchestrator:
         if action.gives_addresses and result.status:
             addresses = find_addresses(outcome.content)
             self.addresses.update(addresses)
-        yield finished(ok=result.status, addresses=addresses)
+        self.sites.update(result.sites)
+        yield finished(
+            ok=result.status,
+            addresses=addresses,
+            sites=list(result.sites),
+            continues=result.continues,
+        )

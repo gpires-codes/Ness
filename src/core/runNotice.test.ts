@@ -79,6 +79,8 @@ it("tells how the download ended if nothing was said after it", () => {
   for (const other of [
     action("1"),
     action("1", "denied"),
+    // Segue em segundo plano, e avisa quando terminar.
+    action("1", "started"),
     action("1", "done", "open_website"),
   ]) {
     expect(notice([before, other])).toBeNull();

@@ -3,8 +3,10 @@ import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { useChatSession } from "@/components/chat/ChatSession";
+import { useDownloads } from "@/components/downloads/DownloadsProvider";
 import { useReminders } from "@/components/reminders/RemindersProvider";
 import { confirmationNotice } from "@/core/actions";
+import { downloadNotices } from "@/core/downloads";
 import { isIslandOpen } from "@/core/island";
 import {
   createNoticeCenter,
@@ -41,6 +43,7 @@ export function Notifications() {
   const router = useRouter();
   const { confirmation, run, isAnonymous } = useChatSession();
   const { due, now } = useReminders();
+  const { downloads } = useDownloads();
   const settings = useAlertSettings();
   const [center] = useState(() =>
     createNoticeCenter({
@@ -65,13 +68,14 @@ export function Notifications() {
     ].filter((notice) => notice !== null);
     return [
       ...due.map((reminder) => reminderNotice(reminder, now, t)),
+      ...downloadNotices(downloads, t),
       // O Windows guarda as notificações, e a conversa anônima não fica em
       // lugar nenhum.
       ...conversation.map((notice) =>
         isAnonymous ? { ...notice, text: t("chat.anonymous") } : notice,
       ),
     ];
-  }, [due, now, confirmation, run, isAnonymous, t]);
+  }, [due, now, downloads, confirmation, run, isAnonymous, t]);
 
   useEffect(() => {
     center.update(notices, settings, t);

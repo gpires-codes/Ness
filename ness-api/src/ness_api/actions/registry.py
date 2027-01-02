@@ -14,6 +14,10 @@ class ActionResult:
     type: Literal["final", "requires_response"]
     status: bool
     content: JSONValue
+    # O trabalho segue depois da resposta, como um download grande.
+    continues: bool = False
+    # Os que uma pesquisa achou; ver `is_trusted_site`.
+    sites: tuple[str, ...] = ()
 
 
 class Action:
@@ -45,7 +49,7 @@ class Action:
         antes de mexer em muitos.
 
         `program` diz qual programa a ação controla. No Equilibrado, uma permissão
-        vale para ele até o fim da resposta: ninguém aprovaria cada clique.
+        vale para ele até o fim da conversa: ninguém aprovaria cada clique.
         """
         if location == "backend" and executor is None:
             raise ValueError("location='backend' requires an executor")

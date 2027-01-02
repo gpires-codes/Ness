@@ -125,12 +125,13 @@ describe("using another program", () => {
     program: "chrome",
   };
 
-  it("asks once for the whole request", () => {
-    expect(describeConfirmation({ ...click, wholeTask: true }, i18n.t)).toEqual(
+  it("asks once for the whole conversation", () => {
+    const request = { ...click, wholeConversation: true };
+    expect(describeConfirmation(request, i18n.t)).toEqual(
       {
         title: "Usar chrome?",
         text: expect.stringMatching(
-          /em chrome até terminar.+\n\nPrimeiro passo:\n\nEnviar$/,
+          /em chrome até o fim desta conversa.+\n\nPrimeiro passo:\n\nEnviar$/,
         ) as string,
       },
     );

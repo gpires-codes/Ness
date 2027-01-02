@@ -235,7 +235,30 @@ def test_the_conversation_remembers_every_address(monkeypatch):
         chat.ChatMessage(role="tool", content="outra coisa", toolCallId="2"),
         chat.ChatMessage(role="assistant", content="https://mau.com"),
     ]
-    assert chat._known_addresses(messages) == {"https://b.com/y"}
+    assert chat._known_addresses(messages) == ({"https://b.com/y"}, set())
+
+
+def test_only_a_search_gives_sites():
+    messages = make_request(
+        messages=[
+            {"role": "assistant", "toolCalls": [past_call("c1")]},
+            past_result("c1", outcome="done", addresses=["https://a.com/x"]),
+            {"role": "assistant", "toolCalls": [past_call("c2")]},
+            past_result("c2", outcome="done", sites=["b.com"]),
+            {"role": "user", "content": "Oi"},
+        ]
+    ).messages
+    assert chat._known_addresses(messages) == ({"https://a.com/x"}, {"b.com"})
+
+
+def test_each_conversation_has_its_own_allowed_programs(monkeypatch):
+    monkeypatch.setattr(chat, "_programs", {})
+    monkeypatch.setattr(chat, "MAX_CONVERSATIONS_WITH_PROGRAMS", 2)
+    chat._allowed_programs("a").add("Word")
+    assert chat._allowed_programs("b") == set()
+    assert chat._allowed_programs("a") == {"Word"}
+    chat._allowed_programs("c")  # sai a que não é usada há mais tempo
+    assert list(chat._programs) == ["a", "c"]
 
 
 def test_a_link_of_the_conversation_opens_only_websites(monkeypatch):
@@ -400,6 +423,34 @@ def test_history_keeps_the_past_actions_and_their_results():
         {"role": "assistant", "content": "Abri"},
         {"role": "user", "content": "E agora?"},
     ]
+
+
+def test_a_result_that_continues_in_the_background_is_started(monkeypatch):
+    async def start():
+        return ActionResult("requires_response", True, "Started.", continues=True)
+
+    monkeypatch.setattr(
+        "ness_api.core.orchestrator.ACTIONS",
+        {"start": registry.Action(executor=start, risk="none")},
+    )
+    call = ActionCall("start", {}, "1")
+    request = ToolCalls([call], {"role": "assistant", "content": ""})
+    use_brain(monkeypatch, [request], [TextDelta("Certo")])
+
+    events = stream_answering(True)
+    result = next(e for e in events if e["type"] == "TOOL_CALL_RESULT")
+    assert json.loads(result["content"]) == {"outcome": "started", "result": "Started."}
+
+    history = make_request(
+        messages=[
+            {"role": "user", "content": "Oi"},
+            {"role": "assistant", "toolCalls": [past_call("c1")]},
+            past_result("c1", outcome="started", result="Started."),
+            {"role": "user", "content": "E agora?"},
+        ]
+    )
+    result = chat._recent_history(history.messages)[2]
+    assert (result["content"], result["ok"]) == ("Started.", True)
 
 
 def test_history_accepts_the_results_saved_before_they_had_a_text():

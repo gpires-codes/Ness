@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { ChatTurn } from "@/core/chat";
+import type { Download } from "@/core/downloads";
 import i18n from "@/core/i18n";
 import type { Media } from "@/core/media";
 
@@ -24,7 +25,8 @@ const nextQuestion: ChatTurn = { ...question, id: "user-2" };
 const cardsOf = (
   conversation: Partial<Parameters<typeof islandCards>[0]>,
   reminders: Partial<Parameters<typeof islandCards>[1]> = {},
-  playing: Partial<Parameters<typeof islandCards>[2]> = {},
+  playing: Partial<Parameters<typeof islandCards>[3]> = {},
+  downloads: Download[] = [],
 ) =>
   islandCards(
     {
@@ -36,6 +38,7 @@ const cardsOf = (
       ...conversation,
     },
     { due: [], countdowns: [], now: NOW, ...reminders },
+    downloads,
     { media: null, isRecent: false, ...playing },
     i18n.t,
   );
@@ -273,6 +276,80 @@ describe("islandCards", () => {
     expect(ids(list("fired"))).toEqual(["due:1", "due:2", "due:3", "chat"]);
   });
 
+  describe("downloads", () => {
+    const download = (id: string, changes: Partial<Download> = {}): Download => ({
+      id,
+      name: `${id}.zip`,
+      state: "running",
+      progress: 0.5,
+      isPrivate: false,
+      ...changes,
+    });
+    const cardOf = (...downloads: Download[]) =>
+      cardsOf({}, {}, {}, downloads)[0];
+    const buttons = (...downloads: Download[]) =>
+      cardOf(...downloads).actions.map(({ id }) => id);
+
+    it("shows the progress of one, with a button to cancel it", () => {
+      expect(cardOf(download("a"))).toMatchObject({
+        icon: "download",
+        title: "Baixando · 50%",
+        text: "a.zip",
+        progress: 0.5,
+        actions: [{ id: "cancel" }],
+      });
+      expect(cardOf(download("a", { progress: null }))).toMatchObject({
+        title: "Baixando",
+        progress: "indeterminate",
+      });
+    });
+
+    it("puts many together, without a cancel that says not which", () => {
+      const other = download("b", { progress: 1 });
+      expect(cardOf(download("a"), other)).toMatchObject({
+        title: "Baixando 2 arquivos",
+        text: "a.zip: Baixando · 50%\nb.zip: Baixando · 100%",
+        progress: 0.75,
+        actions: [{ id: "open-app" }],
+      });
+      expect(cardOf(download("a"), download("b", { progress: null }))).toMatchObject(
+        { progress: "indeterminate" },
+      );
+      // Cancelar removeria também o que já terminou.
+      expect(buttons(download("a"), download("b", { state: "done" }))).toEqual([
+        "open-app",
+      ]);
+    });
+
+    it("says how they ended, in another card", () => {
+      const done = download("a", { state: "done", progress: null });
+      const failed = download("b", { state: "failed", progress: null });
+      expect(cardOf(done)).toMatchObject({
+        icon: "download",
+        title: "Download concluído",
+        text: "a.zip",
+        actions: [{ id: "dismiss" }],
+      });
+      expect(cardOf(done).progress).toBeUndefined();
+      expect(cardOf(done, failed)).toMatchObject({
+        icon: "error",
+        title: "2 downloads terminaram",
+        text: "a.zip: Download concluído\nb.zip: O download falhou",
+      });
+      expect(cardOf(done).id).not.toBe(cardOf(download("a")).id);
+    });
+
+    it("comes before music and a quiet conversation, and leaves room for the dots", () => {
+      const reminders = {
+        countdowns: ["1", "2", "3"].map((id) => reminder(id, 1)),
+      };
+      const ids = (conversation: Parameters<typeof cardsOf>[0]) =>
+        cardsOf(conversation, reminders, {}, [download("a")]).map(({ id }) => id);
+      expect(ids({})).toEqual(["countdown:1", "countdown:2", "downloads", "chat"]);
+      expect(ids({ isLoading: true })[0]).toBe("chat");
+    });
+  });
+
   describe("media", () => {
     const media: Media = {
       id: "Spotify!App",
@@ -345,6 +422,17 @@ describe("islandCards", () => {
         "actions.create_reminder",
         "actions.list_reminders",
         "actions.cancel_reminder",
+        "actions.list_downloads",
+        "actions.cancel_download",
+        "download.title",
+        "download.running",
+        "download.manyRunning",
+        "download.manyEnded",
+        "download.cancel",
+        "download.dismiss",
+        "download.changeError",
+        "chat.status.started",
+        "chat.action.started",
         "media.previous",
         "media.play",
         "media.pause",

@@ -160,6 +160,7 @@ eggs/
 .eggs/
 lib/
 !/src/lib/
+!/src/components/downloads/
 lib64/
 parts/
 sdist/
