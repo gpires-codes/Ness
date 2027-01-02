@@ -47,6 +47,10 @@ CONFIRMATION_EVENT = "ness.confirmation"
 RUNNING_ACTION_EVENT = "ness.action"
 confirmations = Confirmations()
 
+MAX_CONVERSATIONS_WITH_PROGRAMS = 50
+# Os programas que a pessoa deixou a Ness controlar em cada conversa.
+_programs: dict[str, set[str]] = {}
+
 
 class PastCallFunction(BaseModel):
     name: str
@@ -77,6 +81,7 @@ class ActionOutcome(BaseModel):
     result: str = ""
     # À parte: o resultado é cortado, e um deles poderia sumir.
     addresses: list[str] = []
+    sites: list[str] = []
 
     def for_model(self) -> str:
         if self.outcome == "denied":
@@ -149,7 +154,9 @@ def _recent_history(messages: list[ChatMessage]) -> list[dict[str, Any]]:
         text = message.content or ""
         if actions := past.get(position):
             results = [
-                action_result(call, outcome.for_model(), outcome.outcome in ("done", "started"))
+                action_result(
+                    call, outcome.for_model(), outcome.outcome in ("done", "started")
+                )
                 for call, outcome in actions
             ]
             calls = [call for call, _ in actions]
@@ -170,17 +177,29 @@ def _has_private(messages: list[ChatMessage]) -> bool:
     return any(ACTIONS[name].reads_private for name in names & ACTIONS.keys())
 
 
-def _known_addresses(messages: list[ChatMessage]) -> set[str]:
-    """Os que vieram de pesquisas e de páginas lidas em toda a conversa."""
-    found: set[str] = set()
+def _known_addresses(messages: list[ChatMessage]) -> tuple[set[str], set[str]]:
+    """Os endereços que vieram de pesquisas e de páginas lidas em toda a conversa, e os
+    sites só das pesquisas."""
+    addresses: set[str] = set()
+    sites: set[str] = set()
     for message in messages:
         if message.role == "tool":
             try:
                 outcome = ActionOutcome.model_validate_json(message.content or "")
             except ValidationError:
                 continue
-            found.update(outcome.addresses)
-    return found
+            addresses.update(outcome.addresses)
+            sites.update(outcome.sites)
+    return addresses, sites
+
+
+def _allowed_programs(thread_id: str) -> set[str]:
+    """Só na memória: ao reabrir a Ness, ela pergunta de novo."""
+    programs = _programs.pop(thread_id, set())
+    _programs[thread_id] = programs  # no fim: saem as que não são usadas há mais tempo
+    while len(_programs) > MAX_CONVERSATIONS_WITH_PROGRAMS:
+        del _programs[next(iter(_programs))]
+    return programs
 
 
 def _shorten(text: str) -> str:
@@ -206,6 +225,7 @@ def _action_events(event: ActionFinished | FrontendAction) -> str:
             outcome=finished if event.ok else "failed",
             result=_shorten(event.result),
             addresses=event.addresses[:MAX_SAVED_ADDRESSES],
+            sites=event.sites[:MAX_SAVED_ADDRESSES],
         )
 
     call = {"toolCallId": event.call_id}
@@ -273,12 +293,15 @@ async def stream_chat(request: ChatRequest):
             detail=f"Configure a chave de API da {provider} em Configurações.",
         ) from error
 
+    addresses, sites = _known_addresses(request.messages)
     orchestrator = Orchestrator(
         brain,
         confirmations=confirmations,
         autonomy=parse_autonomy(request.forwarded_props.get("autonomy")),
         has_private=_has_private(request.messages),
-        addresses=_known_addresses(request.messages),
+        addresses=addresses,
+        sites=sites,
+        programs=_allowed_programs(request.thread_id),
     )
     messages = _recent_history(request.messages)
     run = {"threadId": request.thread_id, "runId": request.run_id}
@@ -333,7 +356,7 @@ async def stream_chat(request: ChatRequest):
                             "manyFiles": event.many_files,
                             "highRisk": event.high_risk,
                             "program": event.program,
-                            "wholeTask": event.whole_task,
+                            "wholeConversation": event.whole_conversation,
                         },
                     }
                 )
@@ -382,9 +405,7 @@ class ConfirmationAnswer(BaseModel):
     approved: bool
 
 
-@router.post(
-    "/confirmations/{confirmation_id}", status_code=status.HTTP_204_NO_CONTENT
-)
+@router.post("/confirmations/{confirmation_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def answer_confirmation(confirmation_id: str, answer: ConfirmationAnswer) -> None:
     if not confirmations.answer(confirmation_id, answer.approved):
         raise HTTPException(

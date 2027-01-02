@@ -18,8 +18,8 @@ export const confirmationSchema = z.object({
   highRisk: z.boolean().optional(),
   /** O programa que a ação controla. */
   program: z.string().nullish(),
-  /** A permissão vale para o programa até o fim da resposta. */
-  wholeTask: z.boolean().optional(),
+  /** A permissão vale para o programa até o fim da conversa. */
+  wholeConversation: z.boolean().optional(),
 });
 export type Confirmation = z.infer<typeof confirmationSchema>;
 
@@ -259,7 +259,7 @@ export function describeConfirmation(
     manyFiles,
     highRisk,
     program: controlled,
-    wholeTask,
+    wholeConversation,
   }: Confirmation,
   t: TFunction,
 ): { title: string; text: string } {
@@ -272,14 +272,14 @@ export function describeConfirmation(
     manyFiles && `${t("confirmation.manyFiles", { total: manyFiles })}\n`,
     highRisk && name === "open_file" && `${t("confirmation.mayRunProgram")}\n`,
     highRisk && program && `${t("confirmation.isFinal", { program })}\n`,
-    wholeTask && program && `${t("confirmation.wholeTask", { program })}\n`,
+    wholeConversation && program && `${t("confirmation.wholeConversation", { program })}\n`,
     describeParameters(parameters, t),
   ]
     .filter(Boolean)
     .join("\n");
   return {
     title:
-      wholeTask && program
+      wholeConversation && program
         ? t("confirmation.useProgram", { program })
         : t("confirmation.title", { action: actionLabel(name, parameters, t) }),
     text,

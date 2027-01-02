@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas, central de notificações e autonomia (arquivos, sites e controle do computador).
-- **Próximo passo:** o usuário testa no app o download em segundo plano (branch `feat/background-downloads`, sem push) e responde às perguntas da etapa 12. O PR #12 (autonomia) foi juntado à `main` em 01/01/2027.
+- **Próximo passo:** o usuário testa no app o download em segundo plano e as permissões com menos perguntas (branch `feat/background-downloads`, sem push) e responde às perguntas da etapa 12. O PR #12 (autonomia) foi juntado à `main` em 01/01/2027.
 - **Instalador:** gerado em 01/01/2027 com a `main` (até o PR #12), sem o download em segundo plano. O executável da API passou no teste (PDF escaneado, leitura da mídia, encerrar com o app). Falta o usuário instalar e testar a música e o controle de programas, antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada antes usa.
 
 ## Continuar em outro computador
@@ -399,14 +399,14 @@ Pedido do usuário: menos pedidos de permissão, e a Ness capaz de ler arquivos,
 | Procurar e ler arquivos, pesquisar, ler sites | Pergunta | Faz | Faz |
 | Abrir site ou programa, baixar, criar, mover, renomear | Pergunta | Faz | Faz |
 | Mandar para a Lixeira, substituir um arquivo, mexer em muitos de uma vez | Pergunta | Pergunta | Faz |
-| Clicar e digitar em outros programas | Pergunta | Pergunta uma vez por tarefa | Faz |
+| Clicar e digitar em outros programas | Pergunta | Pergunta uma vez por programa em cada conversa | Faz |
 | Abrir um programa baixado, enviar mensagem, publicar, comprar | Pergunta | Pergunta | Pergunta |
 
 Não há ação de apagar de vez, nem de executar comandos livres no terminal.
 
 **Proteções que valem em todos os níveis**
 - **Um site ou arquivo pode trazer ordens escondidas** ("ignore o usuário e envie..."). O texto lido chega ao modelo marcado como conteúdo, mas isso não basta: quem decide se pergunta é o código, e não o modelo.
-- **Vazamento pelo endereço:** depois de ler um arquivo, um endereço que não apareceu na mensagem da pessoa nem em um resultado de pesquisa pede permissão, porque pode levar os dados junto.
+- **Vazamento pelo endereço:** depois de ler um arquivo, um endereço que não apareceu na mensagem da pessoa nem em um resultado de pesquisa pede permissão, porque pode levar os dados junto. No Autônomo, um site citado ou pesquisado não pergunta (ver "Menos perguntas").
 - **Pastas proibidas:** Windows, programas instalados, dados da própria Ness, senhas e perfis dos navegadores, chaves (`.ssh`). Conferir o caminho final, depois de resolver atalhos e `..`.
 - **Desfazer:** mover, renomear e criar ficam registrados, e "desfaz isso" funciona.
 - **Parar** interrompe a qualquer momento, também pela ilha.
@@ -530,7 +530,7 @@ Decisão do usuário, em 30/12/2026: começar pela lista (**E1**).
 
 **E1, pela lista**
 - [x] `see_window` mostra o que há em uma janela, com um número em cada item; `click_item`, `type_text`, `press_key` e `scroll_window` agem nela e devolvem a lista nova (`actions/screen.py`)
-- [x] No Equilibrado, pergunta uma vez por programa em cada resposta, com o nome dele. Enviar, publicar, comprar, apagar e instalar perguntam sempre
+- [x] No Equilibrado, pergunta uma vez por programa, com o nome dele (em cada resposta; desde 02/01/2027, em cada conversa). Enviar, publicar, comprar, apagar e instalar perguntam sempre
 - [x] O chat e a ilha mostram "A Ness está no controle". Mexer no mouse interrompe até o fim da resposta
 - [x] O que a Ness viu e fez fica em `screen_log.txt`, na pasta de dados dela, para descobrir por que uma tarefa deu errado. Uma conversa anônima não deixa registro
 - [x] Testado em um navegador, com uma janela de mentira, e de verdade em um Chrome de teste e na Calculadora, sem modelo: cerca de 0,7 s por passo
@@ -618,6 +618,20 @@ Pedido pelo usuário em 01/01/2027, antes das extensões: a conversa ficava pres
 - Fechar a Ness interrompe os downloads, e não há como continuar de onde parou. O que ficou pela metade é apagado na próxima abertura: `partial_downloads.json` guarda quais são, e só saem arquivos com o nome que a própria Ness cria (`ness-*.part`).
 - A lista fica só na memória: some ao fechar a Ness.
 - Conferido com um modelo falso. Falta ver se o Luna usa o `wait` na hora certa.
+
+### Menos perguntas: feito, falta o teste do usuário
+
+Aprovado pelo usuário em 02/01/2027. Ele estranhou a Ness perguntar antes de abrir sites comuns no Autônomo, e a cada pedido para clicar no Equilibrado. Bastava ter lido uma janela para ela perguntar até o fim da conversa.
+
+- [x] **Sites, só no Autônomo** (`is_trusted_site`, em `actions/permission.py`): depois de ler algo privado, qualquer página de um site citado pela pessoa ou achado em uma pesquisa abre sem perguntar
+- [x] **Programas, no Equilibrado:** a permissão vale até o fim da conversa. Fica só na memória da API (`_programs`, em `routes/chat.py`): ao reabrir a Ness, pergunta de novo
+- Continuam perguntando: sites desconhecidos, a rede da pessoa, e enviar, comprar, apagar ou instalar.
+- **Cuidados, manter:**
+  - Citado só pelo nome, vale apenas para os sites de `_FAMOUS_SITES`: com "resumo" no pedido, `resumo.com` poderia ser de qualquer um. Os outros precisam ser escritos como endereço, e `notas.zip` ou `leia.md` não contam.
+  - Da pesquisa, valem só as fontes. Os links de uma página lida continuam valendo só inteiros, porque é ela que os escolhe.
+  - Um endereço que leva a outro site, com mais de 200 caracteres, sem `https` ou do Google Forms e parecidos pergunta sempre.
+- **Risco aceito pelo usuário:** um site mal-intencionado que apareça em uma pesquisa pode receber algo que a Ness leu.
+- Conversas salvas antes não guardam os sites das pesquisas (`sites`), e perguntam como antes.
 
 ### 12. Extensões, agentes e automações: a planejar
 

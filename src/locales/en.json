@@ -58,7 +58,7 @@
     "mayLeak": "Check the address: Ness read a file, a website or your windows in this conversation, and it could carry that content.",
     "mayRunProgram": "This file can run a program. Only allow it if you trust the file.",
     "useProgram": "Use {{program}}?",
-    "wholeTask": "Ness will click and type in {{program}} until it finishes this request. To interrupt it, move the mouse.\n\nFirst step:",
+    "wholeConversation": "Ness will be able to click and type in {{program}} until the end of this conversation. To interrupt it, move the mouse.\n\nFirst step:",
     "isFinal": "This step, in {{program}}, may send, buy, delete or install something, and it may not be possible to undo."
   },
   "actions": {
@@ -250,7 +250,7 @@
       "system": "System",
       "brain": "AI Providers"
     },
-    "autonomyDescription": "Always ask: Ness asks for permission before any action outside of it, like opening a website or downloading a file.\nBalanced: it does what is simple or easy to undo, and asks for the rest. To click and type in other programs, it asks once per request.\nAutonomous: it only asks when something cannot be undone.\nWhat Ness reads, such as a file or the window of a program, is sent to the provider of the chosen model.",
+    "autonomyDescription": "Always ask: Ness asks for permission before any action outside of it, like opening a website or downloading a file.\nBalanced: it does what is simple or easy to undo, and asks for the rest. To click and type in other programs, it asks once in each conversation.\nAutonomous: it only asks when something cannot be undone, or when an unknown address could carry away something it has read.\nWhat Ness reads, such as a file or the window of a program, is sent to the provider of the chosen model.",
     "autonomy": {
       "label": "When to ask for permission",
       "description": "Applies from the next message on.",

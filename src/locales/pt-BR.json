@@ -58,7 +58,7 @@
     "mayLeak": "Confira o endereço: a Ness leu um arquivo, um site ou as suas janelas nesta conversa, e ele pode levar esse conteúdo.",
     "mayRunProgram": "Este arquivo pode executar um programa. Só permita se você confia nele.",
     "useProgram": "Usar {{program}}?",
-    "wholeTask": "A Ness vai clicar e escrever em {{program}} até terminar este pedido. Para interromper, mexa no mouse.\n\nPrimeiro passo:",
+    "wholeConversation": "A Ness poderá clicar e escrever em {{program}} até o fim desta conversa. Para interromper, mexa no mouse.\n\nPrimeiro passo:",
     "isFinal": "Este passo, em {{program}}, pode enviar, comprar, apagar ou instalar algo, e talvez não dê para desfazer."
   },
   "actions": {
@@ -250,7 +250,7 @@
       "system": "Sistema",
       "brain": "Provedores de IA"
     },
-    "autonomyDescription": "Perguntar sempre: a Ness pede permissão antes de qualquer ação fora dela, como abrir um site ou baixar um arquivo.\nEquilibrado: ela faz o que é simples ou fácil de desfazer e pergunta no resto. Para clicar e escrever em outros programas, pergunta uma vez por pedido.\nAutônomo: ela só pergunta quando não dá para desfazer.\nO que a Ness lê, como um arquivo ou a janela de um programa, é enviado ao provedor do modelo escolhido.",
+    "autonomyDescription": "Perguntar sempre: a Ness pede permissão antes de qualquer ação fora dela, como abrir um site ou baixar um arquivo.\nEquilibrado: ela faz o que é simples ou fácil de desfazer e pergunta no resto. Para clicar e escrever em outros programas, pergunta uma vez em cada conversa.\nAutônomo: ela só pergunta quando não dá para desfazer ou quando um endereço desconhecido pode levar algo que ela leu.\nO que a Ness lê, como um arquivo ou a janela de um programa, é enviado ao provedor do modelo escolhido.",
     "autonomy": {
       "label": "Quando pedir permissão",
       "description": "Vale a partir da próxima mensagem.",
