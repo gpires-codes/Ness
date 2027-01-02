@@ -3,7 +3,7 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas, central de notificações e autonomia (arquivos, sites e controle do computador).
-- **Próximo passo:** o usuário testa no app o download em segundo plano e as permissões com menos perguntas (branch `feat/background-downloads`, sem push) e responde às perguntas da etapa 12. O PR #12 (autonomia) foi juntado à `main` em 01/01/2027.
+- **Próximo passo:** juntar o PR do download em segundo plano e das permissões com menos perguntas (`feat/background-downloads`), **só quando o usuário pedir**. Depois, as perguntas da etapa 12. O PR #12 (autonomia) foi juntado à `main` em 01/01/2027.
 - **Instalador:** gerado em 01/01/2027 com a `main` (até o PR #12), sem o download em segundo plano. O executável da API passou no teste (PDF escaneado, leitura da mídia, encerrar com o app). Falta o usuário instalar e testar a música e o controle de programas, antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada antes usa.
 
 ## Continuar em outro computador
@@ -604,7 +604,7 @@ Pedidas pelo usuário em 30/12/2026, com a parte E1 já testada. Uma parte por v
 
 **No fim:** todas as verificações, atualizar o texto do PR #12, merge quando o usuário pedir e, então, o instalador, com folga antes de 14/01/2027. Testar nele o que nunca rodou empacotado: o texto de páginas escaneadas, a música e o controle de programas.
 
-### Download em segundo plano: feito, falta o teste do usuário
+### Download em segundo plano: concluída
 
 Pedido pelo usuário em 01/01/2027, antes das extensões: a conversa ficava presa até o download terminar.
 
@@ -617,9 +617,9 @@ Pedido pelo usuário em 01/01/2027, antes das extensões: a conversa ficava pres
 - A linha da ação diz "em segundo plano": o resultado `started`, para qualquer ação com `ActionResult.continues`. Serve também para agentes e automações.
 - Fechar a Ness interrompe os downloads, e não há como continuar de onde parou. O que ficou pela metade é apagado na próxima abertura: `partial_downloads.json` guarda quais são, e só saem arquivos com o nome que a própria Ness cria (`ness-*.part`).
 - A lista fica só na memória: some ao fechar a Ness.
-- Conferido com um modelo falso. Falta ver se o Luna usa o `wait` na hora certa.
+- Testado no app pelo usuário.
 
-### Menos perguntas: feito, falta o teste do usuário
+### Menos perguntas: concluída
 
 Aprovado pelo usuário em 02/01/2027. Ele estranhou a Ness perguntar antes de abrir sites comuns no Autônomo, e a cada pedido para clicar no Equilibrado. Bastava ter lido uma janela para ela perguntar até o fim da conversa.
 
