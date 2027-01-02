@@ -402,6 +402,34 @@ def test_history_keeps_the_past_actions_and_their_results():
     ]
 
 
+def test_a_result_that_continues_in_the_background_is_started(monkeypatch):
+    async def start():
+        return ActionResult("requires_response", True, "Started.", continues=True)
+
+    monkeypatch.setattr(
+        "ness_api.core.orchestrator.ACTIONS",
+        {"start": registry.Action(executor=start, risk="none")},
+    )
+    call = ActionCall("start", {}, "1")
+    request = ToolCalls([call], {"role": "assistant", "content": ""})
+    use_brain(monkeypatch, [request], [TextDelta("Certo")])
+
+    events = stream_answering(True)
+    result = next(e for e in events if e["type"] == "TOOL_CALL_RESULT")
+    assert json.loads(result["content"]) == {"outcome": "started", "result": "Started."}
+
+    history = make_request(
+        messages=[
+            {"role": "user", "content": "Oi"},
+            {"role": "assistant", "toolCalls": [past_call("c1")]},
+            past_result("c1", outcome="started", result="Started."),
+            {"role": "user", "content": "E agora?"},
+        ]
+    )
+    result = chat._recent_history(history.messages)[2]
+    assert (result["content"], result["ok"]) == ("Started.", True)
+
+
 def test_history_accepts_the_results_saved_before_they_had_a_text():
     request = make_request(
         messages=[

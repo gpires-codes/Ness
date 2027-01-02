@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useDownloads } from "@/components/downloads/DownloadsProvider";
 import { useReminders } from "@/components/reminders/RemindersProvider";
 import {
   createCardsPublisher,
@@ -20,6 +21,7 @@ import {
   countdownCardId,
   DENY_ACTION,
   DISMISS_ACTION,
+  downloadsCardId,
   dueCardId,
   islandCards,
   MEDIA_CARD,
@@ -63,6 +65,7 @@ export function IslandBridge() {
     sendMessage,
   } = useChatSession();
   const { due, countdowns, now, remove, snooze } = useReminders();
+  const { downloads, remove: removeDownloads } = useDownloads();
   const [publishCards] = useState(createCardsPublisher);
   const [publishSettings] = useState(createSettingsPublisher);
   const settings = useIslandSettings();
@@ -79,6 +82,7 @@ export function IslandBridge() {
       islandCards(
         { messages, isLoading, error: newError, confirmation, runningAction },
         { due, countdowns, now },
+        downloads,
         { media, isRecent },
         t,
       ),
@@ -91,6 +95,7 @@ export function IslandBridge() {
       due,
       countdowns,
       now,
+      downloads,
       media,
       isRecent,
       t,
@@ -110,6 +115,13 @@ export function IslandBridge() {
     if (card === MEDIA_CARD) {
       const command = mediaCommands.find((name) => name === action);
       if (command && media) controlMedia(media.id, command).catch(console.error);
+      return;
+    }
+    if (card === downloadsCardId(downloads)) {
+      // O cartão mostra os terminados só quando nenhum está em andamento.
+      if (action === CANCEL_ACTION || action === DISMISS_ACTION) {
+        void removeDownloads(...downloads.map(({ id }) => id));
+      }
       return;
     }
     // Se o lembrete venceu enquanto o clique chegava, o cartão já é outro.

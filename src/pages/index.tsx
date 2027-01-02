@@ -13,6 +13,7 @@ import {
 import { ChatMessageScroller } from "@/components/chat/ChatMessageScroller";
 import { useChatSession } from "@/components/chat/ChatSession";
 import { ConversationSidebar } from "@/components/chat/ConversationSidebar";
+import { Downloads } from "@/components/downloads/Downloads";
 import { DueReminders } from "@/components/reminders/DueReminders";
 import { Button } from "@/components/ui/button";
 import { isControlling } from "@/core/actions";
@@ -83,6 +84,8 @@ function Index() {
         )}
 
         <DueReminders />
+
+        <Downloads />
 
         {chat.runningAction && isControlling(chat.runningAction) && (
           <ControlNotice />

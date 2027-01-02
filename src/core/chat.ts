@@ -58,7 +58,7 @@ export const CONFIRMATION_EVENT = "ness.confirmation";
 export const RUNNING_ACTION_EVENT = "ness.action";
 
 const actionResultSchema = z.object({
-  outcome: z.enum(["done", "denied", "failed", "unavailable"]),
+  outcome: z.enum(["done", "started", "denied", "failed", "unavailable"]),
 });
 export type ActionOutcome = z.infer<typeof actionResultSchema>["outcome"];
 

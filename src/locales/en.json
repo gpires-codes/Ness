@@ -17,6 +17,7 @@
     "saveError": "The conversation is not being saved.",
     "action": {
       "done": "{{action}}: done.",
+      "started": "{{action}}: in the background.",
       "denied": "{{action}}: not allowed.",
       "failed": "{{action}}: failed.",
       "unavailable": "{{action}}: not available yet."
@@ -29,6 +30,7 @@
     "stepsDenied": "{{total}} not allowed",
     "status": {
       "done": "done",
+      "started": "in the background",
       "denied": "not allowed",
       "failed": "failed",
       "unavailable": "not available yet"
@@ -98,6 +100,8 @@
     "press_key": "Press key",
     "scroll_window": "Scroll window",
     "control_screen": "Ness is in control",
+    "list_downloads": "Check downloads",
+    "cancel_download": "Cancel download",
     "create_reminder": "Create reminder",
     "list_reminders": "Check reminders",
     "cancel_reminder": "Cancel reminder"
@@ -140,11 +144,14 @@
     "type_text": "Typing",
     "press_key": "Pressing the key",
     "scroll_window": "Scrolling the window",
+    "list_downloads": "Checking the downloads",
+    "cancel_download": "Canceling the download",
     "create_reminder": "Creating the reminder",
     "list_reminders": "Checking the reminders",
     "cancel_reminder": "Canceling the reminder"
   },
   "parameters": {
+    "wait": "wait for it to finish",
     "andMore": "{{first}} and {{total}} more",
     "true": "yes",
     "false": "no",
@@ -194,6 +201,15 @@
     "snooze": "Snooze 5 min",
     "cancel": "Cancel",
     "changeError": "Could not change the reminder."
+  },
+  "download": {
+    "title": "Downloads",
+    "running": "Downloading",
+    "manyRunning": "Downloading {{total}} files",
+    "manyEnded": "{{total}} downloads finished",
+    "cancel": "Cancel",
+    "dismiss": "OK",
+    "changeError": "Could not change the download."
   },
   "notice": {
     "downloadDone": "Download finished",

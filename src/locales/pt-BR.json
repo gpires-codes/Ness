@@ -17,6 +17,7 @@
     "saveError": "A conversa não está sendo salva.",
     "action": {
       "done": "{{action}}: feito.",
+      "started": "{{action}}: em segundo plano.",
       "denied": "{{action}}: não autorizado.",
       "failed": "{{action}}: falhou.",
       "unavailable": "{{action}}: ainda não disponível."
@@ -29,6 +30,7 @@
     "stepsDenied": "{{total}} sem permissão",
     "status": {
       "done": "feito",
+      "started": "em segundo plano",
       "denied": "não autorizado",
       "failed": "falhou",
       "unavailable": "ainda não disponível"
@@ -98,6 +100,8 @@
     "press_key": "Apertar tecla",
     "scroll_window": "Rolar janela",
     "control_screen": "A Ness está no controle",
+    "list_downloads": "Ver downloads",
+    "cancel_download": "Cancelar download",
     "create_reminder": "Criar lembrete",
     "list_reminders": "Ver lembretes",
     "cancel_reminder": "Cancelar lembrete"
@@ -140,11 +144,14 @@
     "type_text": "Digitando",
     "press_key": "Apertando a tecla",
     "scroll_window": "Rolando a janela",
+    "list_downloads": "Vendo os downloads",
+    "cancel_download": "Cancelando o download",
     "create_reminder": "Criando o lembrete",
     "list_reminders": "Vendo os lembretes",
     "cancel_reminder": "Cancelando o lembrete"
   },
   "parameters": {
+    "wait": "esperar terminar",
     "andMore": "{{first}} e mais {{total}}",
     "true": "sim",
     "false": "não",
@@ -194,6 +201,15 @@
     "snooze": "Adiar 5 min",
     "cancel": "Cancelar",
     "changeError": "Não foi possível alterar o lembrete."
+  },
+  "download": {
+    "title": "Downloads",
+    "running": "Baixando",
+    "manyRunning": "Baixando {{total}} arquivos",
+    "manyEnded": "{{total}} downloads terminaram",
+    "cancel": "Cancelar",
+    "dismiss": "Ok",
+    "changeError": "Não foi possível alterar o download."
   },
   "notice": {
     "downloadDone": "Download concluído",

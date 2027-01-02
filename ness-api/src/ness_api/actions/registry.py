@@ -14,6 +14,8 @@ class ActionResult:
     type: Literal["final", "requires_response"]
     status: bool
     content: JSONValue
+    # O trabalho segue depois da resposta, como um download grande.
+    continues: bool = False
 
 
 class Action:

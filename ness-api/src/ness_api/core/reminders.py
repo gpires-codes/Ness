@@ -5,8 +5,7 @@ Tudo aqui roda na thread do servidor, sem travas: chamar só de código async.
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -14,6 +13,7 @@ from uuid import uuid4
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, TypeAdapter
 
+from ness_api.core.listeners import Listeners
 from ness_api.core.storage import set_aside, write_atomic
 
 logger = logging.getLogger(__name__)
@@ -45,7 +45,7 @@ class Reminders:
         self._items: dict[str, Reminder] = {}
         self._path: Path | None = None
         self._file_is_safe = True
-        self._listeners: set[asyncio.Event] = set()
+        self._listeners = Listeners()
 
     def load(self, path: Path | None) -> None:
         """Lê os lembretes salvos. Sem `path`, eles ficam só na memória.
@@ -111,11 +111,11 @@ class Reminders:
             # Avisar importa mais que salvar; na próxima abertura avisa de novo.
             logger.exception("Could not save the reminders")
             self._items = items
-            self._notify()
+            self._listeners.notify()
 
     async def run(self) -> None:
         """Avisa cada lembrete na hora dele, inclusive os que já venceram."""
-        with self._listen() as changed:
+        with self._listeners.listen() as changed:
             while True:
                 self.fire_due()
                 changed.clear()
@@ -135,31 +135,18 @@ class Reminders:
 
     async def watch(self) -> AsyncIterator[list[Reminder]]:
         """A lista inteira agora e a cada mudança."""
-        with self._listen() as changed:
+        with self._listeners.listen() as changed:
             while True:
                 changed.clear()
                 yield self.all()
                 await changed.wait()
-
-    @contextmanager
-    def _listen(self) -> Iterator[asyncio.Event]:
-        changed = asyncio.Event()
-        self._listeners.add(changed)
-        try:
-            yield changed
-        finally:
-            self._listeners.discard(changed)
-
-    def _notify(self) -> None:
-        for changed in self._listeners:
-            changed.set()
 
     def _change(self, items: dict[str, Reminder]) -> None:
         # Salva a cada mudança, e antes de valer: o app encerra a API à força,
         # então não há um "salvar ao sair", e um erro não promete o que se perde.
         self._save(items)
         self._items = items
-        self._notify()
+        self._listeners.notify()
 
     def _save(self, items: dict[str, Reminder]) -> None:
         if self._path is None:

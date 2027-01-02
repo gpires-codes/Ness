@@ -45,6 +45,8 @@ export type ActionIconName = (typeof actionIconNames)[number];
 
 const ACTION_ICONS = new Map<string, ActionIconName>([
   ["download_file", "download"],
+  ["list_downloads", "download"],
+  ["cancel_download", "download"],
   ["open_website", "website"],
   ["search_web", "website"],
   ["read_website", "website"],

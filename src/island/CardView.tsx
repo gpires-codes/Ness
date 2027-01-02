@@ -43,7 +43,11 @@ function CardIcon({ card }: { card: Card }) {
   if (card.icon === "timer") {
     return <Timer className="size-4 shrink-0 text-emerald-500" />;
   }
-  if (card.icon !== "ness") return <ActionIcon name={card.icon} />;
+  if (card.icon !== "ness") {
+    return (
+      <ActionIcon name={card.icon} isRunning={card.progress !== undefined} />
+    );
+  }
   return (
     <span
       className={cn(

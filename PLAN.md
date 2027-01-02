@@ -3,8 +3,8 @@
 Assistente de IA para o computador, com um chat e a **ilha**: uma janela pequena, sempre visível no topo da tela, inspirada na do iPhone, porém mais interativa. Ela mostra o que a Ness está fazendo e permite mandar mensagem sem abrir o app.
 
 - **Situação:** ilha, ações com permissão e progresso, instalador para Windows, lembretes e timers, conversas salvas, central de notificações e autonomia (arquivos, sites e controle do computador).
-- **Próximo passo:** juntar o PR #12 (`feat/autonomy`), **só quando o usuário pedir**, e então gerar o instalador. As "Melhorias antes do merge" estão prontas e testadas por ele no app, e o texto do PR está atualizado.
-- **Instalador:** adiado a pedido do usuário. Precisa sair antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada usa.
+- **Próximo passo:** o usuário testa no app o download em segundo plano (branch `feat/background-downloads`, sem push) e responde às perguntas da etapa 12. O PR #12 (autonomia) foi juntado à `main` em 01/01/2027.
+- **Instalador:** gerado em 01/01/2027 com a `main` (até o PR #12), sem o download em segundo plano. O executável da API passou no teste (PDF escaneado, leitura da mídia, encerrar com o app). Falta o usuário instalar e testar a música e o controle de programas, antes de **14/01/2027**, quando a OpenAI desliga o GPT-4o e o GPT-4o mini, que a versão instalada antes usa.
 
 ## Continuar em outro computador
 
@@ -385,7 +385,6 @@ Ordem da conversa:
 | (perguntar se há outras) | | |
 
 Pendências que podem pesar na ordem:
-- **Download bloqueia a conversa:** agentes e automações demorados teriam o mesmo problema. Candidata a vir antes.
 - **API não volta sozinha:** uma extensão que derrube a API levaria junto o chat e os lembretes.
 - **Instalador sem atualização automática:** pesa mais se outras pessoas forem usar a Ness.
 
@@ -420,7 +419,6 @@ Não há ação de apagar de vez, nem de executar comandos livres no terminal.
 - **D. Computador, o básico:** abrir programas e arquivos, trocar, minimizar e fechar janelas, volume e música. Feito por comandos do Windows: rápido e confiável.
 - **E. Computador, pela tela:** ver a tela, clicar e digitar em qualquer programa. É a mais lenta, mais cara e que mais erra, por isso a última. Começar por um experimento e decidir com o usuário se vale seguir. Mostrar na ilha que a Ness está no controle; mexer no mouse a interrompe; nunca digitar em campo de senha.
 
-O download em segundo plano, das Pendências, pode entrar depois da A.
 
 #### Parte A: níveis de autonomia: concluída
 - [x] Cada ação diz o seu risco (`risk`), e `needs_permission` (`actions/permission.py`) o cruza com o nível escolhido. Uma ação que não diz o risco sempre pergunta
@@ -474,7 +472,7 @@ Decidido durante a parte:
 - [x] O pedido de permissão lista os arquivos, e a conversa diz de onde para onde: "Mover arquivos (a.pdf e mais 2 → Documents): feito."
 - [x] Testado em um navegador, com a API de verdade, um modelo falso e a Lixeira de verdade
 - [x] Testado no app pelo usuário
-- [ ] Instalador gerado (adiado)
+- [x] Instalador gerado (01/01/2027)
 
 Decidido durante a parte:
 - **A Lixeira usa o `IFileOperation` do Windows** (`actions/trash.py`), por `ctypes`. Em um pendrive ou com um arquivo grande demais, o Windows apagaria de vez; ele avisa antes, e a Ness recusa. Ele também diz onde o item ficou, e por isso dá para trazê-lo de volta.
@@ -606,6 +604,21 @@ Pedidas pelo usuário em 30/12/2026, com a parte E1 já testada. Uma parte por v
 
 **No fim:** todas as verificações, atualizar o texto do PR #12, merge quando o usuário pedir e, então, o instalador, com folga antes de 14/01/2027. Testar nele o que nunca rodou empacotado: o texto de páginas escaneadas, a música e o controle de programas.
 
+### Download em segundo plano: feito, falta o teste do usuário
+
+Pedido pelo usuário em 01/01/2027, antes das extensões: a conversa ficava presa até o download terminar.
+
+- [x] Um arquivo que termina em até 3 s (`QUICK_SECONDS`) conta na mesma resposta. Os outros seguem em segundo plano, e a conversa fica livre
+- [x] Se o pedido depende do arquivo ("baixa e resume"), o modelo usa `wait`, e a resposta espera por ele, com "Parar"
+- [x] Lista acima do campo de mensagem, com progresso, Cancelar e Ok. Na ilha, um cartão só para todos, abaixo das contagens e acima da mídia
+- [x] Ao terminar ou falhar, avisa com o som e a notificação das respostas. De uma conversa anônima, sem o nome
+- [x] Ações `list_downloads` e `cancel_download`, para perguntar ou cancelar pela conversa
+- [x] No máximo 5 ao mesmo tempo (`MAX_RUNNING`)
+- A linha da ação diz "em segundo plano": o resultado `started`, para qualquer ação com `ActionResult.continues`. Serve também para agentes e automações.
+- Fechar a Ness interrompe os downloads, e não há como continuar de onde parou. O que ficou pela metade é apagado na próxima abertura: `partial_downloads.json` guarda quais são, e só saem arquivos com o nome que a própria Ness cria (`ness-*.part`).
+- A lista fica só na memória: some ao fechar a Ness.
+- Conferido com um modelo falso. Falta ver se o Luna usa o `wait` na hora certa.
+
 ### 12. Extensões, agentes e automações: a planejar
 
 Poder acrescentar à Ness ações, agentes, automações e personalizações.
@@ -665,7 +678,7 @@ Arrastar a ilha, escolher o monitor, cartões de extensões, macOS e Linux.
 - **O desfoque fica em uma janela nativa atrás** ("pane"), animada pelo Rust em sincronia com o CSS, porque o efeito do Windows sempre preenche a janela inteira.
 
 ## Cuidados ao mexer
-- O `.gitignore` ignora pastas `lib/`, e o Tailwind não lê o que ele ignora: as classes de lá não são geradas. `src/lib/` é uma exceção nele; manter.
+- O `.gitignore` ignora pastas `lib/`, e o Tailwind não lê o que ele ignora: as classes de lá não são geradas. O mesmo vale para `downloads/`. `src/lib/` e `src/components/downloads/` são exceções nele; manter.
 - Tamanhos e duração (160x32, 380 de largura, 280 ms) estão duplicados em `island.rs` e `island.css` e **precisam bater**. A altura aberta (150, 205 ou 260) é escolhida pela página (`HEIGHTS`, em `CardView.tsx`), e o Rust a limita entre 150 e 260: passar disso exige mudar os dois.
 - O Windows só recorta o desfoque com cantos de 8px (ou 4px).
 - `hide_title_bar` evita que o Windows pinte uma barra de título branca sobre a ilha a cada troca de foco.
@@ -718,6 +731,14 @@ Mídia:
 | `ness-api/src/ness_api/core/media.py`, `routes/media.py` | Acompanha e controla o que está tocando no Windows |
 | `src/core/media.ts`, `src/components/chat/useMedia.ts` | Lê os eventos e diz se a mídia é recente |
 | `src/core/events.ts` | Lê qualquer lista de eventos da API e reconecta; usado também pelos lembretes |
+
+Downloads:
+
+| Arquivo | Papel |
+|---|---|
+| `ness-api/src/ness_api/actions/download.py` | Baixa em outra thread e passa o que demora para o segundo plano |
+| `ness-api/src/ness_api/core/downloads.py`, `routes/downloads.py` | A lista, os eventos e a limpeza do que ficou pela metade |
+| `src/core/downloads.ts`, `src/components/downloads/` | Cópia da lista na janela principal, o desenho e os avisos |
 
 Lembretes:
 
@@ -791,7 +812,6 @@ cd ness-api && .venv/Scripts/python -m pytest -q
 Com o `tauri dev` aberto, salvar um arquivo Rust reinicia o app.
 
 ## Pendências
-- **Download bloqueia a conversa:** não dá para mandar outra mensagem até ele terminar.
 - **Vídeos do YouTube:** `download_file` só baixa arquivos; uma página é recusada, e a Ness explica. Quem decide é a ação, pela resposta do site, e não o modelo: com a recusa na descrição da ação, ele negava também links diretos de vídeo. Baixar vídeos pediria outra ação e uma ferramenta própria, a decidir com o usuário.
 - **API não volta sozinha:** se ela cair com o app aberto, é preciso reabrir a Ness.
 - **Instalador:** sem assinatura digital e sem atualização automática.

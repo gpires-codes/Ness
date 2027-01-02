@@ -11,6 +11,7 @@ import pytest
 
 from ness_api.actions import download, network
 from ness_api.actions.progress import progress_listener
+from ness_api.core.downloads import Downloads
 
 CONTENT = bytes(range(256)) * 1024  # 256 KB
 
@@ -30,13 +31,13 @@ class Site(BaseHTTPRequestHandler):
                 "Content-Disposition", 'attachment; filename="..\\\\..\\\\evil.txt"'
             )
         if self.path != "/unknown-size":
-            extra = 10 if self.path == "/cut" else 0
+            extra = 10 if self.path in ("/cut", "/slow-cut") else 0
             self.send_header("Content-Length", str(len(CONTENT) + extra))
         self.end_headers()
         try:
             for start in range(0, len(CONTENT), 32 * 1024):
                 self.wfile.write(CONTENT[start : start + 32 * 1024])
-                if self.path == "/slow":
+                if self.path.startswith("/slow"):
                     time.sleep(0.1)
         except OSError:
             pass  # o cliente desistiu
@@ -48,6 +49,7 @@ class Site(BaseHTTPRequestHandler):
 @pytest.fixture
 def site(monkeypatch, tmp_path):
     monkeypatch.setattr(download, "downloads_folder", lambda: tmp_path)
+    monkeypatch.setattr(download, "downloads", Downloads())
     server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_port}"
@@ -119,6 +121,96 @@ def test_a_cancelled_download_leaves_nothing_behind(site, tmp_path):
 
     asyncio.run(scenario())  # espera a thread terminar
     assert list(tmp_path.iterdir()) == []
+
+
+def in_background(site, monkeypatch, scenario, path="/slow.bin"):
+    """Começa um download que passa para o segundo plano e continua com `scenario`."""
+    monkeypatch.setattr(download, "QUICK_SECONDS", 0.05)
+
+    async def run():
+        result = await download.download_file(f"{site}{path}")
+        assert result.status and result.continues and "background" in result.content
+        (item,) = download.downloads.all()
+        assert (item.state, item.name) == ("running", path[1:])
+        return await scenario(item)
+
+    return asyncio.run(run())
+
+
+async def ended():
+    async for items in download.downloads.watch():
+        if all(item.state != "running" for item in items):
+            return items
+
+
+def test_a_big_download_leaves_the_conversation_free(site, tmp_path, monkeypatch):
+    async def scenario(_):
+        steps = set()
+        async for (item,) in download.downloads.watch():
+            if item.state != "running":
+                return item, steps
+            steps.add(item.progress)
+
+    item, steps = in_background(site, monkeypatch, scenario)
+    assert (item.state, item.progress) == ("done", None)
+    assert len(steps) > 2
+    assert [file.name for file in tmp_path.iterdir()] == ["slow.bin"]
+
+
+def test_the_list_has_the_name_the_file_got(site, tmp_path, monkeypatch):
+    (tmp_path / "slow.bin").write_text("meu")
+    (item,) = in_background(site, monkeypatch, lambda _: ended())
+    assert item.name == "slow (1).bin"
+
+
+def test_cancelling_in_the_background_leaves_nothing(site, tmp_path, monkeypatch):
+    async def scenario(item):
+        return await download.cancel_download(item.id)
+
+    assert in_background(site, monkeypatch, scenario).status is True
+    assert list(tmp_path.iterdir()) == []
+    assert download.downloads.all() == []
+    assert asyncio.run(download.cancel_download("x")).status is False
+
+
+def test_the_list_says_why_it_failed(site, tmp_path, monkeypatch):
+    async def scenario(_):
+        await ended()
+        return (await download.list_downloads()).content
+
+    ((item),) = in_background(site, monkeypatch, scenario, "/slow-cut")
+    assert item["state"] == "failed" and "closed" in item["error"]
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_waits_when_the_request_needs_the_file(site, tmp_path, monkeypatch):
+    monkeypatch.setattr(download, "QUICK_SECONDS", 0.05)
+    result = asyncio.run(download.download_file(f"{site}/slow", wait=True))
+
+    assert "Saved" in result.content and not result.continues
+    assert download.downloads.all() == []
+
+
+def test_does_not_start_too_many(site, tmp_path, monkeypatch):
+    monkeypatch.setattr(download, "MAX_RUNNING", 1)
+
+    async def scenario(item):
+        refused = await download.download_file(f"{site}/a.bin")
+        download.downloads.remove(item.id)
+        return refused
+
+    assert in_background(site, monkeypatch, scenario).status is False
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_marks_what_comes_from_an_anonymous_conversation(site, monkeypatch):
+    async def scenario(item):
+        return item.is_private
+
+    for is_private in (True, False):
+        download.use_private_downloads(is_private)
+        monkeypatch.setattr(download, "downloads", Downloads())
+        assert in_background(site, monkeypatch, scenario) is is_private
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="marca do Windows")

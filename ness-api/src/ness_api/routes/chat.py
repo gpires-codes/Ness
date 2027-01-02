@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from starlette.responses import StreamingResponse
 
 from ness_api.actions import screen_control
+from ness_api.actions.download import use_private_downloads
 from ness_api.actions.permission import parse_autonomy
 from ness_api.actions.registry import ACTIONS
 from ness_api.brain.base import ActionCall, action_result, past_actions
@@ -70,7 +71,8 @@ class ChatMessage(BaseModel):
 class ActionOutcome(BaseModel):
     """Conteúdo de uma mensagem "tool": o que a conversa guarda de uma ação."""
 
-    outcome: Literal["done", "denied", "failed", "unavailable"]
+    # "started": continua em segundo plano, depois da resposta.
+    outcome: Literal["done", "started", "denied", "failed", "unavailable"]
     # Conversas salvas antes de a Ness lembrar das ações não têm este campo.
     result: str = ""
     # À parte: o resultado é cortado, e um deles poderia sumir.
@@ -147,7 +149,7 @@ def _recent_history(messages: list[ChatMessage]) -> list[dict[str, Any]]:
         text = message.content or ""
         if actions := past.get(position):
             results = [
-                action_result(call, outcome.for_model(), outcome.outcome == "done")
+                action_result(call, outcome.for_model(), outcome.outcome in ("done", "started"))
                 for call, outcome in actions
             ]
             calls = [call for call, _ in actions]
@@ -199,8 +201,9 @@ def _action_events(event: ActionFinished | FrontendAction) -> str:
     elif event.denied:
         outcome = ActionOutcome(outcome="denied")
     else:
+        finished = "started" if event.continues else "done"
         outcome = ActionOutcome(
-            outcome="done" if event.ok else "failed",
+            outcome=finished if event.ok else "failed",
             result=_shorten(event.result),
             addresses=event.addresses[:MAX_SAVED_ADDRESSES],
         )
@@ -286,6 +289,7 @@ async def stream_chat(request: ChatRequest):
         # Uma conversa anônima não deixa nada em arquivo.
         is_saved = request.forwarded_props.get("anonymous") is False
         screen_control.start_task(is_saved)
+        use_private_downloads(not is_saved)
         yield _sse({"type": "RUN_STARTED", **run})
         message_id: str | None = None
 

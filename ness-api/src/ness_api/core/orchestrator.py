@@ -267,4 +267,6 @@ class Orchestrator:
         if action.gives_addresses and result.status:
             addresses = find_addresses(outcome.content)
             self.addresses.update(addresses)
-        yield finished(ok=result.status, addresses=addresses)
+        yield finished(
+            ok=result.status, addresses=addresses, continues=result.continues
+        )

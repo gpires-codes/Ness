@@ -61,6 +61,8 @@ class ActionFinished:
     result: str = ""
     # Os que vieram no resultado, e que as próximas mensagens podem acessar.
     addresses: list[str] = field(default_factory=list)
+    # Começou, e continua em segundo plano.
+    continues: bool = False
 
 
 @dataclass
